@@ -76,3 +76,44 @@ func TestGroupHealingMultiTargetSources(t *testing.T) {
 		t.Fatalf("group demand plan should pick Prayer of Healing for high group healing demand")
 	}
 }
+
+func TestTankBossProfilesHolyShieldAndAbilityTPS(t *testing.T) {
+	st := &State{
+		Level: 60, ClassFile: "WARRIOR", Spec: "protection",
+		HealthMax: 7000, Armor: 9000, Defense: 420, Dodge: 14, Parry: 12, Block: 20, BlockValue: 220,
+	}
+	std := EvaluateTank(st, Fight{Seconds: 180, TargetDelta: 3, BossProfile: "standard"}, 200)
+	heavy := EvaluateTank(st, Fight{Seconds: 180, TargetDelta: 3, BossProfile: "heavy"}, 200)
+	magic := EvaluateTank(st, Fight{Seconds: 180, TargetDelta: 3, BossProfile: "magic"}, 200)
+
+	if heavy.IncomingDTPS <= std.IncomingDTPS {
+		t.Fatalf("heavy boss profile should deal higher DTPS than standard: std=%.1f heavy=%.1f", std.IncomingDTPS, heavy.IncomingDTPS)
+	}
+	if magic.EHP >= std.EHP {
+		t.Fatalf("magic boss profile should reduce armor-weighted EHP vs physical-only: std=%.0f magic=%.0f", std.EHP, magic.EHP)
+	}
+
+	// Ability-weighted TPS with Shield Slam + Revenge + Sunder Armor in breakdown beats bare DPS.
+	mWithAbilities := Metrics{
+		DPS: 200,
+		Breakdown: []Row{
+			{Label: "Shield Slam", Value: 60, PerMin: 10},
+			{Label: "Revenge", Value: 40, PerMin: 12},
+			{Label: "Sunder Armor", Value: 1, PerMin: 18},
+		},
+	}
+	tpsAbilities := EvaluateTankWithBreakdown(st, Fight{Seconds: 180, TargetDelta: 3}, mWithAbilities)
+	if tpsAbilities.TPS <= 200*1.30+150 {
+		t.Fatalf("ability-weighted TPS should include Shield Slam/Revenge/Sunder flat threat, got %.1f", tpsAbilities.TPS)
+	}
+
+	// Protection Paladin Holy Shield adds +25.5% effective block chance.
+	pal := &State{
+		Level: 60, ClassFile: "PALADIN", Spec: "protection",
+		HealthMax: 6500, Armor: 8500, Defense: 440, Dodge: 12, Parry: 10, Block: 30, BlockValue: 180,
+	}
+	palM := EvaluateTank(pal, Fight{Seconds: 180, TargetDelta: 3}, 180)
+	if palM.BlockPct < 50 {
+		t.Fatalf("Protection Paladin should get Holy Shield active block boost, got BlockPct=%.1f", palM.BlockPct)
+	}
+}

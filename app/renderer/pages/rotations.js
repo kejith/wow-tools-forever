@@ -122,8 +122,11 @@ export async function renderRotations() {
       <label><span class="label">${esc(t('Buffs & debuffs'))} ${help(esc(t('Applies standard party (Dungeon) or 40-man (Raid) buffs and target armor/school debuffs on top of your snapshot.')))}</span>
         <select id="r-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs)}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs)}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs)}</select></label>
       <label>${esc(t('Movement'))}<select id="r-mov">${selectOption('0', '0%', o.movement || '0')}${selectOption('10', '10%', o.movement || '0')}${selectOption('20', '20%', o.movement || '0')}${selectOption('30', '30%', o.movement || '0')}</select></label>
+      <label>${esc(t('Add phase'))}<select id="r-adds">${selectOption('0', t('None'), o.adds || '0')}${selectOption('2', t('+2 adds (30%)'), o.adds || '0')}${selectOption('4', t('+4 adds (30%)'), o.adds || '0')}</select></label>
       ${isWarlock ? `<label>${esc(t('Demon'))}<select id="r-pet">${selectOption('none', t('None'), o.pet || 'none')}${selectOption('imp', t('Imp'), o.pet || 'none')}${selectOption('succubus', t('Succubus'), o.pet || 'none')}${selectOption('felhunter', t('Felhunter'), o.pet || 'none')}${selectOption('sacrifice', t('Demonic Sacrifice (+15%)'), o.pet || 'none')}</select></label>` : ''}
       <label class="check"><input type="checkbox" id="r-wb" ${o.worldBuffs ? 'checked' : ''}> <span class="label">${esc(t('World buffs'))} ${help(esc(t('Adds Classic/Forever world buffs (Onyxia/Nefarian, Zandalar, Songflower, Dire Maul Tribute).')))}</span></label>
+      <label class="check"><input type="checkbox" id="r-bl" ${o.bloodlust ? 'checked' : ''}> <span class="label">${esc(t('Bloodlust'))}</span></label>
+      <label class="check"><input type="checkbox" id="r-pi" ${o.pi ? 'checked' : ''}> <span class="label">${esc(t('Power Infusion'))}</span></label>
       <label class="check"><input type="checkbox" id="r-healer" ${o.healer ? 'checked' : ''}> <span class="label">${esc(t('Group healer'))} ${help(esc(t('Assumes a healer keeps your health topped during AoE burns (Hellfire) and Life Tap.')))}</span></label>
       <label class="check"><input type="checkbox" id="r-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Plays every fight with the best set of consumables for the normal fight active (the page “Consumables” shows it). What a potion gives per second is that of the normal fight in every fight.')))}</span></label>
       <span class="spacer"></span><div class="page-meta"><span id="r-meta"></span></div>
@@ -132,15 +135,21 @@ export async function renderRotations() {
   $('#r-target').addEventListener('change', (e) => { o.target = e.target.value; renderRotations(); });
   $('#r-raid').addEventListener('change', (e) => { o.raidBuffs = e.target.value; renderRotations(); });
   $('#r-mov').addEventListener('change', (e) => { o.movement = e.target.value; renderRotations(); });
+  $('#r-adds').addEventListener('change', (e) => { o.adds = e.target.value; renderRotations(); });
   $('#r-pet')?.addEventListener('change', (e) => { o.pet = e.target.value; renderRotations(); });
   $('#r-wb').addEventListener('change', (e) => { o.worldBuffs = e.target.checked; renderRotations(); });
+  $('#r-bl').addEventListener('change', (e) => { o.bloodlust = e.target.checked; renderRotations(); });
+  $('#r-pi').addEventListener('change', (e) => { o.pi = e.target.checked; renderRotations(); });
   $('#r-healer').addEventListener('change', (e) => { o.healer = e.target.checked; renderRotations(); });
   $('#r-cons').addEventListener('change', (e) => { o.consumables = e.target.checked; renderRotations(); });
   const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
-  const d = await cached(`rotations:${state.char}:${o.fight}:${o.target}:${o.raidBuffs}:${o.worldBuffs}:${o.movement}:${petOpt}:${o.healer}:${o.consumables}`, () => api.bridge('rotations', {
+  const addCount = Number(o.adds) || 0;
+  const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
+  const d = await cached(`rotations:${state.char}:${o.fight}:${o.target}:${o.raidBuffs}:${o.worldBuffs}:${o.movement}:${addCount}:${extraBuffs}:${petOpt}:${o.healer}:${o.consumables}`, () => api.bridge('rotations', {
     char: state.char, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
     raidBuffs: o.raidBuffs === 'none' ? '' : o.raidBuffs, worldBuffs: o.worldBuffs,
-    movement: Number(o.movement) || 0, pet: petOpt, healer: o.healer, consumables: o.consumables,
+    movement: Number(o.movement) || 0, adds: addCount, addUptime: addCount > 0 ? 30 : 0,
+    buffs: extraBuffs, pet: petOpt, healer: o.healer, consumables: o.consumables,
   }));
   const body = $('#r-body');
   if (!body) return;

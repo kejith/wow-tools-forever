@@ -652,12 +652,16 @@ func Class(ch *sv.Table) string {
 // fight), and the guide names the set.
 // FightOpts holds optional encounter modifiers (raid buffs/debuffs, world buffs, movement, pet, group healer, target count).
 type FightOpts struct {
-	RaidPreset  string
-	WorldBuffs  bool
-	MovementPct float64
-	PetKind     string
-	HasHealer   bool
-	Targets     int
+	RaidPreset   string
+	WorldBuffs   bool
+	MovementPct  float64
+	PetKind      string
+	BossProfile  string
+	CustomBuffs  []string
+	AddCount     int
+	AddUptimePct float64
+	HasHealer    bool
+	Targets      int
 }
 
 func Compute(wow, char string, fightSeconds float64, targetDelta int, killsPerMinute float64,
@@ -682,6 +686,16 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 	}
 	if opts.PetKind != "" {
 		setup.Fight.PetKind = opts.PetKind
+	}
+	if opts.BossProfile != "" {
+		setup.Fight.BossProfile = opts.BossProfile
+	}
+	if len(opts.CustomBuffs) > 0 {
+		setup.Fight.CustomBuffs = strings.Join(opts.CustomBuffs, ",")
+	}
+	if opts.AddCount > 0 && opts.AddUptimePct > 0 {
+		setup.Fight.AddCount = opts.AddCount
+		setup.Fight.AddUptimePct = opts.AddUptimePct
 	}
 	if opts.HasHealer {
 		setup.Fight.HasHealer = true

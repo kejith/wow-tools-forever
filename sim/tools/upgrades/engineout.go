@@ -108,8 +108,16 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 	}
 	var mc any
 	if b.MC != nil {
-		mc = pyjson.New("iterations", b.MC.Iterations, "mean", b.MC.Mean, "stdDev", b.MC.StdDev,
+		mcObj := pyjson.New("iterations", b.MC.Iterations, "mean", b.MC.Mean, "stdDev", b.MC.StdDev,
 			"p10", b.MC.P10, "p90", b.MC.P90)
+		if len(b.MC.Buckets) > 0 {
+			bs := make([]any, len(b.MC.Buckets))
+			for i, bk := range b.MC.Buckets {
+				bs[i] = pyjson.New("from", pyfmt.Round(bk.From, 1), "to", pyfmt.Round(bk.To, 1), "count", bk.Count)
+			}
+			mcObj.Set("buckets", bs)
+		}
+		mc = mcObj
 	}
 	killBuff := false
 	if eng.Coverage != nil {

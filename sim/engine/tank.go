@@ -66,6 +66,13 @@ func ArmorDR(armor float64, attackerLevel int) float64 {
 // EvaluateTank computes EHP, avoidance, crit/crush immunity, incoming physical
 // DTPS, and TPS against the encounter target.
 func EvaluateTank(st *State, fight Fight, dps float64) TankMetrics {
+	return EvaluateTankWithBreakdown(st, fight, Metrics{DPS: dps})
+}
+
+// EvaluateTankWithBreakdown computes tank metrics using ability-level threat
+// bonuses from sim/data/threat.json when a rotation breakdown is available.
+func EvaluateTankWithBreakdown(st *State, fight Fight, m Metrics) TankMetrics {
+	dps := m.DPS
 	lvl := st.Level
 	if lvl <= 0 {
 		lvl = 60
@@ -99,6 +106,10 @@ func EvaluateTank(st *State, fight Fight, dps float64) TankMetrics {
 	if st.Block > 0 {
 		blockPct = math.Max(0, st.Block+defDiff*0.04)
 	}
+	// Paladin Protection Holy Shield (+30% block at ~85% uptime = +25.5% effective block).
+	if st.ClassFile == "PALADIN" && st.Spec == "protection" && st.Block > 0 {
+		blockPct += 25.5
+	}
 	avoidance := missPct + dodgePct + parryPct
 	totalTable := avoidance + blockPct
 
@@ -113,9 +124,24 @@ func EvaluateTank(st *State, fight Fight, dps float64) TankMetrics {
 		crush = math.Max(0, math.Min(15.0, 102.4-totalTable))
 	}
 
-	// Normalized incoming boss melee swing (scaled by attacker level; ~2400 unmitigated / 2.0 s at lvl 63).
-	rawSwing := 2400.0 * math.Pow(float64(attackerLevel)/63.0, 2.0)
+	// Boss damage profile (scaled by attacker level^2 relative to lvl 63 raid boss).
+	scale := math.Pow(float64(attackerLevel)/63.0, 2.0)
+	rawSwing := 2400.0 * scale
 	swingSec := 2.0
+	magicDTPS := 0.0
+	switch fight.BossProfile {
+	case "heavy": // slow, hard-hitting boss (Patchwerk / Broodlord style)
+		rawSwing = 4200.0 * scale
+		swingSec = 2.5
+	case "fast": // fast dual-wield / rapid-hit boss (shield block value shines)
+		rawSwing = 1400.0 * scale
+		swingSec = 1.2
+	case "magic": // mixed physical + magic boss damage (health/EHP vs magic shines)
+		rawSwing = 1400.0 * scale
+		swingSec = 2.0
+		magicDTPS = 320.0 * scale
+	}
+
 	hitAfterArmor := rawSwing * (1 - dr)
 	blockedHit := math.Max(0, hitAfterArmor-st.BlockValue)
 
@@ -133,19 +159,47 @@ func EvaluateTank(st *State, fight Fight, dps float64) TankMetrics {
 		effBlock*blockedHit +
 		effCrit*hitAfterArmor*2.0 +
 		effCrush*hitAfterArmor*1.5) / 100.0
-	dtps := expectedSwing / swingSec
+	dtps := expectedSwing/swingSec + magicDTPS
+	if magicDTPS > 0 && dtps > 0 {
+		// Magic-heavy boss reduces the share of damage mitigated by armor in effective EHP.
+		physShare := (expectedSwing / swingSec) / dtps
+		effDR := dr * physShare
+		if effDR < 0.99 {
+			ehp = st.HealthMax / (1 - effDR)
+		}
+	}
 
-	// Threat Per Second from class stance multiplier + baseline tank ability threat.
+	// Threat Per Second from class stance multiplier + per-ability threat bonuses in threat.json.
 	tt := loadThreat()
 	stanceMult := 1.0
 	if sm, ok := tt.StanceMultipliers[st.ClassFile]; ok {
 		stanceMult = sm.Multiplier
 	}
-	tps := dps * stanceMult
-	// Tank abilities add baseline flat threat per second when in tank role (e.g. Sunder/Revenge).
-	if st.ClassFile == "WARRIOR" && st.Spec == "protection" {
-		tps += 260.0 / 3.0 // ~1 Sunder/Revenge every 3s baseline
+	threatByName := map[string]struct{ flat, mult float64 }{}
+	for _, e := range tt.Entries {
+		threatByName[e.Name] = struct{ flat, mult float64 }{e.Flat, e.Mult}
 	}
+	bonusThreatPS := 0.0
+	matchedAbility := false
+	for _, row := range m.Breakdown {
+		if te, ok := threatByName[row.Label]; ok {
+			matchedAbility = true
+			if te.mult > 1 {
+				bonusThreatPS += row.Value * (te.mult - 1)
+			}
+			if te.flat > 0 {
+				castsPS := row.PerMin / 60.0
+				if castsPS <= 0 && row.SharePct > 0 {
+					castsPS = (row.SharePct / 100.0) / 1.5
+				}
+				bonusThreatPS += castsPS * te.flat
+			}
+		}
+	}
+	if !matchedAbility && st.ClassFile == "WARRIOR" && st.Spec == "protection" {
+		bonusThreatPS = 260.0 / 3.0 // fallback when called without breakdown
+	}
+	tps := (dps + bonusThreatPS) * stanceMult
 
 	return TankMetrics{
 		EHP:                ehp,

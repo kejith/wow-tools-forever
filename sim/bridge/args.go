@@ -74,6 +74,10 @@ type Args struct {
 	WorldBuffs        bool
 	Movement          float64
 	Pet               string
+	BossProfile       string
+	CustomBuffs       []string
+	Adds              int
+	AddUptime         float64
 	Healer            bool
 	Metric            string
 	Method            string
@@ -104,7 +108,8 @@ var choices = map[string][]string{
 	"metric":     {"", "dps", "hps", "ttoom", "ehp", "tps"},
 	"method":     {"", "expectation", "montecarlo"},
 	"raid-buffs": {"", "none", "dungeon", "raid"},
-	"pet":        {"", "none", "imp", "succubus", "felhunter", "sacrifice"},
+	"pet":          {"", "none", "imp", "succubus", "felhunter", "sacrifice"},
+	"boss-profile": {"", "standard", "heavy", "fast", "magic"},
 	"lang":       {"auto", "en", "de"},
 	"set":        {"best", "value"},
 	"level-mode": {"current", "60"},
@@ -137,6 +142,10 @@ func ParseArgs(argv []string) (*Args, error) {
 	fs.BoolVar(&a.WorldBuffs, "world-buffs", false, "")
 	fs.Float64Var(&a.Movement, "movement", 0, "")
 	fs.StringVar(&a.Pet, "pet", "", "")
+	fs.StringVar(&a.BossProfile, "boss-profile", "", "")
+	fs.Var((*stringListFlag)(&a.CustomBuffs), "buffs", "")
+	fs.IntVar(&a.Adds, "adds", 0, "")
+	fs.Float64Var(&a.AddUptime, "add-uptime", 0, "")
 	fs.BoolVar(&a.Healer, "healer", false, "")
 	fs.StringVar(&a.Metric, "metric", "", "")
 	fs.StringVar(&a.Method, "method", "", "")
@@ -161,7 +170,8 @@ func ParseArgs(argv []string) (*Args, error) {
 		return nil, fmt.Errorf("unrecognized arguments: %s", strings.Join(fs.Args(), " "))
 	}
 	values := map[string]string{"profile": a.Profile, "sort": a.Sort, "engine": a.Engine, "metric": a.Metric,
-		"method": a.Method, "raid-buffs": a.RaidBuffs, "pet": a.Pet, "lang": a.Lang, "set": a.Set, "level-mode": a.LevelMode}
+		"method": a.Method, "raid-buffs": a.RaidBuffs, "pet": a.Pet, "boss-profile": a.BossProfile,
+		"lang": a.Lang, "set": a.Set, "level-mode": a.LevelMode}
 	for name, v := range values {
 		ok := false
 		for _, c := range choices[name] {

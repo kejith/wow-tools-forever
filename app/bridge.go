@@ -171,6 +171,18 @@ func bridgeArgs(command string, opts map[string]any, wowDir, lang string, captur
 	if oneOf(opts["pet"], "none", "imp", "succubus", "felhunter", "sacrifice") {
 		args = append(args, "--pet", opts["pet"].(string))
 	}
+	if oneOf(opts["bossProfile"], "standard", "heavy", "fast", "magic") {
+		args = append(args, "--boss-profile", opts["bossProfile"].(string))
+	}
+	if b, ok := opts["buffs"].(string); ok && b != "" {
+		args = append(args, "--buffs", b)
+	}
+	if n, ok := jsNumber(opts["adds"]); ok && n > 0 && n <= 9 {
+		args = append(args, "--adds", jsString(n))
+	}
+	if n, ok := jsNumber(opts["addUptime"]); ok && n > 0 && n <= 100 {
+		args = append(args, "--add-uptime", jsString(n))
+	}
 	if truthy(opts["healer"]) {
 		args = append(args, "--healer")
 	}

@@ -25,6 +25,8 @@ const (
 	Rake          = 1822
 	Rip           = 1079
 	FerociousBite = 1328618
+	Maul          = 6807
+	Swipe         = 779
 )
 
 const auraPeriodicDummy = 226
@@ -105,6 +107,19 @@ func prepare(cat *catalog.Catalog) {
 			}
 		}
 	}
+	for _, id := range cat.Chains[Maul] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.IsPhysical = true
+			sp.OnSwing = true
+		}
+	}
+	for _, id := range cat.Chains[Swipe] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.IsPhysical = true
+			sp.Area = true
+			sp.AreaMax = 3
+		}
+	}
 }
 
 func innervate(cat *catalog.Catalog, known map[int]bool, level int) *engine.Action {
@@ -148,8 +163,28 @@ func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level
 	return Choices(cat, known, level, enemies)
 }
 
+// TankChoices returns Bear Form tank rotation candidates (Maul, Swipe, Auto-Attack).
+func TankChoices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices {
+	best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }
+	c := engine.Choices{}
+	if sp := best(Maul); sp != nil && sp.Direct != nil {
+		c.Fillers = append(c.Fillers, sp)
+	}
+	if sp := best(Swipe); sp != nil && sp.Direct != nil {
+		c.Fillers = append(c.Fillers, sp)
+	}
+	c.Tail = append(c.Tail, engine.Action{Kind: "autoattack"})
+	return c
+}
+
 // RotationsForSpec returns Druid rotation candidates for the given spec and metric.
 func RotationsForSpec(spec, metric string, cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action {
+	if metric == "ehp" || metric == "tps" {
+		if rots := TankChoices(cat, known, level, 1).Rotations(); len(rots) > 0 {
+			return rots
+		}
+		return ChoicesForSpec("feral", cat, known, level, 1).Rotations()
+	}
 	if metric == "dps" {
 		return ChoicesForSpec(spec, cat, known, level, 1).Rotations()
 	}

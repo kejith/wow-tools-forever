@@ -56,6 +56,23 @@ type Playback struct {
 
 // Play runs the rotation once without dice and records what was cast when.
 func Play(st *State, fight Fight, actions []Action, metric string) Playback {
+	if fight.AddCount > 0 && fight.AddUptimePct > 0 && (metric == "dps" || metric == "tps") {
+		w := math.Min(1, math.Max(0, fight.AddUptimePct/100))
+		bossFight := fight
+		bossFight.AddCount = 0
+		bossFight.AddUptimePct = 0
+		addFight := bossFight
+		addFight.Targets = bossFight.Enemies() + fight.AddCount
+		if addFight.Targets > MaxTargets {
+			addFight.Targets = MaxTargets
+		}
+		pbBoss := Play(st, bossFight, actions, metric)
+		pbAdd := Play(st, addFight, actions, metric)
+		out := pbBoss
+		out.PerSec = (1-w)*pbBoss.PerSec + w*pbAdd.PerSec
+		out.Value = (1-w)*pbBoss.Value + w*pbAdd.Value
+		return out
+	}
 	p := newPlayer(st, fight, actions, metric)
 	rec := &record{bySpell: map[int]float64{}}
 	value, oom := p.play(nil, rec)
@@ -135,7 +152,8 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 	if fight.Seconds <= 0 {
 		fight.Seconds = 60
 	}
-	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs || fight.PetKind == string(PetSacrifice) {
+	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs ||
+		fight.PetKind == string(PetSacrifice) || len(fight.CustomBuffs) > 0 {
 		st, fight = ApplyRaidPreset(st, fight)
 	}
 	tgt := NewTargetForFight(st.Level, fight)

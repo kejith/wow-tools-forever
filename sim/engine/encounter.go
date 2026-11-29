@@ -16,13 +16,15 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	hasPreset := preset != "" && preset != RaidPresetNone
 	hasWB := fight.WorldBuffs
 	hasSac := st.ClassFile == "WARLOCK" && strings.ToLower(strings.TrimSpace(fight.PetKind)) == "sacrifice"
-	if !hasPreset && !hasWB && !hasSac {
+	hasCustom := len(fight.CustomBuffs) > 0
+	if !hasPreset && !hasWB && !hasSac && !hasCustom {
 		return st, fight
 	}
 
 	outFight := fight
 	outFight.RaidPreset = ""
 	outFight.WorldBuffs = false
+	outFight.CustomBuffs = ""
 	if hasSac {
 		outFight.PetKind = ""
 	}
@@ -31,6 +33,7 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	var schoolDmg [NumSchools]float64
 	var schoolCrit [NumSchools]float64
 	var extraProcs []ProcEffect
+	var extraOnUse []OnUseEffect
 
 	isPhysical := st.ClassFile == "WARRIOR" || st.ClassFile == "ROGUE" || st.ClassFile == "HUNTER" ||
 		(st.ClassFile == "DRUID" && st.Spec == "feral") ||
@@ -140,6 +143,101 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 		schoolDmg[Fire] += 15
 	}
 
+	// Individual granular buff/debuff toggles (can be combined freely with presets).
+	seenCustom := map[string]bool{}
+	for _, raw := range strings.Split(fight.CustomBuffs, ",") {
+		k := strings.ToLower(strings.TrimSpace(raw))
+		if k == "" || seenCustom[k] {
+			continue
+		}
+		seenCustom[k] = true
+		switch k {
+		case "bloodlust", "heroism":
+			extraOnUse = append(extraOnUse, OnUseEffect{
+				Name: "Bloodlust", SpellID: 2825, CooldownSec: 600, DurationSec: 40, HastePct: 30,
+			})
+		case "pi", "power_infusion":
+			extraOnUse = append(extraOnUse, OnUseEffect{
+				Name: "Power Infusion", SpellID: 10060, CooldownSec: 180, DurationSec: 15, DamagePct: 20, CostPct: -20,
+			})
+		case "onyxia":
+			if !hasWB {
+				delta["meleeAp"] += 140
+				delta["rap"] += 140
+				delta["meleeCrit"] += 5
+				delta["rangedCrit"] += 5
+				delta["spellCrit"] += 10
+			}
+		case "zg":
+			if !hasWB {
+				delta["str"] += (st.Strength + delta["str"]) * 0.15
+				delta["agi"] += (st.Agility + delta["agi"]) * 0.15
+				delta["sta"] += 35
+				if usesMana {
+					delta["int"] += (st.Intellect + delta["int"]) * 0.15
+					delta["spi"] += (st.Spirit + delta["spi"]) * 0.15
+				}
+			}
+		case "songflower":
+			if !hasWB {
+				delta["str"] += 15
+				delta["agi"] += 15
+				delta["sta"] += 15
+				if usesMana {
+					delta["int"] += 15
+					delta["spi"] += 15
+				}
+				delta["meleeCrit"] += 5
+				delta["rangedCrit"] += 5
+				delta["spellCrit"] += 5
+			}
+		case "dmt":
+			if !hasWB {
+				delta["meleeAp"] += 200
+				delta["rap"] += 200
+				delta["spellCrit"] += 3
+				delta["sta"] += 30
+			}
+		case "windfury":
+			if preset != RaidPresetRaid && st.MainHand.Speed > 0 && st.ClassFile != "HUNTER" {
+				extraProcs = append(extraProcs, ProcEffect{
+					Name: "Windfury Totem", SpellID: 8512, Trigger: TriggerMeleeHit, ChancePct: 20, ExtraAttack: true,
+				})
+			}
+		case "moonkin":
+			if preset != RaidPresetRaid {
+				delta["spellCrit"] += 3
+			}
+		case "lotp":
+			if preset != RaidPresetRaid {
+				delta["meleeCrit"] += 3
+				delta["rangedCrit"] += 3
+			}
+		case "sunder":
+			if preset == "" || preset == RaidPresetNone {
+				outFight.TargetArmorReduction += 2250
+			}
+		case "ff":
+			if preset == "" || preset == RaidPresetNone {
+				outFight.TargetArmorReduction += 505
+			}
+		case "cor":
+			if preset != RaidPresetRaid {
+				outFight.TargetArmorReduction += 640
+			}
+		case "coe":
+			if preset != RaidPresetRaid {
+				schoolDmg[Fire] += 10
+				schoolDmg[Frost] += 10
+			}
+		case "cos":
+			if preset != RaidPresetRaid {
+				schoolDmg[Shadow] += 10
+				schoolDmg[Arcane] += 10
+			}
+		}
+	}
+
 	eff := st.ApplyDelta(delta)
 	eff.Mods = st.Mods.Clone()
 	for sc := School(0); sc < NumSchools; sc++ {
@@ -148,6 +246,9 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	}
 	if len(extraProcs) > 0 {
 		eff.Mods.Procs = append(eff.Mods.Procs, extraProcs...)
+	}
+	if len(extraOnUse) > 0 {
+		eff.Mods.OnUse = append(eff.Mods.OnUse, extraOnUse...)
 	}
 	return eff, outFight
 }

@@ -14,6 +14,7 @@ func upgradesCmd(a *Args) (*pyjson.Obj, error) {
 		Top: a.Top, Profile: a.Profile, Sort: a.Sort, Engine: a.Engine, FightSeconds: a.FightSeconds,
 		TargetDelta: a.TargetDelta, KillsPerMinute: a.KillsPerMinute, Targets: a.Targets,
 		RaidPreset: a.RaidBuffs, WorldBuffs: a.WorldBuffs, MovementPct: a.Movement, PetKind: petOf(a.Pet),
+		BossProfile: a.BossProfile, CustomBuffs: a.CustomBuffs, AddCount: a.Adds, AddUptimePct: a.AddUptime,
 		HasHealer: a.Healer, Metric: a.Metric, Method: a.Method,
 		Iterations: a.Iterations, Filter: a.ItemFilter()}
 	if a.Consumables {

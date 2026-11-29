@@ -457,6 +457,8 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 				OffhandExpertise:  num(st, "offhandExpertise"),
 				ArmorPen:          num(st, "armorPen"),
 				SpellPen:          num(st, "spellPen"),
+				OverrideSPByAP:    num(st, "overrideSpByAp"),
+				OverrideAPBySP:    num(st, "overrideApBySp"),
 				MeleeHastePct:     num(st, "meleeHaste"),
 				RangedHastePct:    num(st, "rangedHaste"),
 				CritPerAgi:        critPerAgi,

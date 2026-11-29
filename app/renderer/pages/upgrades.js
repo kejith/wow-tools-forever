@@ -116,9 +116,34 @@ function renderModelDetails(d, eng) {
       ${cov.exactTalents ? '' : `<div class="notice" style="margin-top:8px">${esc(t('The talent tables of the game could not be loaded: talent values are estimates.'))}</div>`}
       <h3>${esc(t('Spells'))}</h3>${covRows(cov.spells)}<h3>${esc(t('Talents'))}</h3>${covRows(cov.talents)}${cov.setBonuses?.length ? `<h3>${esc(t('Set bonuses'))}</h3>${covRows(cov.setBonuses)}` : ''}${tipCheck}</details>` : '';
   const mc = eng?.mc;
+  const mcHist = (m) => {
+    const bs = m?.buckets;
+    if (!bs?.length) return '';
+    const w = 320, h = 58, pad = 4;
+    const maxC = Math.max(1, ...bs.map((b) => b.count || 0));
+    const lo = bs[0].from, hi = bs[bs.length - 1].to;
+    const span = Math.max(1e-6, hi - lo);
+    const bw = (w - pad * 2) / bs.length;
+    const bars = bs.map((b, i) => {
+      const bh = Math.max(1, ((b.count || 0) / maxC) * (h - 14));
+      const x = pad + i * bw + 1;
+      const y = h - 12 - bh;
+      const mid = (b.from + b.to) / 2;
+      const inBand = mid >= m.p10 && mid <= m.p90;
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${inBand ? 'var(--accent, #c79c6e)' : 'var(--border, #555)'}" opacity="${inBand ? '0.85' : '0.45'}"><title>${num(b.from, 1)}–${num(b.to, 1)}: ${b.count}</title></rect>`;
+    }).join('');
+    const mx = pad + ((m.mean - lo) / span) * (w - pad * 2);
+    return `<div style="margin-top:6px"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="max-width:100%;display:block" aria-label="${esc(t('Monte-Carlo distribution'))}">
+      ${bars}
+      <line x1="${mx.toFixed(1)}" y1="2" x2="${mx.toFixed(1)}" y2="${h - 12}" stroke="var(--good, #4caf50)" stroke-width="1.5" stroke-dasharray="3,2"/>
+      <text x="${pad}" y="${h - 1}" font-size="9" fill="var(--muted, #999)">${num(lo, 0)}</text>
+      <text x="${mx.toFixed(1)}" y="${h - 1}" text-anchor="middle" font-size="9" fill="var(--good, #4caf50)">${num(m.mean, 1)}</text>
+      <text x="${w - pad}" y="${h - 1}" text-anchor="end" font-size="9" fill="var(--muted, #999)">${num(hi, 0)}</text>
+    </svg></div>`;
+  };
   const mcBox = mc ? `<div class="notice small" style="margin-top:8px"><b>${esc(t('Monte-Carlo ({n} fights)', { n: mc.iterations }))}</b>: ${esc(t('Mean {mean} · Spread ±{sd} · P10–P90: {p10} – {p90}', {
     mean: num(mc.mean, 1), sd: num(mc.stdDev, 1), p10: num(mc.p10, 1), p90: num(mc.p90, 1),
-  }))}</div>` : '';
+  }))}${mcHist(mc)}</div>` : '';
   const tk = eng?.tank;
   const tankBox = tk ? `<div class="notice small" style="margin-top:8px"><b>${esc(t('Tank metrics'))}</b>: ${esc(t('EHP {ehp} · Armor DR {dr}% · Avoidance {av}% · Block {blk}% · Critable {crit}% · Crush {crush}% · Incoming {dtps} DTPS · {tps} TPS', {
     ehp: num(tk.ehp, 0), dr: num(tk.armorMitigationPct, 1), av: num(tk.avoidancePct, 1), blk: num(tk.blockPct, 1),
@@ -136,8 +161,12 @@ function buildFightControls(o, prefix) {
       <label>${esc(t('Targets'))}<select id="${prefix}-targets">${[1, 3, 5, 8].map((n) => selectOption(String(n), String(n), String(o.targets || '1'))).join('')}</select></label>
       <label>${esc(t('Buffs & debuffs'))}<select id="${prefix}-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs || 'none')}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs || 'none')}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs || 'none')}</select></label>
       <label>${esc(t('Movement'))}<select id="${prefix}-mov">${selectOption('0', '0%', o.movement || '0')}${selectOption('10', '10%', o.movement || '0')}${selectOption('20', '20%', o.movement || '0')}${selectOption('30', '30%', o.movement || '0')}</select></label>
+      <label>${esc(t('Add phase'))}<select id="${prefix}-adds">${selectOption('0', t('None'), o.adds || '0')}${selectOption('2', t('+2 adds (30%)'), o.adds || '0')}${selectOption('4', t('+4 adds (30%)'), o.adds || '0')}</select></label>
+      ${(o.metric === 'ehp' || o.metric === 'tps') ? `<label>${esc(t('Boss profile'))}<select id="${prefix}-boss">${selectOption('standard', t('Standard'), o.bossProfile || 'standard')}${selectOption('heavy', t('Heavy hits'), o.bossProfile || 'standard')}${selectOption('fast', t('Fast swings'), o.bossProfile || 'standard')}${selectOption('magic', t('Magic / hybrid'), o.bossProfile || 'standard')}</select></label>` : ''}
       ${state.status?.characters?.find((c) => c.name === state.char)?.classFile === 'WARLOCK' ? `<label>${esc(t('Demon'))}<select id="${prefix}-pet">${selectOption('none', t('None'), o.pet || 'none')}${selectOption('imp', t('Imp'), o.pet || 'none')}${selectOption('succubus', t('Succubus'), o.pet || 'none')}${selectOption('felhunter', t('Felhunter'), o.pet || 'none')}${selectOption('sacrifice', t('Demonic Sacrifice (+15%)'), o.pet || 'none')}</select></label>` : ''}
       <label class="check"><input type="checkbox" id="${prefix}-wb" ${o.worldBuffs ? 'checked' : ''}> <span class="label">${esc(t('World buffs'))}</span></label>
+      <label class="check"><input type="checkbox" id="${prefix}-bl" ${o.bloodlust ? 'checked' : ''}> <span class="label">${esc(t('Bloodlust'))}</span></label>
+      <label class="check"><input type="checkbox" id="${prefix}-pi" ${o.pi ? 'checked' : ''}> <span class="label">${esc(t('Power Infusion'))}</span></label>
       <label id="${prefix}-metric" style="display:none"></label>
       <label id="${prefix}-kills" style="display:none"></label>
       <label class="check"><input type="checkbox" id="${prefix}-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Rates the gear with the best set of consumables active (the page “Consumables” shows it). A flask’s spell power makes hit and crit worth more, a potion’s mana makes intellect worth less.')))}</span></label>`;
@@ -214,8 +243,12 @@ async function renderAHTab(o) {
   bind('#u-targets', 'targets', (v) => v);
   bind('#u-raid', 'raidBuffs', (v) => v);
   bind('#u-mov', 'movement', (v) => v);
+  bind('#u-adds', 'adds', (v) => v);
+  bind('#u-boss', 'bossProfile', (v) => v);
   bind('#u-pet', 'pet', (v) => v);
   $('#u-wb')?.addEventListener('change', (e) => { o.worldBuffs = e.target.checked; renderUpgrades(); });
+  $('#u-bl')?.addEventListener('change', (e) => { o.bloodlust = e.target.checked; renderUpgrades(); });
+  $('#u-pi')?.addEventListener('change', (e) => { o.pi = e.target.checked; renderUpgrades(); });
   bind('#u-sort', 'sort', (v) => v);
   bind('#u-pre', 'preview', (v) => Number(v) || 0);
   bind('#u-top', 'top', (v) => Number(v) || 3);
@@ -229,15 +262,20 @@ async function renderAHTab(o) {
   const tgtCount = Number(o.targets) || 1;
   const raidPreset = o.raidBuffs === 'none' ? '' : (o.raidBuffs || '');
   const movPct = Number(o.movement) || 0;
+  const addCount = Number(o.adds) || 0;
+  const bossProf = o.bossProfile && o.bossProfile !== 'standard' ? o.bossProfile : '';
+  const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
   const isWarlock = state.status?.characters?.find((c) => c.name === state.char)?.classFile === 'WARLOCK';
   const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
-  const key = `upgrades:${state.char}:${o.maxPrice}:${o.preview}:${o.top}:${o.profile}:${o.sort}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
+  const key = `upgrades:${state.char}:${o.maxPrice}:${o.preview}:${o.top}:${o.profile}:${o.sort}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${addCount}:${bossProf}:${extraBuffs}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
   const d = await cached(key, () => api.bridge('upgrades', {
     char: state.char, maxPrice: o.maxPrice ? Number(o.maxPrice) : 0, preview: o.preview, top: o.top,
     profile: o.profile, sort: o.sort, engine: o.engine === 'mc' ? 'auto' : o.engine,
     method: o.engine === 'mc' ? 'montecarlo' : '', fightSeconds: Number(o.fight) || 60,
     targetDelta: o.target === '' ? -1 : Number(o.target), targets: tgtCount > 1 ? tgtCount : 0,
-    raidBuffs: raidPreset, worldBuffs: !!o.worldBuffs, movement: movPct, pet: petOpt, metric: o.metric,
+    raidBuffs: raidPreset, worldBuffs: !!o.worldBuffs, movement: movPct,
+    adds: addCount, addUptime: addCount > 0 ? 30 : 0, bossProfile: bossProf, buffs: extraBuffs,
+    pet: petOpt, metric: o.metric,
     killsPerMinute: o.kills === '' ? -1 : Number(o.kills), consumables: withConsumables,
   }));
   const body = $('#u-body');
@@ -356,8 +394,12 @@ async function renderBiSTab(o) {
   bind('#b-targets', 'targets', (v) => v);
   bind('#b-raid', 'raidBuffs', (v) => v);
   bind('#b-mov', 'movement', (v) => v);
+  bind('#b-adds', 'adds', (v) => v);
+  bind('#b-boss', 'bossProfile', (v) => v);
   bind('#b-pet', 'pet', (v) => v);
   $('#b-wb')?.addEventListener('change', (e) => { o.worldBuffs = e.target.checked; saveView(); renderUpgrades(); });
+  $('#b-bl')?.addEventListener('change', (e) => { o.bloodlust = e.target.checked; saveView(); renderUpgrades(); });
+  $('#b-pi')?.addEventListener('change', (e) => { o.pi = e.target.checked; saveView(); renderUpgrades(); });
   bind('#b-top', 'bisTop', (v) => Math.min(25, Math.max(1, Number(v) || 10)));
   $('#b-cons')?.addEventListener('change', (e) => { o.consumables = e.target.checked; saveView(); renderUpgrades(); });
 
@@ -367,9 +409,12 @@ async function renderBiSTab(o) {
   const tgtCount = Number(o.targets) || 1;
   const raidPreset = o.raidBuffs === 'none' ? '' : (o.raidBuffs || '');
   const movPct = Number(o.movement) || 0;
+  const addCount = Number(o.adds) || 0;
+  const bossProf = o.bossProfile && o.bossProfile !== 'standard' ? o.bossProfile : '';
+  const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
   const isWarlock = state.status?.characters?.find((c) => c.name === state.char)?.classFile === 'WARLOCK';
   const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
-  const key = `bis:${state.char}:${lvlMode}:${o.preview}:${topN}:${sourcesStr}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
+  const key = `bis:${state.char}:${lvlMode}:${o.preview}:${topN}:${sourcesStr}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${addCount}:${bossProf}:${extraBuffs}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
   const d = await cached(key, () => api.bridge('bis', {
     char: state.char,
     levelMode: lvlMode,
@@ -385,6 +430,10 @@ async function renderBiSTab(o) {
     raidBuffs: raidPreset,
     worldBuffs: !!o.worldBuffs,
     movement: movPct,
+    adds: addCount,
+    addUptime: addCount > 0 ? 30 : 0,
+    bossProfile: bossProf,
+    buffs: extraBuffs,
     pet: petOpt,
     metric: o.metric,
     killsPerMinute: o.kills === '' ? -1 : Number(o.kills),

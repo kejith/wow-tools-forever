@@ -162,3 +162,55 @@ func TestCooldownSyncHoldsFinalChargeForExecute(t *testing.T) {
 		t.Fatalf("expected held final charge to fire at execute t=144 (end=164), got %.1f", pr.useEnd[0])
 	}
 }
+
+func TestCustomBuffsAddPhasesAndMCHistogram(t *testing.T) {
+	st := &State{
+		Level: 60, ClassFile: "MAGE", Spec: "frost",
+		Intellect: 280, Spirit: 150, HealthMax: 3200, ManaMax: 14000, MP5: 250,
+		SP:   [NumSchools]float64{Frost: 400},
+		Crit: [NumSchools]float64{Frost: 15},
+		Hit:  6,
+	}
+	fb := &Spell{
+		ID: 116, BaseID: 116, Name: "Frostbolt", School: Frost, CastMs: 2500, GCDMs: 1500,
+		Cost: Cost{Mana: 260}, Direct: &Effect{BP: 460, Coeff: 0.814, Variance: 0.10},
+	}
+	bliz := &Spell{
+		ID: 10, BaseID: 10, Name: "Blizzard", School: Frost, Channeled: true, Area: true,
+		GCDMs: 1500, DurationMs: 8000, Cost: Cost{Mana: 1160},
+		Periodic: &Effect{BP: 149, PeriodMs: 1000, Coeff: 0.125},
+	}
+	acts := []Action{{Kind: "filler", Spell: fb}}
+	aoeActs := []Action{{Kind: "filler", Spell: bliz}}
+
+	base := Evaluate(st, Fight{Seconds: 90, TargetDelta: 3}, acts, "dps")
+	withPI := Evaluate(st, Fight{Seconds: 90, TargetDelta: 3, CustomBuffs: "bloodlust,pi,coe"}, acts, "dps")
+	if withPI.DPS <= base.DPS*1.12 {
+		t.Fatalf("CustomBuffs (bloodlust+pi+coe) should significantly increase DPS: base=%.1f custom=%.1f", base.DPS, withPI.DPS)
+	}
+
+	// Dynamic add phases boost AoE spell DPS in both Evaluate and Play.
+	aoeBoss := Evaluate(st, Fight{Seconds: 60, TargetDelta: 3}, aoeActs, "dps")
+	aoeAdds := Evaluate(st, Fight{Seconds: 60, TargetDelta: 3, AddCount: 3, AddUptimePct: 30}, aoeActs, "dps")
+	if aoeAdds.DPS <= aoeBoss.DPS*1.5 {
+		t.Fatalf("3 adds for 30%% uptime should boost Blizzard DPS: boss=%.1f adds=%.1f", aoeBoss.DPS, aoeAdds.DPS)
+	}
+	pbBoss := Play(st, Fight{Seconds: 60, TargetDelta: 3}, aoeActs, "dps")
+	pbAdds := Play(st, Fight{Seconds: 60, TargetDelta: 3, AddCount: 3, AddUptimePct: 30}, aoeActs, "dps")
+	if pbAdds.PerSec <= pbBoss.PerSec*1.5 {
+		t.Fatalf("Play add phase should boost Blizzard DPS: boss=%.1f adds=%.1f", pbBoss.PerSec, pbAdds.PerSec)
+	}
+
+	// Monte-Carlo produces 12 histogram buckets summing to iterations.
+	mc := RunMC(st, Fight{Seconds: 60, TargetDelta: 3}, acts, "dps", 200, 42)
+	if len(mc.Buckets) != 12 {
+		t.Fatalf("expected 12 MC histogram buckets, got %d", len(mc.Buckets))
+	}
+	sum := 0
+	for _, b := range mc.Buckets {
+		sum += b.Count
+	}
+	if sum != 200 {
+		t.Fatalf("MC histogram bucket counts should sum to 200, got %d", sum)
+	}
+}

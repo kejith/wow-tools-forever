@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"reflect"
 	"testing"
 )
 
@@ -25,7 +26,7 @@ func TestMCReproducible(t *testing.T) {
 	fight := Fight{Seconds: 60, TargetDelta: 2}
 	a := RunMC(st, fight, mcActions(), "dps", 500, 7)
 	b := RunMC(st, fight, mcActions(), "dps", 500, 7)
-	if a != b {
+	if !reflect.DeepEqual(a, b) {
 		t.Errorf("not reproducible: %+v vs %+v", a, b)
 	}
 	c := RunMC(st, fight, mcActions(), "dps", 500, 8)

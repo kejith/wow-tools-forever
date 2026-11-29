@@ -275,6 +275,13 @@ type Fight struct {
 	MovementPct float64 `json:"movementPct,omitempty"`
 	// PetKind selects the active pet/sacrifice mode for Warlocks ("", "imp", "succubus", "felhunter", "sacrifice").
 	PetKind string `json:"petKind,omitempty"`
+	// BossProfile selects incoming boss damage profile for tank metrics ("", "standard", "heavy", "fast", "magic").
+	BossProfile string `json:"bossProfile,omitempty"`
+	// CustomBuffs is a comma-separated list of individual raid/world buffs and target debuffs (e.g. "bloodlust,pi,coe").
+	CustomBuffs string `json:"customBuffs,omitempty"`
+	// AddCount and AddUptimePct model dynamic add phases (e.g. 3 adds alive for 30% of a boss fight).
+	AddCount     int     `json:"addCount,omitempty"`
+	AddUptimePct float64 `json:"addUptimePct,omitempty"`
 }
 
 // MaxTargets caps the enemies of a fight.

@@ -6,6 +6,7 @@ package damage
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/kejith/wow-tools-forever/sim/engine"
 	"github.com/kejith/wow-tools-forever/sim/internal/i18n"
@@ -137,6 +138,16 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 	}
 	if opts.PetKind != "" {
 		setup.Fight.PetKind = opts.PetKind
+	}
+	if opts.BossProfile != "" {
+		setup.Fight.BossProfile = opts.BossProfile
+	}
+	if len(opts.CustomBuffs) > 0 {
+		setup.Fight.CustomBuffs = strings.Join(opts.CustomBuffs, ",")
+	}
+	if opts.AddCount > 0 && opts.AddUptimePct > 0 {
+		setup.Fight.AddCount = opts.AddCount
+		setup.Fight.AddUptimePct = opts.AddUptimePct
 	}
 	if opts.HasHealer {
 		setup.Fight.HasHealer = true

@@ -45,6 +45,10 @@ type Options struct {
 	WorldBuffs     bool
 	MovementPct    float64
 	PetKind        string
+	BossProfile    string
+	CustomBuffs    []string
+	AddCount       int
+	AddUptimePct   float64
 	HasHealer      bool
 	Metric         string
 	Method         string
@@ -1302,6 +1306,10 @@ func startEngine(c *sv.Table, classFile string, totals Stats, scale *Scale, o Op
 		WorldBuffs:     o.WorldBuffs,
 		MovementPct:    o.MovementPct,
 		PetKind:        o.PetKind,
+		BossProfile:    o.BossProfile,
+		CustomBuffs:    strings.Join(o.CustomBuffs, ","),
+		AddCount:       o.AddCount,
+		AddUptimePct:   o.AddUptimePct,
 		HasHealer:      o.HasHealer,
 	}
 	if o.TargetDelta < 0 || o.TargetDelta > 3 {

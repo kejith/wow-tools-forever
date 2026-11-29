@@ -198,8 +198,29 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if fight.Seconds <= 0 {
 		fight.Seconds = 60
 	}
-	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs || fight.PetKind == string(PetSacrifice) {
+	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs ||
+		fight.PetKind == string(PetSacrifice) || len(fight.CustomBuffs) > 0 {
 		st, fight = ApplyRaidPreset(st, fight)
+	}
+	// Dynamic add phases: blend (1-w) single-target boss phase with w multi-target add phase.
+	if fight.AddCount > 0 && fight.AddUptimePct > 0 && (metric == "dps" || metric == "tps") {
+		w := math.Min(1, math.Max(0, fight.AddUptimePct/100))
+		bossFight := fight
+		bossFight.AddCount = 0
+		bossFight.AddUptimePct = 0
+		addFight := bossFight
+		baseT := bossFight.Enemies()
+		addFight.Targets = baseT + fight.AddCount
+		if addFight.Targets > MaxTargets {
+			addFight.Targets = MaxTargets
+		}
+		mBoss := Evaluate(st, bossFight, actions, metric)
+		mAdd := Evaluate(st, addFight, actions, metric)
+		out := mBoss
+		out.DPS = (1-w)*mBoss.DPS + w*mAdd.DPS
+		out.Value = (1-w)*mBoss.Value + w*mAdd.Value
+		out.ManaSpentPS = (1-w)*mBoss.ManaSpentPS + w*mAdd.ManaSpentPS
+		return out
 	}
 	if fight.ExecuteShare > 0 && metric == "dps" {
 		var execAct *Action
@@ -1049,11 +1070,11 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			m.Value = *m.TTOOMSec
 		}
 	case "ehp":
-		tm := EvaluateTank(st, fight, m.DPS)
+		tm := EvaluateTankWithBreakdown(st, fight, m)
 		m.Tank = &tm
 		m.Value = tm.EHP
 	case "tps":
-		tm := EvaluateTank(st, fight, m.DPS)
+		tm := EvaluateTankWithBreakdown(st, fight, m)
 		m.Tank = &tm
 		m.Value = tm.TPS
 	default:

@@ -24,6 +24,7 @@ const (
 	SealOfRighteousness = 20154
 	SealOfCommand       = 20375
 	Judgement           = 20271
+	HolyShield          = 20925
 )
 
 const (
@@ -89,6 +90,18 @@ func prepare(cat *catalog.Catalog) {
 				// Judgement of Righteousness/Command baseline Holy damage when DB2 only holds trigger.
 				sp.School = engine.Holy
 				sp.Direct = &engine.Effect{BP: 165, Coeff: 0.43}
+			}
+		}
+	}
+	for _, id := range cat.Chains[HolyShield] {
+		if sp := cat.Spells[id]; sp != nil {
+			if sp.CooldownMs == 0 {
+				sp.CooldownMs = 10000
+			}
+			if sp.Direct == nil {
+				// Holy Shield reactive block Holy damage (~4 blocks per 10s CD).
+				sp.School = engine.Holy
+				sp.Direct = &engine.Effect{BP: 260, Coeff: 0.20}
 			}
 		}
 	}
@@ -170,6 +183,22 @@ func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level
 
 // RotationsForSpec returns Paladin rotation candidates for the given spec and metric.
 func RotationsForSpec(spec, metric string, cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action {
+	if metric == "ehp" || metric == "tps" || spec == "protection" {
+		best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }
+		c := engine.Choices{}
+		for _, base := range []int{HolyShield, Judgement, Exorcism, HolyStrike} {
+			if sp := best(base); sp != nil && sp.Direct != nil {
+				c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
+			}
+		}
+		if sp := best(Consecration); sp != nil && sp.Periodic != nil {
+			c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
+		}
+		c.Tail = append(c.Tail, engine.Action{Kind: "autoattack"})
+		if rots := c.Rotations(); len(rots) > 0 {
+			return rots
+		}
+	}
 	if metric == "dps" {
 		return ChoicesForSpec(spec, cat, known, level, 1).Rotations()
 	}

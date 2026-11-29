@@ -370,7 +370,7 @@ func rotations(classFile, spec, metric string, cat *catalog.Catalog, known map[i
 	case "PALADIN":
 		return paladin.RotationsForSpec(spec, metric, cat, known, level)
 	case "WARRIOR":
-		return warrior.Rotations(cat, known, level)
+		return warrior.RotationsForSpec(spec, metric, cat, known, level)
 	case "ROGUE":
 		return rogue.Rotations(cat, known, level)
 	case "HUNTER":
@@ -623,11 +623,7 @@ func Prepare(in Input) (*Session, Output) {
 		out.Situations = healSituations(in.Character.ClassFile, cat, known, st, standard)
 	}
 
-	rotMetric := metric
-	if metric == "ehp" || metric == "tps" {
-		rotMetric = "dps"
-	}
-	rots := rotations(in.Character.ClassFile, in.Character.SpecOverride, rotMetric, cat, known, in.Character.Level)
+	rots := rotations(in.Character.ClassFile, in.Character.SpecOverride, metric, cat, known, in.Character.Level)
 	if len(rots) == 0 {
 		out.Error = "no castable rotation: the spellbook has none of the modeled spells"
 		return nil, out

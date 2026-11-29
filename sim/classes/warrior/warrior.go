@@ -20,6 +20,9 @@ const (
 	MortalStrike = 12294
 	ThunderClap  = 6343
 	Execute      = 5308
+	ShieldSlam   = 23922
+	Revenge      = 6572
+	SunderArmor  = 7386
 )
 
 // Prepare configures Warrior physical scaling, AoE flags, and fallback cooldowns.
@@ -83,6 +86,31 @@ func prepare(cat *catalog.Catalog) {
 			sp.APCoeff = 0.20
 		}
 	}
+	for _, id := range cat.Chains[ShieldSlam] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.IsPhysical = true
+			if sp.CooldownMs == 0 {
+				sp.CooldownMs = 6000
+			}
+		}
+	}
+	for _, id := range cat.Chains[Revenge] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.IsPhysical = true
+			if sp.CooldownMs == 0 {
+				sp.CooldownMs = 5000
+			}
+		}
+	}
+	for _, id := range cat.Chains[SunderArmor] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.IsPhysical = true
+			if sp.Direct == nil {
+				// Sunder Armor deals 0 direct damage but generates 260 flat threat in threat.json.
+				sp.Direct = &engine.Effect{BP: 1}
+			}
+		}
+	}
 	for _, id := range cat.Chains[Rend] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
@@ -131,7 +159,42 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 	return c
 }
 
+// TankChoices returns Protection Warrior tank rotation candidates (Shield Slam,
+// Revenge, Sunder Armor, Heroic Strike/Cleave, Auto-Attack).
+func TankChoices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices {
+	best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }
+	c := engine.Choices{}
+	for _, base := range []int{ShieldSlam, Revenge, Bloodthirst, MortalStrike} {
+		if sp := best(base); sp != nil && sp.Direct != nil {
+			c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
+		}
+	}
+	if sp := best(SunderArmor); sp != nil && sp.Direct != nil {
+		c.Fillers = append(c.Fillers, sp)
+	}
+	if sp := best(HeroicStrike); sp != nil && sp.Direct != nil {
+		c.Fillers = append(c.Fillers, sp)
+	}
+	if enemies > 1 {
+		if sp := best(Cleave); sp != nil && sp.Direct != nil {
+			c.Fillers = append(c.Fillers, sp)
+		}
+	}
+	c.Tail = append(c.Tail, engine.Action{Kind: "autoattack"})
+	return c
+}
+
 // Rotations returns single-target Warrior DPS rotations.
 func Rotations(cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action {
+	return Choices(cat, known, level, 1).Rotations()
+}
+
+// RotationsForSpec returns Tank rotations for protection / ehp / tps, else DPS rotations.
+func RotationsForSpec(spec, metric string, cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action {
+	if metric == "ehp" || metric == "tps" || spec == "protection" {
+		if rots := TankChoices(cat, known, level, 1).Rotations(); len(rots) > 0 {
+			return rots
+		}
+	}
 	return Choices(cat, known, level, 1).Rotations()
 }

@@ -15,13 +15,21 @@ import (
 // Evaluations share the per-iteration seed (common random numbers), so the
 // difference between two gear states comes from the gear, not the dice.
 
+// MCBucket is one histogram bin of the Monte-Carlo distribution.
+type MCBucket struct {
+	From  float64 `json:"from"`
+	To    float64 `json:"to"`
+	Count int     `json:"count"`
+}
+
 // MCStats summarizes the sampled fights.
 type MCStats struct {
-	Iterations int     `json:"iterations"`
-	Mean       float64 `json:"mean"`
-	StdDev     float64 `json:"stdDev"`
-	P10        float64 `json:"p10"`
-	P90        float64 `json:"p90"`
+	Iterations int        `json:"iterations"`
+	Mean       float64    `json:"mean"`
+	StdDev     float64    `json:"stdDev"`
+	P10        float64    `json:"p10"`
+	P90        float64    `json:"p90"`
+	Buckets    []MCBucket `json:"buckets,omitempty"`
 }
 
 // RunMC plays the rotation `iterations` times and reports the metric's
@@ -100,5 +108,27 @@ func summarize(values []float64) MCStats {
 	sort.Float64s(sorted)
 	s.P10 = sorted[n/10]
 	s.P90 = sorted[(n*9)/10]
+	if n >= 20 {
+		lo, hi := sorted[0], sorted[n-1]
+		if hi > lo+1e-9 {
+			const bins = 12
+			step := (hi - lo) / bins
+			buckets := make([]MCBucket, bins)
+			for i := 0; i < bins; i++ {
+				buckets[i] = MCBucket{From: lo + float64(i)*step, To: lo + float64(i+1)*step}
+			}
+			for _, v := range sorted {
+				idx := int((v - lo) / step)
+				if idx >= bins {
+					idx = bins - 1
+				}
+				if idx < 0 {
+					idx = 0
+				}
+				buckets[idx].Count++
+			}
+			s.Buckets = buckets
+		}
+	}
 	return s
 }

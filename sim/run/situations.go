@@ -142,6 +142,10 @@ func damageFights(standard engine.Fight) []damageFight {
 			WorldBuffs:           standard.WorldBuffs,
 			MovementPct:          standard.MovementPct,
 			PetKind:              standard.PetKind,
+			BossProfile:          standard.BossProfile,
+			CustomBuffs:          standard.CustomBuffs,
+			AddCount:             standard.AddCount,
+			AddUptimePct:         standard.AddUptimePct,
 		}
 		if standard.ExecuteShare > 0 {
 			out.ExecuteShare = standard.ExecuteShare
@@ -257,6 +261,8 @@ func groupFights(standard engine.Fight) []damageFight {
 				WorldBuffs:           standard.WorldBuffs,
 				MovementPct:          standard.MovementPct,
 				PetKind:              standard.PetKind,
+				BossProfile:          standard.BossProfile,
+				CustomBuffs:          standard.CustomBuffs,
 			},
 		})
 	}
