@@ -42,6 +42,9 @@ type Options struct {
 	KillsPerMinute float64
 	Targets        int
 	RaidPreset     string
+	WorldBuffs     bool
+	MovementPct    float64
+	PetKind        string
 	HasHealer      bool
 	Metric         string
 	Method         string
@@ -428,6 +431,12 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 		}
 		return SetValue(t, scale) - base
 	}
+	equippedIDBySlot := map[int64]int64{}
+	for s, e := range equipped {
+		if id, ok := e.Num("id"); ok && id > 0 {
+			equippedIDBySlot[s] = int64(id)
+		}
+	}
 	valueBatch := func(evals []eval, reoptimize bool) (map[string]float64, error) {
 		if eng != nil {
 			list := make([]enginebundle.Eval, len(evals))
@@ -453,9 +462,11 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 						}
 					}
 				}
+				swapProcs, swapOnUse, hasProcChange := eng.TrinketCat.SwapEffects(equippedIDBySlot, ev.rm, ev.addIDs)
 				list[i] = enginebundle.Eval{
 					Key: ev.key, Delta: delta, NoMC: ev.noMC,
 					HasSetChange: hasSetChange, SetBonusSpells: setSpells,
+					HasProcChange: hasProcChange, Procs: swapProcs, OnUse: swapOnUse,
 				}
 			}
 			return eng.Batch(list, reoptimize)
@@ -1288,6 +1299,9 @@ func startEngine(c *sv.Table, classFile string, totals Stats, scale *Scale, o Op
 		KillsPerMinute: -1,
 		Targets:        o.Targets,
 		RaidPreset:     o.RaidPreset,
+		WorldBuffs:     o.WorldBuffs,
+		MovementPct:    o.MovementPct,
+		PetKind:        o.PetKind,
 		HasHealer:      o.HasHealer,
 	}
 	if o.TargetDelta < 0 || o.TargetDelta > 3 {

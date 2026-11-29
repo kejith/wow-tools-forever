@@ -133,11 +133,14 @@ type Stats struct {
 
 // Evaluation is one stat delta to rate (an item swap, or a package prefix).
 type Evaluation struct {
-	Key            string             `json:"key"`
-	Delta          map[string]float64 `json:"delta"`
-	NoMC           bool               `json:"noMc,omitempty"`           // skip Monte-Carlo refinement (helper evaluations like rm:/pt:)
-	HasSetChange   bool               `json:"hasSetChange,omitempty"`   // true when active non-sheet set bonus spells differ from baseline
-	SetBonusSpells []int              `json:"setBonusSpells,omitempty"` // replacement active set bonus spell ids when HasSetChange is true
+	Key            string               `json:"key"`
+	Delta          map[string]float64   `json:"delta"`
+	NoMC           bool                 `json:"noMc,omitempty"`           // skip Monte-Carlo refinement (helper evaluations like rm:/pt:)
+	HasSetChange   bool                 `json:"hasSetChange,omitempty"`   // true when active non-sheet set bonus spells differ from baseline
+	SetBonusSpells []int                `json:"setBonusSpells,omitempty"` // replacement active set bonus spell ids when HasSetChange is true
+	HasProcChange  bool                 `json:"hasProcChange,omitempty"`  // true when item-sourced procs/on-use effects differ from baseline
+	Procs          []engine.ProcEffect  `json:"procs,omitempty"`          // replacement item procs when HasProcChange is true
+	OnUse          []engine.OnUseEffect `json:"onUse,omitempty"`          // replacement item on-use effects when HasProcChange is true
 }
 
 // Result is the metric change of one evaluation. MC marks gains that were
@@ -489,8 +492,6 @@ func Prepare(in Input) (*Session, Output) {
 	setInfos := talents.DecodeSetBonuses(cat, in.Character.SetBonusSpells, &mods)
 	mods.Procs = append(mods.Procs, in.Character.Procs...)
 	mods.OnUse = append(mods.OnUse, in.Character.OnUse...)
-	talentMods.Procs = append(talentMods.Procs, in.Character.Procs...)
-	talentMods.OnUse = append(talentMods.OnUse, in.Character.OnUse...)
 
 	st := buildState(in.Character, mods)
 
@@ -804,7 +805,8 @@ func Prepare(in Input) (*Session, Output) {
 // evalSignature returns a canonical string key for an evaluation (stat delta +
 // any active set bonus spell changes) so identical evaluations in one batch are
 // evaluated only once.
-func evalSignature(d map[string]float64, hasSetChange bool, setSpells []int) string {
+func evalSignature(d map[string]float64, hasSetChange bool, setSpells []int,
+	hasProcChange bool, procs []engine.ProcEffect, onUse []engine.OnUseEffect) string {
 	var b []byte
 	if len(d) > 0 {
 		keys := make([]string, 0, len(d))
@@ -836,15 +838,37 @@ func evalSignature(d map[string]float64, hasSetChange bool, setSpells []int) str
 			}
 		}
 	}
+	if hasProcChange {
+		b = append(b, '#', 'P')
+		for _, p := range procs {
+			b = fmt.Appendf(b, ",%d:%s:%.4g:%.4g:%.4g", p.SpellID, p.Name, p.ChancePct, p.PPM, p.DamageBonus)
+		}
+		b = append(b, '#', 'U')
+		for _, u := range onUse {
+			b = fmt.Appendf(b, ",%d:%s:%.4g:%.4g:%.4g", u.SpellID, u.Name, u.CooldownSec, u.DurationSec, u.HastePct)
+		}
+	}
 	return string(b)
 }
 
-func (s *Session) stateFor(delta map[string]float64, hasSetChange bool, setSpells []int) *engine.State {
+func (s *Session) stateFor(delta map[string]float64, hasSetChange bool, setSpells []int,
+	hasProcChange bool, procs []engine.ProcEffect, onUse []engine.OnUseEffect) *engine.State {
 	st := s.st
-	if hasSetChange {
+	if hasSetChange || hasProcChange {
 		cp := *st
 		m := s.talentMods.Clone()
-		talents.DecodeSetBonuses(s.cat, setSpells, &m)
+		sets := s.in.Character.SetBonusSpells
+		if hasSetChange {
+			sets = setSpells
+		}
+		talents.DecodeSetBonuses(s.cat, sets, &m)
+		if hasProcChange {
+			m.Procs = append(m.Procs, procs...)
+			m.OnUse = append(m.OnUse, onUse...)
+		} else {
+			m.Procs = append(m.Procs, s.in.Character.Procs...)
+			m.OnUse = append(m.OnUse, s.in.Character.OnUse...)
+		}
 		cp.Mods = m
 		st = &cp
 	}
@@ -868,17 +892,20 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 	// Deduplicate identical stat deltas + set bonus changes so items with
 	// identical relevant stats are evaluated once.
 	type uniqueEval struct {
-		delta        map[string]float64
-		hasSetChange bool
-		setSpells    []int
-		res          Result
-		best         []engine.Action
+		delta         map[string]float64
+		hasSetChange  bool
+		setSpells     []int
+		hasProcChange bool
+		procs         []engine.ProcEffect
+		onUse         []engine.OnUseEffect
+		res           Result
+		best          []engine.Action
 	}
 	sigIdx := make(map[string]int, len(evals))
 	uniques := make([]uniqueEval, 0, len(evals))
 	evToUniq := make([]int, len(evals))
 	for i, ev := range evals {
-		sig := evalSignature(ev.Delta, ev.HasSetChange, ev.SetBonusSpells)
+		sig := evalSignature(ev.Delta, ev.HasSetChange, ev.SetBonusSpells, ev.HasProcChange, ev.Procs, ev.OnUse)
 		if idx, ok := sigIdx[sig]; ok {
 			evToUniq[i] = idx
 			continue
@@ -888,6 +915,7 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 		evToUniq[i] = idx
 		uniques = append(uniques, uniqueEval{
 			delta: ev.Delta, hasSetChange: ev.HasSetChange, setSpells: ev.SetBonusSpells,
+			hasProcChange: ev.HasProcChange, procs: ev.Procs, onUse: ev.OnUse,
 		})
 	}
 
@@ -899,12 +927,12 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 
 	evalOne := func(i int) {
 		u := &uniques[i]
-		if len(u.delta) == 0 && !u.hasSetChange {
+		if len(u.delta) == 0 && !u.hasSetChange && !u.hasProcChange {
 			u.res = Result{Value: baseDetVal}
 			u.best = s.actions
 			return
 		}
-		st := s.stateFor(u.delta, u.hasSetChange, u.setSpells)
+		st := s.stateFor(u.delta, u.hasSetChange, u.setSpells, u.hasProcChange, u.procs, u.onUse)
 		with := s.actions
 		if reoptimize {
 			top := math.Inf(-1)
@@ -996,13 +1024,13 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 				continue
 			}
 			u := &uniques[c.uniq]
-			if len(u.delta) == 0 && !u.hasSetChange {
+			if len(u.delta) == 0 && !u.hasSetChange && !u.hasProcChange {
 				r := Result{Value: s.mcBase.Mean, MC: true}
 				mcCache[c.uniq] = r
 				out.Results[c.key] = r
 				continue
 			}
-			m := engine.RunMC(s.stateFor(u.delta, u.hasSetChange, u.setSpells), s.fight, u.best, s.metric, s.in.Iterations, seed)
+			m := engine.RunMC(s.stateFor(u.delta, u.hasSetChange, u.setSpells, u.hasProcChange, u.procs, u.onUse), s.fight, u.best, s.metric, s.in.Iterations, seed)
 			r := Result{Value: m.Mean, Gain: m.Mean - s.mcBase.Mean, MC: true}
 			if s.mcBase.Mean != 0 {
 				r.GainPct = r.Gain / s.mcBase.Mean * 100

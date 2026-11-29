@@ -79,6 +79,7 @@ func prepare(cat *catalog.Catalog) {
 	for _, id := range cat.Chains[Rip] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
+			sp.Cost.ComboPoints = true
 			sp.APCoeff = 0.24
 			if sp.DurationMs <= 0 {
 				sp.DurationMs = 12000
@@ -91,6 +92,7 @@ func prepare(cat *catalog.Catalog) {
 	for _, id := range cat.Chains[FerociousBite] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
+			sp.Cost.ComboPoints = true
 			sp.APCoeff = 0.15
 			if sp.Direct != nil {
 				d := *sp.Direct

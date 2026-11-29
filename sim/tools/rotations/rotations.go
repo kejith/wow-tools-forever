@@ -650,11 +650,14 @@ func Class(ch *sv.Table) string {
 // passes it for --consumables; this package cannot import consumables): every fight of a guide is then
 // played with the best set for its metric as buffs (the set and a potion's share are those of the normal
 // fight), and the guide names the set.
-// FightOpts holds optional encounter modifiers (raid buffs/debuffs, group healer, target count).
+// FightOpts holds optional encounter modifiers (raid buffs/debuffs, world buffs, movement, pet, group healer, target count).
 type FightOpts struct {
-	RaidPreset string
-	HasHealer  bool
-	Targets    int
+	RaidPreset  string
+	WorldBuffs  bool
+	MovementPct float64
+	PetKind     string
+	HasHealer   bool
+	Targets     int
 }
 
 func Compute(wow, char string, fightSeconds float64, targetDelta int, killsPerMinute float64,
@@ -670,6 +673,15 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 	}
 	if opts.RaidPreset != "" {
 		setup.Fight.RaidPreset = opts.RaidPreset
+	}
+	if opts.WorldBuffs {
+		setup.Fight.WorldBuffs = true
+	}
+	if opts.MovementPct > 0 {
+		setup.Fight.MovementPct = opts.MovementPct
+	}
+	if opts.PetKind != "" {
+		setup.Fight.PetKind = opts.PetKind
 	}
 	if opts.HasHealer {
 		setup.Fight.HasHealer = true

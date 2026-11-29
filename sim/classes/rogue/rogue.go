@@ -29,6 +29,7 @@ func prepare(cat *catalog.Catalog) {
 	for _, id := range cat.Chains[Eviscerate] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
+			sp.Cost.ComboPoints = true
 			// 5-combo-point Eviscerate scales with ~5x per-point base + 15% AP.
 			sp.APCoeff = 0.15
 			if sp.Direct != nil {
@@ -45,6 +46,7 @@ func prepare(cat *catalog.Catalog) {
 	for _, id := range cat.Chains[Rupture] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
+			sp.Cost.ComboPoints = true
 			sp.APCoeff = 0.24
 			if sp.DurationMs <= 8000 {
 				sp.DurationMs = 16000 // 5-combo-point duration

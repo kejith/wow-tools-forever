@@ -17,7 +17,14 @@ func rotationsCmd(a *Args) (*pyjson.Obj, error) {
 		buffs = fightBuffs(a)
 	}
 	return rotations.ComputeWithOpts(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute, buffs,
-		rotations.FightOpts{RaidPreset: a.RaidBuffs, HasHealer: a.Healer, Targets: a.Targets})
+		rotations.FightOpts{RaidPreset: a.RaidBuffs, WorldBuffs: a.WorldBuffs, MovementPct: a.Movement, PetKind: petOf(a.Pet), HasHealer: a.Healer, Targets: a.Targets})
+}
+
+func petOf(p string) string {
+	if p == "none" {
+		return ""
+	}
+	return p
 }
 
 // healingCmd is app_bridge's healing: every heal and shield rank with its numbers, which rank to use when,
@@ -30,7 +37,7 @@ func healingCmd(a *Args) (*pyjson.Obj, error) {
 // stat weights.
 func damageCmd(a *Args) (*pyjson.Obj, error) {
 	return damage.ComputeWithOpts(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute,
-		rotations.FightOpts{RaidPreset: a.RaidBuffs, HasHealer: a.Healer, Targets: a.Targets})
+		rotations.FightOpts{RaidPreset: a.RaidBuffs, WorldBuffs: a.WorldBuffs, MovementPct: a.Movement, PetKind: petOf(a.Pet), HasHealer: a.Healer, Targets: a.Targets})
 }
 
 // combatlogCmd is app_bridge's combatlog: what the character really did in the newest combat log (or

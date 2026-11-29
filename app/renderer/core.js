@@ -22,12 +22,13 @@ export const state = {
   upgrades: {
     tab: 'ah',
     maxPrice: '', preview: 4, top: 3, profile: '', sort: 'gain', engine: 'auto',
-    fight: 60, target: '', targets: '1', raidBuffs: 'none', healer: false, metric: '', kills: '', consumables: false, slot: '',
+    fight: 60, target: '', targets: '1', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none',
+    healer: false, metric: '', kills: '', consumables: false, slot: '',
     bisLevel: 'current', bisTop: 10, bisSources: 'quest,dungeon,raid,crafted', bisSlot: '',
   },
   recipes: { skillLine: null, minListed: 3, onlyProfit: true, onlyLearnable: false, query: '', tab: 'learned' },
   consumables: { top: 5, onlyAvailable: false, allBuffs: false, fight: 60, target: '', set: 'best', budget: '', tab: 'fight' },
-  rotations: { fight: 60, target: '', raidBuffs: 'none', healer: false, consumables: false },
+  rotations: { fight: 60, target: '', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none', healer: false, consumables: false },
   prices: { query: '', item: null, cls: -1, sort: 'offers', recent: false, range: 0 },
   character: { tab: 'gear' },
   gph: {

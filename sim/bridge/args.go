@@ -71,6 +71,9 @@ type Args struct {
 	KillsPerMinute    float64
 	Targets           int
 	RaidBuffs         string
+	WorldBuffs        bool
+	Movement          float64
+	Pet               string
 	Healer            bool
 	Metric            string
 	Method            string
@@ -101,6 +104,7 @@ var choices = map[string][]string{
 	"metric":     {"", "dps", "hps", "ttoom", "ehp", "tps"},
 	"method":     {"", "expectation", "montecarlo"},
 	"raid-buffs": {"", "none", "dungeon", "raid"},
+	"pet":        {"", "none", "imp", "succubus", "felhunter", "sacrifice"},
 	"lang":       {"auto", "en", "de"},
 	"set":        {"best", "value"},
 	"level-mode": {"current", "60"},
@@ -130,6 +134,9 @@ func ParseArgs(argv []string) (*Args, error) {
 	fs.Float64Var(&a.KillsPerMinute, "kills-per-minute", -1, "")
 	fs.IntVar(&a.Targets, "targets", 0, "")
 	fs.StringVar(&a.RaidBuffs, "raid-buffs", "", "")
+	fs.BoolVar(&a.WorldBuffs, "world-buffs", false, "")
+	fs.Float64Var(&a.Movement, "movement", 0, "")
+	fs.StringVar(&a.Pet, "pet", "", "")
 	fs.BoolVar(&a.Healer, "healer", false, "")
 	fs.StringVar(&a.Metric, "metric", "", "")
 	fs.StringVar(&a.Method, "method", "", "")
@@ -154,7 +161,7 @@ func ParseArgs(argv []string) (*Args, error) {
 		return nil, fmt.Errorf("unrecognized arguments: %s", strings.Join(fs.Args(), " "))
 	}
 	values := map[string]string{"profile": a.Profile, "sort": a.Sort, "engine": a.Engine, "metric": a.Metric,
-		"method": a.Method, "raid-buffs": a.RaidBuffs, "lang": a.Lang, "set": a.Set, "level-mode": a.LevelMode}
+		"method": a.Method, "raid-buffs": a.RaidBuffs, "pet": a.Pet, "lang": a.Lang, "set": a.Set, "level-mode": a.LevelMode}
 	for name, v := range values {
 		ok := false
 		for _, c := range choices[name] {

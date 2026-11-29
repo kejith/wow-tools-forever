@@ -268,6 +268,13 @@ type Fight struct {
 	HasHealer bool `json:"hasHealer,omitempty"`
 	// RaidPreset applies standard party/raid buffs and target debuffs ("", "none", "dungeon", "raid").
 	RaidPreset string `json:"raidPreset,omitempty"`
+	// WorldBuffs applies Classic/Forever world buffs (Onyxia/Nefarian, Zandalar, Songflower, DMT).
+	WorldBuffs bool `json:"worldBuffs,omitempty"`
+	// MovementPct is the share of the fight spent moving (0..50%), pausing casted/channeled spells
+	// while instants and active DoTs keep dealing damage.
+	MovementPct float64 `json:"movementPct,omitempty"`
+	// PetKind selects the active pet/sacrifice mode for Warlocks ("", "imp", "succubus", "felhunter", "sacrifice").
+	PetKind string `json:"petKind,omitempty"`
 }
 
 // MaxTargets caps the enemies of a fight.

@@ -13,12 +13,19 @@ const (
 // Fight has RaidPreset cleared so repeated calls are idempotent.
 func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	preset := strings.ToLower(strings.TrimSpace(fight.RaidPreset))
-	if preset == "" || preset == RaidPresetNone {
+	hasPreset := preset != "" && preset != RaidPresetNone
+	hasWB := fight.WorldBuffs
+	hasSac := st.ClassFile == "WARLOCK" && strings.ToLower(strings.TrimSpace(fight.PetKind)) == "sacrifice"
+	if !hasPreset && !hasWB && !hasSac {
 		return st, fight
 	}
 
 	outFight := fight
 	outFight.RaidPreset = ""
+	outFight.WorldBuffs = false
+	if hasSac {
+		outFight.PetKind = ""
+	}
 
 	delta := map[string]float64{}
 	var schoolDmg [NumSchools]float64
@@ -105,8 +112,32 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 			}
 		}
 		outFight.HasHealer = true
-	default:
-		return st, outFight
+	}
+
+	if hasWB {
+		// Classic/Forever World Buffs:
+		// - Rallying Cry of the Dragonslayer: +140 AP, +5% melee/ranged crit, +10% spell crit
+		// - Spirit of Zandalar: +15% all primary stats
+		// - Songflower Serenade: +15 all stats, +5% crit
+		// - Dire Maul Tribute: +200 AP (Fengus), +3% spell crit (Slip'kik), +15% stamina (Mol'dar)
+		delta["str"] += 15 + (st.Strength+delta["str"]+15)*0.15
+		delta["agi"] += 15 + (st.Agility+delta["agi"]+15)*0.15
+		delta["sta"] += 15 + 60 // Songflower + Mol'dar/Zandalar approx stamina gain
+		if usesMana {
+			delta["int"] += 15 + (st.Intellect+delta["int"]+15)*0.15
+			delta["spi"] += 15 + (st.Spirit+delta["spi"]+15)*0.15
+		}
+		delta["meleeAp"] += 340 // Onyxia 140 + Fengus 200
+		delta["rap"] += 340
+		delta["meleeCrit"] += 10  // Onyxia 5% + Songflower 5%
+		delta["rangedCrit"] += 10 // Onyxia 5% + Songflower 5%
+		delta["spellCrit"] += 18  // Onyxia 10% + Songflower 5% + Slip'kik 3%
+	}
+
+	if hasSac {
+		// Demonic Sacrifice: +15% Shadow (Succubus) or +15% Fire (Imp) damage, no active pet.
+		schoolDmg[Shadow] += 15
+		schoolDmg[Fire] += 15
 	}
 
 	eff := st.ApplyDelta(delta)

@@ -139,6 +139,9 @@ func damageFights(standard engine.Fight) []damageFight {
 			ExecuteShare:         exec,
 			HasHealer:            standard.HasHealer,
 			RaidPreset:           standard.RaidPreset,
+			WorldBuffs:           standard.WorldBuffs,
+			MovementPct:          standard.MovementPct,
+			PetKind:              standard.PetKind,
 		}
 		if standard.ExecuteShare > 0 {
 			out.ExecuteShare = standard.ExecuteShare
@@ -251,6 +254,9 @@ func groupFights(standard engine.Fight) []damageFight {
 				FromFront:            standard.FromFront,
 				HasHealer:            standard.HasHealer,
 				RaidPreset:           standard.RaidPreset,
+				WorldBuffs:           standard.WorldBuffs,
+				MovementPct:          standard.MovementPct,
+				PetKind:              standard.PetKind,
 			},
 		})
 	}

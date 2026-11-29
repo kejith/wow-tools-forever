@@ -94,6 +94,7 @@ type player struct {
 	dots, cooldowns []slot
 	filler, recover *slot
 	execute         *slot // execute-phase finisher (Execute, Hammer of Wrath)
+	onSwing         *slot // on-next-swing ability (Heroic Strike, Cleave) fired on MH swing without GCD
 	procCast        *slot // Nightfall instant Shadow Bolt when another filler is active
 	procCastBeats   bool  // whether casting instant procCast beats the active filler
 	burn            *slot // a channel that costs health (Hellfire)
@@ -113,6 +114,16 @@ type player struct {
 	resourceMax float64
 	startRes    float64
 	nonMana     bool
+	usesEnergy  bool
+	usesRage    bool
+	// Discrete MH/OH swing-timer rage generation (Warrior)
+	discreteSwings bool
+	mhDmg, mhSec   float64
+	ohDmg, ohSec   float64
+	rageConv       float64
+	// Discrete Hunter Auto-Shot timing (subject to casted-shot clipping)
+	discreteAutoShot      bool
+	autoShotDmg, autoShotSec float64
 	regenCast   float64
 	regenIdle   float64
 	drainPS     float64
@@ -124,7 +135,7 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 	if fight.Seconds <= 0 {
 		fight.Seconds = 60
 	}
-	if fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone {
+	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs || fight.PetKind == string(PetSacrifice) {
 		st, fight = ApplyRaidPreset(st, fight)
 	}
 	tgt := NewTargetForFight(st.Level, fight)
@@ -140,11 +151,36 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 	}
 	autoAtk, autoShot, pet := 0.0, 0.0, 0.0
 	if metric == "dps" {
-		autoAtk, autoShot, pet = passiveSources(st, tgt, actions)
+		autoAtk, autoShot, pet = passiveSources(st, tgt, fight, actions)
 		p.passiveDPS = autoAtk + autoShot + pet
 	}
 	usesRage, usesEnergy := usesNonMana(actions)
 	p.nonMana = usesRage || usesEnergy
+	p.usesEnergy = usesEnergy
+	p.usesRage = usesRage
+	if usesRage && metric == "dps" && st.MainHand.Speed > 0 {
+		mhDmg, mhSec, ohDmg, ohSec := meleeSwingHits(st, tgt)
+		if mhSec > 0 {
+			p.discreteSwings = true
+			p.mhDmg, p.mhSec, p.ohDmg, p.ohSec = mhDmg, mhSec, ohDmg, ohSec
+			p.rageConv = rageConversion(st.Level)
+			p.passiveDPS -= autoAtk
+			if p.passiveDPS < 0 {
+				p.passiveDPS = 0
+			}
+		}
+	}
+	if autoShot > 0 && metric == "dps" && st.Ranged.Speed > 0 {
+		asDmg, asSec := rangedAutoShotHit(st, tgt)
+		if asSec > 0 {
+			p.discreteAutoShot = true
+			p.autoShotDmg, p.autoShotSec = asDmg, asSec
+			p.passiveDPS -= autoShot
+			if p.passiveDPS < 0 {
+				p.passiveDPS = 0
+			}
+		}
+	}
 	for _, a := range actions {
 		if a.Kind == "wand" || a.Kind == "mana" || a.Kind == "autoattack" || a.Kind == "autoshot" || a.Kind == "pet" || a.Spell == nil {
 			continue
@@ -172,7 +208,12 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 				p.cooldowns = append(p.cooldowns, s)
 			}
 		case "filler", "heal":
-			if p.filler == nil {
+			if a.Spell.OnSwing && p.discreteSwings {
+				if p.onSwing == nil {
+					osw := s
+					p.onSwing = &osw
+				}
+			} else if p.filler == nil {
 				f := s
 				p.filler = &f
 			}
@@ -245,12 +286,22 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 	if usesEnergy {
 		p.wandDPS = 0
 		p.resourceMax, p.startRes = 100, 100
-		p.regenCast, p.regenIdle = 10.0, 10.0
+		// Discrete 2.0 s ticks (+20 energy per tick) replace continuous regen.
+		p.regenCast, p.regenIdle = 0, 0
 	} else if usesRage {
 		p.wandDPS = 0
 		p.resourceMax, p.startRes = 100, 25
-		r := rageBudgetPS(st.Level, autoAtk)
-		p.regenCast, p.regenIdle = r, r
+		if p.discreteSwings {
+			// Swings generate rage discretely; tanking from front adds incoming damage rage (~5/s).
+			inRage := 0.0
+			if fight.FromFront {
+				inRage = 5.0
+			}
+			p.regenCast, p.regenIdle = inRage, inRage
+		} else {
+			r := rageBudgetPS(st.Level, autoAtk)
+			p.regenCast, p.regenIdle = r, r
+		}
 	}
 	// What the full rotation drains per second beyond the regeneration. When
 	// the mana will not last for the rest of the fight, the player converts
@@ -406,6 +457,13 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	convReady := 0.0
 	convLeft := 0.0 // seconds a conversion over time (Dark Sacrifice) still pays out
 	execReady := 0.0
+	nextEnergyTick := 2.0
+	comboPoints := 0
+	shiftMana := st.ManaMax
+	nextMH := 0.0
+	nextOH := 0.1
+	nextAutoShot := 0.0
+	castingUntil := 0.0
 	t := 0.0
 
 	note := func(kind string, sp *Spell) {
@@ -687,6 +745,95 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		if health > st.HealthMax {
 			health = st.HealthMax
 		}
+		if p.usesEnergy {
+			for nextEnergyTick <= to+1e-9 && nextEnergyTick <= fight.Seconds+1e-9 {
+				tickGain := 20.0 * p.procs.liveEnergyRegenMult(nextEnergyTick)
+				mana = math.Min(p.resourceMax, mana+tickGain)
+				nextEnergyTick += 2.0
+			}
+		}
+		if p.discreteSwings {
+			for nextMH <= to+1e-9 && nextMH <= fight.Seconds+1e-9 {
+				mult := p.procs.liveDamageMult(nextMH, Physical, st)
+				if p.onSwing != nil && mana >= p.onSwing.shape.ManaCost+15 {
+					// On-next-swing ability (Heroic Strike / Cleave) replaces white MH swing without GCD.
+					sh := &p.onSwing.shape
+					mana -= sh.ManaCost
+					hits := sh.AreaHits(p.enemies)
+					// Yellow hit eliminates glancing blows (~12% MH boost) + bonus flat damage per target.
+					swingDmg := p.mhDmg * 1.12 * mult
+					bonus := sh.DirectAvg * sh.HitChance * (1 + sh.CritPct/100*sh.CritBonus) * mult * float64(hits)
+					total += swingDmg + bonus
+					if rec != nil {
+						rec.bySpell[p.onSwing.act.Spell.ID] += bonus
+					}
+					if p.procs != nil {
+						if b := p.procs.onEvent(TriggerMeleeHit, Physical, nextMH, sh.HitChance, rng); b > 0 {
+							total += b
+						}
+						if b := p.procs.onEvent(TriggerMeleeCrit, Physical, nextMH, sh.HitChance*sh.CritPct/100, rng); b > 0 {
+							total += b
+						}
+					}
+				} else {
+					dmg := p.mhDmg * mult
+					total += dmg
+					if p.rageConv > 0 {
+						mana = math.Min(p.resourceMax, mana+dmg*7.5/p.rageConv)
+					}
+					if p.procs != nil {
+						if b := p.procs.onEvent(TriggerMeleeHit, Physical, nextMH, 0.85, rng); b > 0 {
+							total += b
+						}
+						if b := p.procs.onEvent(TriggerMeleeCrit, Physical, nextMH, 0.85*st.MeleeCrit/100, rng); b > 0 {
+							total += b
+						}
+					}
+				}
+				haste := 1 + p.procs.liveMeleeHastePct(nextMH)/100
+				if haste <= 0 {
+					haste = 1
+				}
+				nextMH += p.mhSec / haste
+			}
+			if p.ohSec > 0 {
+				for nextOH <= to+1e-9 && nextOH <= fight.Seconds+1e-9 {
+					dmg := p.ohDmg * p.procs.liveDamageMult(nextOH, Physical, st)
+					total += dmg
+					if p.rageConv > 0 {
+						mana = math.Min(p.resourceMax, mana+dmg*7.5/p.rageConv)
+					}
+					if p.procs != nil {
+						if b := p.procs.onEvent(TriggerMeleeHit, Physical, nextOH, 0.70, rng); b > 0 {
+							total += b
+						}
+					}
+					haste := 1 + p.procs.liveMeleeHastePct(nextOH)/100
+					if haste <= 0 {
+						haste = 1
+					}
+					nextOH += p.ohSec / haste
+				}
+			}
+		}
+		if p.discreteAutoShot {
+			for nextAutoShot <= to+1e-9 && nextAutoShot <= fight.Seconds+1e-9 {
+				if nextAutoShot < castingUntil-1e-9 {
+					// Auto-Shot clipped/delayed by an active casted shot (Aimed Shot / Sniper Shot).
+					nextAutoShot = castingUntil
+					if nextAutoShot > to+1e-9 {
+						break
+					}
+				}
+				dmg := p.autoShotDmg * p.procs.liveDamageMult(nextAutoShot, Physical, st)
+				total += dmg
+				haste := 1 + p.procs.liveMeleeHastePct(nextAutoShot)/100
+				if haste <= 0 {
+					haste = 1
+				}
+				nextAutoShot += p.autoShotSec / haste
+			}
+		}
 		t = to
 	}
 	spend := func(cost, dur float64, hasted bool) { // a cast: pay, regenerate, advance
@@ -847,7 +994,8 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		}
 		if castTime > 0 {
 			// Cast time passes first (mana paid on completion, active DoTs tick).
-			mana = math.Min(st.ManaMax, mana+p.regenCast*castTime)
+			castingUntil = t + castTime
+			mana = math.Min(p.resourceMax, mana+p.regenCast*castTime)
 			advance(castTime, false)
 		}
 		mana -= sh.ManaCost * p.procs.liveCostMult(t, true)
@@ -858,8 +1006,11 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		for e := 0; e < hits; e++ {
 			landDirect(s.act.Spell, sh, e, t, sh.TargetMult(e))
 		}
+		if p.usesEnergy && s.act.Spell.IsPhysical && !s.act.Spell.Cost.ComboPoints && comboPoints < 5 {
+			comboPoints++
+		}
 		if rem := execTime - castTime; rem > 1e-9 {
-			mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
+			mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
 			lastCast = t + rem
 			advance(rem, false)
 		}
@@ -929,8 +1080,23 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		}
 	}
 
+	movFrac := math.Min(0.5, math.Max(0, fight.MovementPct/100))
+	const movPeriod = 20.0
+	movStart := movPeriod * (1 - movFrac)
+	isMoving := func(now float64) (bool, float64) {
+		if movFrac <= 0 {
+			return false, 0
+		}
+		pos := math.Mod(now, movPeriod)
+		if pos >= movStart-1e-9 {
+			return true, math.Max(0.1, movPeriod-pos)
+		}
+		return false, 0
+	}
+
 	for t < fight.Seconds-1e-9 {
-		p.procs.activateReady(t)
+		p.procs.activateReadyFor(t, fight.Seconds, fight.ExecuteShare)
+		moving, movRem := isMoving(t)
 		acted := false
 		ready := conv != nil && t >= convReady
 		canTap := ready
@@ -946,7 +1112,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		}
 		// Execute phase finisher (Execute, Hammer of Wrath) takes priority in final ExecuteShare of fight.
 		if p.execute != nil && fight.ExecuteShare > 0 && t >= fight.Seconds*(1-fight.ExecuteShare)-1e-9 &&
-			t >= execReady-1e-9 && mana >= p.execute.shape.ManaCost {
+			t >= execReady-1e-9 && mana >= p.execute.shape.ManaCost && !(moving && p.execute.shape.CastSec > 0) {
 			sh := &p.execute.shape
 			if sh.CastSec == 0 || t+sh.CastSec <= fight.Seconds+1e-9 {
 				note("execute", p.execute.act.Spell)
@@ -990,15 +1156,34 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		}
 		for d := range dots { // keep every DoT/HoT up, on every enemy
 			sh := &dots[d].shape
+			if p.usesEnergy && dots[d].act.Spell.Cost.ComboPoints {
+				minCP := 4
+				if fight.Seconds-t < 4.0 {
+					minCP = 2
+				}
+				if comboPoints < minCP {
+					continue
+				}
+			}
 			off, cnt := dotOff[d], dotCnt[d]
 			for k := 0; k < cnt; k++ {
 				idx := off + k
 				if t < dotEnd[idx]-1e-9 || mana < sh.ManaCost || (cnt > 1 && t < dotReady[d]-1e-9) {
 					continue
 				}
-				// Casted DoT (Immolate, Holy Fire): cannot finish if castTime exceeds remaining fight.
-				if sh.CastSec > 0 && t+sh.CastSec > fight.Seconds+1e-9 {
+				// Casted DoT (Immolate, Holy Fire): cannot finish if castTime exceeds remaining fight or while moving.
+				if sh.CastSec > 0 && (moving || t+sh.CastSec > fight.Seconds+1e-9) {
 					continue
+				}
+				if p.usesEnergy {
+					if dots[d].act.Spell.Cost.ComboPoints {
+						if st.ClassFile == "ROGUE" {
+							mana = math.Min(p.resourceMax, mana+float64(comboPoints)*5.0)
+						}
+						comboPoints = 0
+					} else if dots[d].act.Spell.IsPhysical && comboPoints < 5 {
+						comboPoints++
+					}
 				}
 				note(dots[d].act.Kind, dots[d].act.Spell)
 				dotReady[d] = t + sh.CooldownSec
@@ -1119,14 +1304,30 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		}
 		for cd := range cooldowns {
 			sh := &cooldowns[cd].shape
-			if t >= cdReady[cd]-1e-9 && mana >= sh.ManaCost {
-				if sh.CastSec > 0 && t+sh.CastSec > fight.Seconds+1e-9 {
+			isFinisher := p.usesEnergy && cooldowns[cd].act.Spell.Cost.ComboPoints
+			if isFinisher {
+				minCP := 4
+				if fight.Seconds-t < 4.0 {
+					minCP = 2
+				}
+				if comboPoints < minCP {
+					continue
+				}
+			}
+			cdReadyOK := t >= cdReady[cd]-1e-9
+			if isFinisher {
+				// Combo-point finishers (Eviscerate, Ferocious Bite) are gated by live combo points, not static cycle.
+				cdReadyOK = true
+			}
+			if cdReadyOK && mana >= sh.ManaCost {
+				if (sh.CastSec > 0 || cooldowns[cd].act.Spell.Channeled) && (moving || t+sh.CastSec > fight.Seconds+1e-9) {
 					continue
 				}
 				note("cooldown", cooldowns[cd].act.Spell)
 				cdReady[cd] = t + cooldowns[cd].cycle
 				if sh.CastSec > 0 {
-					mana = math.Min(st.ManaMax, mana+p.regenCast*sh.CastSec)
+					castingUntil = t + sh.CastSec
+					mana = math.Min(p.resourceMax, mana+p.regenCast*sh.CastSec)
 					advance(sh.CastSec, false)
 				}
 				mana -= sh.ManaCost
@@ -1134,9 +1335,19 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					mana = 0
 				}
 				lastCast = t
+				cpScale := 1.0
+				if isFinisher {
+					cpScale = float64(comboPoints) / 5.0
+					if st.ClassFile == "ROGUE" {
+						mana = math.Min(p.resourceMax, mana+float64(comboPoints)*5.0)
+					}
+					comboPoints = 0
+				} else if p.usesEnergy && cooldowns[cd].act.Spell.IsPhysical && comboPoints < 5 {
+					comboPoints++
+				}
 				hits := sh.AreaHits(p.enemies)
 				for e := 0; e < hits; e++ {
-					landDirect(cooldowns[cd].act.Spell, sh, e, t, sh.TargetMult(e))
+					landDirect(cooldowns[cd].act.Spell, sh, e, t, sh.TargetMult(e)*cpScale)
 				}
 				if rem := sh.ExecuteSec - sh.CastSec; rem > 1e-9 {
 					mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
@@ -1150,7 +1361,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		if acted {
 			continue
 		}
-		if p.burn != nil && mana >= p.burn.shape.ManaCost {
+		if !moving && p.burn != nil && mana >= p.burn.shape.ManaCost {
 			if ticks := burnTicks(); ticks > 0 {
 				channelBurn(ticks)
 				continue
@@ -1179,7 +1390,23 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		}
 		if filler != nil && mana >= filler.shape.ManaCost*p.procs.liveCostMult(t, false) {
 			instant := consumeInstant(filler.act.Spell.BaseID, t)
-			cast(filler, instant)
+			if !moving || instant || (filler.shape.CastSec == 0 && !filler.act.Spell.Channeled) {
+				cast(filler, instant)
+				continue
+			}
+		}
+		if moving {
+			// Wait out the movement phase: active DoTs keep ticking and mana regenerates.
+			step := math.Min(movRem, fight.Seconds-t)
+			if step < 0.05 {
+				step = math.Min(0.05, fight.Seconds-t)
+			}
+			if t-lastCast >= 5 {
+				mana = math.Min(p.resourceMax, mana+p.regenIdle*step)
+			} else {
+				mana = math.Min(p.resourceMax, mana+p.regenCast*step)
+			}
+			advance(step, false)
 			continue
 		}
 		// Out of mana for the filler: convert if possible, else note
@@ -1190,8 +1417,29 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			continue
 		}
 		if p.nonMana {
-			// Rage/Energy class waiting for resource regeneration while auto-attacking.
-			step := 0.5
+			// Feral Cat powershifting: spend 400 mana to shift out & back into Cat Form (+40 energy via Furor).
+			if p.usesEnergy && st.ClassFile == "DRUID" && st.Spec == "feral" &&
+				mana < 25 && nextEnergyTick-t > 0.5 && shiftMana >= 400 && fight.Seconds-t > 2.5 {
+				shiftMana -= 400
+				mana = math.Min(p.resourceMax, mana+40)
+				advance(1.5, false)
+				continue
+			}
+			// Advance cleanly to next discrete energy tick or weapon swing boundary.
+			step := 0.25
+			if p.usesEnergy && nextEnergyTick > t+1e-6 {
+				if dt := nextEnergyTick - t; dt < step {
+					step = dt
+				}
+			}
+			if p.discreteSwings && nextMH > t+1e-6 {
+				if dt := nextMH - t; dt < step {
+					step = dt
+				}
+			}
+			if step < 0.05 {
+				step = 0.05
+			}
 			mana = math.Min(p.resourceMax, mana+p.regenIdle*step)
 			advance(step, false)
 			continue

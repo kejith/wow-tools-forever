@@ -1,0 +1,27 @@
+{
+  "comment": "Curated Classic/Forever trinkets, proc weapons, and proc weapon enchants. Overrides conservative DB2 fallback heuristics when present; server-side proc rates marked unverified until confirmed by Forever combat logs.",
+  "items": [
+    { "itemId": 18820, "name": "Talisman of Ephemeral Power", "source": "Classic 1.12 DB + tooltip", "onUse": [{ "name": "Ephemeral Power", "spellId": 23271, "cooldownSec": 90, "durationSec": 15, "statDelta": { "sp": 175 }, "sharedLockout": true }] },
+    { "itemId": 19950, "name": "Zandalarian Hero Charm", "source": "Classic 1.12 DB (204 SP decaying by 17 per cast; ~150 avg)", "onUse": [{ "name": "Unstable Power", "spellId": 24659, "cooldownSec": 120, "durationSec": 20, "statDelta": { "sp": 150 }, "sharedLockout": true }] },
+    { "itemId": 19339, "name": "Mind Quickening Gem", "source": "Classic 1.12 DB", "onUse": [{ "name": "Mind Quickening", "spellId": 23723, "cooldownSec": 300, "durationSec": 20, "hastePct": 33, "sharedLockout": true }] },
+    { "itemId": 23046, "name": "The Restrained Essence of Sapphiron", "source": "Classic 1.12 DB", "onUse": [{ "name": "Essence of Sapphiron", "spellId": 28779, "cooldownSec": 120, "durationSec": 20, "statDelta": { "sp": 130 }, "sharedLockout": true }] },
+    { "itemId": 20636, "name": "Hibernation Crystal", "source": "Classic 1.12 DB", "onUse": [{ "name": "Healing of the Ages", "spellId": 24998, "cooldownSec": 120, "durationSec": 15, "statDelta": { "healing": 59 }, "sharedLockout": true }] },
+    { "itemId": 19990, "name": "Blessed Prayer Beads", "source": "Classic 1.12 DB", "onUse": [{ "name": "Blessed Prayer", "spellId": 24352, "cooldownSec": 120, "durationSec": 20, "statDelta": { "healing": 190 }, "sharedLockout": true }] },
+    { "itemId": 21180, "name": "Earthstrike", "source": "Classic 1.12 DB", "onUse": [{ "name": "Earthstrike", "spellId": 25891, "cooldownSec": 120, "durationSec": 20, "statDelta": { "meleeAp": 280, "rap": 280 }, "sharedLockout": true }] },
+    { "itemId": 20130, "name": "Diamond Flask", "source": "Classic 1.12 DB", "onUse": [{ "name": "Diamond Flask", "spellId": 24427, "cooldownSec": 360, "durationSec": 60, "statDelta": { "str": 75 }, "sharedLockout": true }] },
+    { "itemId": 22954, "name": "Kiss of the Spider", "source": "Classic 1.12 DB", "onUse": [{ "name": "Kiss of the Spider", "spellId": 28866, "cooldownSec": 120, "durationSec": 15, "statDelta": { "meleeHaste": 20 }, "sharedLockout": true }] },
+    { "itemId": 23041, "name": "Slayer's Crest", "source": "Classic 1.12 DB", "onUse": [{ "name": "Slayer's Crest", "spellId": 28777, "cooldownSec": 120, "durationSec": 20, "statDelta": { "meleeAp": 260, "rap": 260 }, "sharedLockout": true }] },
+    { "itemId": 23570, "name": "Jom Gabbar", "source": "Classic 1.12 DB (ramp 65..650 AP; ~350 avg)", "onUse": [{ "name": "Jom Gabbar", "spellId": 29604, "cooldownSec": 120, "durationSec": 20, "statDelta": { "meleeAp": 350, "rap": 350 }, "sharedLockout": true }] },
+    { "itemId": 21670, "name": "Badge of the Swarmguard", "source": "Classic 1.12 DB (~1200 avg armor pen over 30s)", "onUse": [{ "name": "Insight of the Qiraji", "spellId": 26480, "cooldownSec": 180, "durationSec": 30, "statDelta": { "armorPen": 1200 }, "sharedLockout": true }] },
+    { "itemId": 11815, "name": "Hand of Justice", "source": "Classic 1.12 (2% extra MH swing on melee hit)", "unverified": true, "procs": [{ "name": "Hand of Justice", "spellId": 15600, "trigger": "melee_hit", "chancePct": 2.0, "extraAttack": true }] },
+    { "itemId": 19289, "name": "Darkmoon Card: Maelstrom", "source": "Classic 1.12 (~1.5 PPM 200-300 Nature dmg)", "unverified": true, "procs": [{ "name": "Lightning Strike", "spellId": 23688, "trigger": "melee_hit", "ppm": 1.5, "damageBonus": 250, "damageSchool": 3 }] },
+    { "itemId": 11684, "name": "Ironfoe", "source": "Classic 1.12 (~0.8 PPM x2 extra attacks)", "unverified": true, "procs": [{ "name": "Fury of Forgewright", "spellId": 15494, "trigger": "melee_hit", "ppm": 1.6, "extraAttack": true }] },
+    { "itemId": 19019, "name": "Thunderfury, Blessed Blade of the Windseeker", "source": "Classic 1.12 (~6 PPM 300 Nature dmg)", "unverified": true, "procs": [{ "name": "Thunderfury", "spellId": 21992, "trigger": "melee_hit", "ppm": 6.0, "damageBonus": 300, "damageSchool": 3 }] },
+    { "itemId": 17076, "name": "Bonereaver's Edge", "source": "Classic 1.12 (~2 PPM +700 armor pen 10s)", "unverified": true, "procs": [{ "name": "Bonereaver's Edge", "spellId": 21153, "trigger": "melee_hit", "ppm": 2.0, "durationSec": 10, "statDelta": { "armorPen": 700 } }] }
+  ],
+  "enchants": [
+    { "spellId": 20034, "name": "Crusader", "source": "Classic 1.12 (1.0 PPM +100 Str for 15s)", "unverified": true, "procs": [{ "name": "Holy Strength", "spellId": 20007, "trigger": "melee_hit", "ppm": 1.0, "durationSec": 15, "statDelta": { "str": 100 } }] },
+    { "spellId": 13898, "name": "Fiery Weapon", "source": "Classic 1.12 (6.0 PPM 40 Fire dmg)", "unverified": true, "procs": [{ "name": "Fiery Weapon", "spellId": 13897, "trigger": "melee_hit", "ppm": 6.0, "damageBonus": 40, "damageSchool": 2 }] },
+    { "spellId": 20032, "name": "Lifestealing", "source": "Classic 1.12 (6.0 PPM 30 Shadow dmg)", "unverified": true, "procs": [{ "name": "Lifestealing", "spellId": 20004, "trigger": "melee_hit", "ppm": 6.0, "damageBonus": 30, "damageSchool": 5 }] }
+  ]
+}

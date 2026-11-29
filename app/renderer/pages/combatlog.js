@@ -118,5 +118,26 @@ export async function renderCombatlog() {
         [t('Enemies')], ['DPS', 'num'], [t('Damage'), 'num'], [t('Kills'), 'num'])}</tr></thead>
         <tbody>${fightRows}</tbody></table></details>` : '';
 
-  body.innerHTML = `${summaryHtml}${spellsHtml}${hitHtml}${buffsHtml}${fightsHtml}`;
+  const diagnostics = [];
+  for (const s of (d.spells || [])) {
+    const hd = s.model?.hitDiffPct;
+    const td = s.model?.tickDiffPct;
+    const maxDiff = Math.max(Math.abs(hd || 0), Math.abs(td || 0));
+    if (maxDiff > 5 && (s.casts || 0) >= 3) {
+      let hint = t('Check temporary buffs, raid debuffs, or unmodeled Forever talent multipliers.');
+      if ((s.resistedPct || 0) >= 8) {
+        hint = t('High partial resist loss ({pct}) explains lower measured hits.', { pct: percent(num(s.resistedPct, 1)) });
+      } else if (Math.abs(s.takenPct || 0) >= 5) {
+        hint = t('Target damage-taken debuffs ({pct}) shifted measured hits.', { pct: `${s.takenPct > 0 ? '+' : ''}${num(s.takenPct, 1)}%` });
+      }
+      diagnostics.push({ label: s.label || s.name, diff: Math.abs(hd || 0) >= Math.abs(td || 0) ? hd : td, hint });
+    }
+  }
+  const diagHtml = diagnostics.length ? `<div class="card section">
+      <h2 class="heading">${esc(t('Calibration findings'))}</h2>
+      <table class="compact"><thead><tr>${th([t('Spell')], [t('Deviation'), 'num'], [t('Likely cause')])}</tr></thead>
+        <tbody>${diagnostics.map((g) => `<tr><td><b>${esc(g.label)}</b></td>
+          <td class="num">${diffBadge(g.diff)}</td><td class="small muted">${esc(g.hint)}</td></tr>`).join('')}</tbody></table></div>` : '';
+
+  body.innerHTML = `${summaryHtml}${diagHtml}${spellsHtml}${hitHtml}${buffsHtml}${fightsHtml}`;
 }

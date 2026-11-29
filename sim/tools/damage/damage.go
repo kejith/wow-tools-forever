@@ -129,6 +129,15 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 	if opts.RaidPreset != "" {
 		setup.Fight.RaidPreset = opts.RaidPreset
 	}
+	if opts.WorldBuffs {
+		setup.Fight.WorldBuffs = true
+	}
+	if opts.MovementPct > 0 {
+		setup.Fight.MovementPct = opts.MovementPct
+	}
+	if opts.PetKind != "" {
+		setup.Fight.PetKind = opts.PetKind
+	}
 	if opts.HasHealer {
 		setup.Fight.HasHealer = true
 	}

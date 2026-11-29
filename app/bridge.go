@@ -162,6 +162,15 @@ func bridgeArgs(command string, opts map[string]any, wowDir, lang string, captur
 	if oneOf(opts["raidBuffs"], "none", "dungeon", "raid") {
 		args = append(args, "--raid-buffs", opts["raidBuffs"].(string))
 	}
+	if truthy(opts["worldBuffs"]) {
+		args = append(args, "--world-buffs")
+	}
+	if n, ok := jsNumber(opts["movement"]); ok && n > 0 && n <= 50 {
+		args = append(args, "--movement", jsString(n))
+	}
+	if oneOf(opts["pet"], "none", "imp", "succubus", "felhunter", "sacrifice") {
+		args = append(args, "--pet", opts["pet"].(string))
+	}
 	if truthy(opts["healer"]) {
 		args = append(args, "--healer")
 	}

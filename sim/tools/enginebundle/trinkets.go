@@ -1,24 +1,118 @@
 package enginebundle
 
 import (
+	"encoding/json"
+	"sort"
 	"sync"
 
+	"github.com/kejith/wow-tools-forever/sim/data"
 	"github.com/kejith/wow-tools-forever/sim/db2"
 	"github.com/kejith/wow-tools-forever/sim/engine"
 )
 
 // TrinketCatalog decodes On-Use trinket stat buffs and Equip proc effects from
 // Forever DB2 tables (ItemXItemEffect, ItemEffect, SpellEffect, SpellDuration,
-// SpellCooldowns, SpellName).
+// SpellCooldowns, SpellName) and overlays curated Classic/Forever entries from
+// sim/data/procs.json.
 type TrinketCatalog struct {
-	OnUse map[int][]engine.OnUseEffect // itemID -> on-use effects
-	Procs map[int][]engine.ProcEffect  // itemID -> equip proc effects
+	OnUse        map[int][]engine.OnUseEffect // itemID -> on-use effects
+	Procs        map[int][]engine.ProcEffect  // itemID -> equip proc effects
+	EnchantProcs map[int][]engine.ProcEffect  // enchant spellID -> proc effects
+}
+
+type curatedProcsFile struct {
+	Items []struct {
+		ItemID int                  `json:"itemId"`
+		OnUse  []engine.OnUseEffect `json:"onUse"`
+		Procs  []engine.ProcEffect  `json:"procs"`
+	} `json:"items"`
+	Enchants []struct {
+		SpellID int                 `json:"spellId"`
+		Procs   []engine.ProcEffect `json:"procs"`
+	} `json:"enchants"`
 }
 
 var (
 	trinketMu   sync.Mutex
 	trinketMemo = map[string]*TrinketCatalog{}
 )
+
+// applyCurated overlays sim/data/procs.json entries onto cat, replacing any
+// conservative DB2 fallback heuristics for curated items and populating EnchantProcs.
+func (c *TrinketCatalog) applyCurated() {
+	var cf curatedProcsFile
+	if err := json.Unmarshal(data.Procs, &cf); err != nil {
+		return
+	}
+	for _, it := range cf.Items {
+		if len(it.OnUse) > 0 {
+			c.OnUse[it.ItemID] = append([]engine.OnUseEffect(nil), it.OnUse...)
+		}
+		if len(it.Procs) > 0 {
+			c.Procs[it.ItemID] = append([]engine.ProcEffect(nil), it.Procs...)
+		}
+	}
+	for _, en := range cf.Enchants {
+		if len(en.Procs) > 0 {
+			c.EnchantProcs[en.SpellID] = append([]engine.ProcEffect(nil), en.Procs...)
+		}
+	}
+}
+
+// HasEffects reports whether itemID has any modeled On-Use or Proc effects.
+func (c *TrinketCatalog) HasEffects(itemID int) bool {
+	if c == nil || itemID <= 0 {
+		return false
+	}
+	return len(c.OnUse[itemID]) > 0 || len(c.Procs[itemID]) > 0
+}
+
+// SwapEffects computes the complete item-sourced Procs and OnUse slices after
+// replacing removeSlots with addIDs against equippedBySlot. Returns changed=false
+// when neither removed nor added items carry modeled proc/on-use effects.
+func (c *TrinketCatalog) SwapEffects(equippedBySlot map[int64]int64, removeSlots []int64, addIDs []int64) ([]engine.ProcEffect, []engine.OnUseEffect, bool) {
+	if c == nil {
+		return nil, nil, false
+	}
+	rmSet := make(map[int64]bool, len(removeSlots))
+	changed := false
+	for _, s := range removeSlots {
+		rmSet[s] = true
+		if c.HasEffects(int(equippedBySlot[s])) {
+			changed = true
+		}
+	}
+	for _, id := range addIDs {
+		if c.HasEffects(int(id)) {
+			changed = true
+		}
+	}
+	if !changed {
+		return nil, nil, false
+	}
+	// Deterministic slot order so deduplication signatures match.
+	slots := make([]int64, 0, len(equippedBySlot))
+	for s := range equippedBySlot {
+		if !rmSet[s] {
+			slots = append(slots, s)
+		}
+	}
+	sort.Slice(slots, func(i, j int) bool { return slots[i] < slots[j] })
+	var procs []engine.ProcEffect
+	var onUse []engine.OnUseEffect
+	for _, s := range slots {
+		id := int(equippedBySlot[s])
+		procs = append(procs, c.Procs[id]...)
+		onUse = append(onUse, c.OnUse[id]...)
+	}
+	sortedAdds := append([]int64(nil), addIDs...)
+	sort.Slice(sortedAdds, func(i, j int) bool { return sortedAdds[i] < sortedAdds[j] })
+	for _, id := range sortedAdds {
+		procs = append(procs, c.Procs[int(id)]...)
+		onUse = append(onUse, c.OnUse[int(id)]...)
+	}
+	return procs, onUse, true
+}
 
 // LoadTrinkets loads and caches decoded On-Use and Proc effects for items.
 func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
@@ -31,8 +125,9 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 	trinketMu.Unlock()
 
 	cat := &TrinketCatalog{
-		OnUse: map[int][]engine.OnUseEffect{},
-		Procs: map[int][]engine.ProcEffect{},
+		OnUse:        map[int][]engine.OnUseEffect{},
+		Procs:        map[int][]engine.ProcEffect{},
+		EnchantProcs: map[int][]engine.ProcEffect{},
 	}
 	ix, err1 := db2.Load(cacheDir, "ItemXItemEffect", build, locale)
 	ie, err2 := db2.Load(cacheDir, "ItemEffect", build, locale)
@@ -40,6 +135,7 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 	sm, err4 := db2.Load(cacheDir, "SpellMisc", build, locale)
 	sd, err5 := db2.Load(cacheDir, "SpellDuration", build, locale)
 	if err1 != nil || err2 != nil || err3 != nil || err4 != nil || err5 != nil {
+		cat.applyCurated()
 		return cat
 	}
 	sc, _ := db2.Load(cacheDir, "SpellCooldowns", build, locale)
@@ -232,7 +328,7 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 						Name:        spellName[e.trigger],
 						SpellID:     e.trigger,
 						Trigger:     trig,
-						ChancePct:   10, // conservative baseline when DB2 proc chance is server-side
+						ChancePct:   10,
 						ICDSec:      45,
 						DurationSec: dur,
 						StatDelta:   delta,
@@ -242,6 +338,8 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 			}
 		}
 	}
+
+	cat.applyCurated()
 
 	trinketMu.Lock()
 	trinketMemo[key] = cat

@@ -11,21 +11,31 @@ const (
 	PetImp       PetKind = "imp"
 	PetSuccubus  PetKind = "succubus"
 	PetFelhunter PetKind = "felhunter"
+	PetSacrifice PetKind = "sacrifice"
 )
 
 // PetDPS computes the expected pet DPS for Hunter pets and Warlock demons,
 // applying Forever's verified 100% owner hit & expertise inheritance
 // (PaperDollFrameStats.lua:529-542, 647-655) plus Classic/Forever AP/SP scaling.
 func PetDPS(st *State, tgt Target) float64 {
+	return PetDPSForKind(st, tgt, "")
+}
+
+// PetDPSForKind computes pet DPS for an explicit pet selection (e.g. Warlock
+// "imp", "succubus", "felhunter", or "sacrifice" = 0).
+func PetDPSForKind(st *State, tgt Target, kind PetKind) float64 {
 	lvl := st.Level
 	if lvl <= 0 {
 		lvl = 60
+	}
+	if kind == PetSacrifice {
+		return 0
 	}
 	switch st.ClassFile {
 	case "HUNTER":
 		return hunterPetScaledDPS(st, tgt, lvl)
 	case "WARLOCK":
-		return warlockPetDPS(st, tgt, lvl)
+		return warlockPetDPS(st, tgt, lvl, kind)
 	default:
 		if st.PetDPS > 0 {
 			return st.PetDPS
@@ -69,9 +79,10 @@ func hunterPetScaledDPS(st *State, tgt Target, lvl int) float64 {
 	return rawDPS * (0.65*whiteFactor + 0.35*yellowFactor) * armorMult
 }
 
-// warlockPetDPS models a Warlock Imp (Firebolt turret) or Succubus (melee +
-// Lash of Pain). Inherits 100% of owner Spell Hit and ~15% of owner SP.
-func warlockPetDPS(st *State, tgt Target, lvl int) float64 {
+// warlockPetDPS models a Warlock Imp (Firebolt turret), Succubus (melee +
+// Lash of Pain), or Felhunter (melee + Shadow Bite). Inherits 100% of owner
+// Spell Hit and ~15% of owner SP.
+func warlockPetDPS(st *State, tgt Target, lvl int, kind PetKind) float64 {
 	baseHit := 92.0 * math.Pow(float64(lvl)/60.0, 1.35)
 	ownerSP := math.Max(st.SP[Fire], st.SP[Shadow])
 	dmg := baseHit + ownerSP*0.15*(2.0/3.5)
@@ -90,6 +101,19 @@ func warlockPetDPS(st *State, tgt Target, lvl int) float64 {
 	meleeDPS := 24.0 * math.Pow(float64(lvl)/60.0, 1.35) * whiteTableFactor(tbl, st.Hit) * ArmorMultiplierTarget(lvl, tgt, 0)
 	succubusDPS := meleeDPS + lashDmg/12.0
 
+	// Felhunter: slightly lower melee than Succubus + Shadow Bite every 6s.
+	biteBase := 75.0 * math.Pow(float64(lvl)/60.0, 1.35)
+	biteDmg := (biteBase + st.SP[Shadow]*0.15*0.43) * hit * (1 - ExpectedSpellResist(lvl, tgt.Resistance[Shadow], st.SpellPen)) * 1.025
+	felhunterDPS := meleeDPS*0.85 + biteDmg/6.0
+
+	switch kind {
+	case PetImp:
+		return impDPS
+	case PetSuccubus:
+		return succubusDPS
+	case PetFelhunter:
+		return felhunterDPS
+	}
 	if succubusDPS > impDPS {
 		return succubusDPS
 	}

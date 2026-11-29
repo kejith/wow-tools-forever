@@ -376,13 +376,84 @@ func RangedAutoShotDPS(st *State, tgt Target) float64 {
 	return (hit / (w.Speed / haste)) * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor
 }
 
-func rageBudgetPS(level int, autoAttackDPS float64) float64 {
+func rageConversion(level int) float64 {
 	l := float64(level)
 	if l <= 0 {
 		l = 60
 	}
-	conv := 0.0091107836*l*l + 3.225598133*l + 4.2652911
-	return 2.0 + autoAttackDPS*7.5/conv
+	return 0.0091107836*l*l + 3.225598133*l + 4.2652911
+}
+
+func rageBudgetPS(level int, autoAttackDPS float64) float64 {
+	return 2.0 + autoAttackDPS*7.5/rageConversion(level)
+}
+
+// meleeSwingHits returns expected main-hand and off-hand white swing damage and
+// swing intervals (seconds) for discrete swing-timer playback.
+func meleeSwingHits(st *State, tgt Target) (mhDmg, mhSec, ohDmg, ohSec float64) {
+	mh := st.MainHand
+	if mh.Speed <= 0 {
+		return 0, 0, 0, 0
+	}
+	haste := 1 + st.MeleeHastePct/100
+	if haste <= 0 {
+		haste = 1
+	}
+	ap := EffectiveAP(st)
+	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
+	dw := st.OffHand.Speed > 0
+	mhSkill := mh.Skill
+	if mhSkill <= 0 {
+		mhSkill = float64(st.Level * 5)
+	}
+	mhTbl := MeleeTableForever(tgt, mhSkill, st.MeleeCrit, st.Expertise, dw)
+	mhMiss := math.Max(0, mhTbl.Miss-st.MeleeHit)
+	mhHit := math.Max(0, 100-mhMiss-mhTbl.Dodge-mhTbl.Parry-mhTbl.Block-mhTbl.Glancing-mhTbl.Crit)
+	mhFactor := (mhHit + mhTbl.Glancing*mhTbl.GlancePenalty + mhTbl.Crit*2.0) / 100.0
+	mhBase := mh.Avg() + ap/14.0*mh.Speed
+	mhDmg = mhBase * mhFactor * armor
+	mhSec = mh.Speed / haste
+
+	if dw {
+		oh := st.OffHand
+		ohSkill := oh.Skill
+		if ohSkill <= 0 {
+			ohSkill = float64(st.Level * 5)
+		}
+		ohExp := st.OffhandExpertise
+		if ohExp <= 0 {
+			ohExp = st.Expertise
+		}
+		ohTbl := MeleeTableForever(tgt, ohSkill, st.MeleeCrit, ohExp, true)
+		ohMiss := math.Max(0, ohTbl.Miss-st.MeleeHit-st.OffhandHit)
+		ohHit := math.Max(0, 100-ohMiss-ohTbl.Dodge-ohTbl.Parry-ohTbl.Block-ohTbl.Glancing-ohTbl.Crit)
+		ohFactor := (ohHit + ohTbl.Glancing*ohTbl.GlancePenalty + ohTbl.Crit*2.0) / 100.0
+		ohBase := (oh.Avg() + ap/14.0*oh.Speed) * 0.5
+		ohDmg = ohBase * ohFactor * armor
+		ohSec = oh.Speed / haste
+	}
+	return mhDmg, mhSec, ohDmg, ohSec
+}
+
+// rangedAutoShotHit returns expected damage and interval (seconds) of one Hunter Auto Shot.
+func rangedAutoShotHit(st *State, tgt Target) (dmg, sec float64) {
+	w := st.Ranged
+	if w.Speed <= 0 {
+		return 0, 0
+	}
+	haste := 1 + st.RangedHastePct/100
+	if haste <= 0 {
+		haste = 1
+	}
+	skill := w.Skill
+	if skill <= 0 {
+		skill = float64(st.Level * 5)
+	}
+	miss := math.Max(0, RangedMiss(skill, tgt.Defense)-st.MeleeHit)
+	crit := math.Max(0, st.RangedCrit-(tgt.Defense-skill)*0.2)
+	hit := w.Avg() + st.RangedAttackPower/14.0*w.Speed
+	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
+	return hit * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor, w.Speed / haste
 }
 
 func hunterPetDPS(st *State) float64 {
@@ -393,7 +464,7 @@ func hunterPetDPS(st *State) float64 {
 }
 
 // passiveSources computes passive DPS from auto-attacks, auto-shots, and pets.
-func passiveSources(st *State, tgt Target, actions []Action) (autoAtk, autoShot, pet float64) {
+func passiveSources(st *State, tgt Target, fight Fight, actions []Action) (autoAtk, autoShot, pet float64) {
 	for _, a := range actions {
 		switch a.Kind {
 		case "autoattack":
@@ -401,8 +472,11 @@ func passiveSources(st *State, tgt Target, actions []Action) (autoAtk, autoShot,
 		case "autoshot":
 			autoShot = RangedAutoShotDPS(st, tgt)
 		case "pet":
-			pet = PetDPS(st, tgt)
+			pet = PetDPSForKind(st, tgt, PetKind(fight.PetKind))
 		}
+	}
+	if pet == 0 && st.ClassFile == "WARLOCK" && fight.PetKind != "" && fight.PetKind != string(PetSacrifice) {
+		pet = PetDPSForKind(st, tgt, PetKind(fight.PetKind))
 	}
 	return autoAtk, autoShot, pet
 }

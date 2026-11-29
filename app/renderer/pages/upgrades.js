@@ -135,6 +135,9 @@ function buildFightControls(o, prefix) {
       <label>${esc(t('Enemy level'))}<select id="${prefix}-target">${selectOption('', t('automatic (+2/+3)'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
       <label>${esc(t('Targets'))}<select id="${prefix}-targets">${[1, 3, 5, 8].map((n) => selectOption(String(n), String(n), String(o.targets || '1'))).join('')}</select></label>
       <label>${esc(t('Buffs & debuffs'))}<select id="${prefix}-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs || 'none')}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs || 'none')}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs || 'none')}</select></label>
+      <label>${esc(t('Movement'))}<select id="${prefix}-mov">${selectOption('0', '0%', o.movement || '0')}${selectOption('10', '10%', o.movement || '0')}${selectOption('20', '20%', o.movement || '0')}${selectOption('30', '30%', o.movement || '0')}</select></label>
+      ${state.status?.characters?.find((c) => c.name === state.char)?.classFile === 'WARLOCK' ? `<label>${esc(t('Demon'))}<select id="${prefix}-pet">${selectOption('none', t('None'), o.pet || 'none')}${selectOption('imp', t('Imp'), o.pet || 'none')}${selectOption('succubus', t('Succubus'), o.pet || 'none')}${selectOption('felhunter', t('Felhunter'), o.pet || 'none')}${selectOption('sacrifice', t('Demonic Sacrifice (+15%)'), o.pet || 'none')}</select></label>` : ''}
+      <label class="check"><input type="checkbox" id="${prefix}-wb" ${o.worldBuffs ? 'checked' : ''}> <span class="label">${esc(t('World buffs'))}</span></label>
       <label id="${prefix}-metric" style="display:none"></label>
       <label id="${prefix}-kills" style="display:none"></label>
       <label class="check"><input type="checkbox" id="${prefix}-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Rates the gear with the best set of consumables active (the page “Consumables” shows it). A flask’s spell power makes hit and crit worth more, a potion’s mana makes intellect worth less.')))}</span></label>`;
@@ -210,6 +213,9 @@ async function renderAHTab(o) {
   bind('#u-target', 'target', (v) => v);
   bind('#u-targets', 'targets', (v) => v);
   bind('#u-raid', 'raidBuffs', (v) => v);
+  bind('#u-mov', 'movement', (v) => v);
+  bind('#u-pet', 'pet', (v) => v);
+  $('#u-wb')?.addEventListener('change', (e) => { o.worldBuffs = e.target.checked; renderUpgrades(); });
   bind('#u-sort', 'sort', (v) => v);
   bind('#u-pre', 'preview', (v) => Number(v) || 0);
   bind('#u-top', 'top', (v) => Number(v) || 3);
@@ -222,13 +228,16 @@ async function renderAHTab(o) {
   const fKey = filterKeyOf(filters);
   const tgtCount = Number(o.targets) || 1;
   const raidPreset = o.raidBuffs === 'none' ? '' : (o.raidBuffs || '');
-  const key = `upgrades:${state.char}:${o.maxPrice}:${o.preview}:${o.top}:${o.profile}:${o.sort}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
+  const movPct = Number(o.movement) || 0;
+  const isWarlock = state.status?.characters?.find((c) => c.name === state.char)?.classFile === 'WARLOCK';
+  const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
+  const key = `upgrades:${state.char}:${o.maxPrice}:${o.preview}:${o.top}:${o.profile}:${o.sort}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
   const d = await cached(key, () => api.bridge('upgrades', {
     char: state.char, maxPrice: o.maxPrice ? Number(o.maxPrice) : 0, preview: o.preview, top: o.top,
     profile: o.profile, sort: o.sort, engine: o.engine === 'mc' ? 'auto' : o.engine,
     method: o.engine === 'mc' ? 'montecarlo' : '', fightSeconds: Number(o.fight) || 60,
     targetDelta: o.target === '' ? -1 : Number(o.target), targets: tgtCount > 1 ? tgtCount : 0,
-    raidBuffs: raidPreset, metric: o.metric,
+    raidBuffs: raidPreset, worldBuffs: !!o.worldBuffs, movement: movPct, pet: petOpt, metric: o.metric,
     killsPerMinute: o.kills === '' ? -1 : Number(o.kills), consumables: withConsumables,
   }));
   const body = $('#u-body');
@@ -346,6 +355,9 @@ async function renderBiSTab(o) {
   bind('#b-target', 'target', (v) => v);
   bind('#b-targets', 'targets', (v) => v);
   bind('#b-raid', 'raidBuffs', (v) => v);
+  bind('#b-mov', 'movement', (v) => v);
+  bind('#b-pet', 'pet', (v) => v);
+  $('#b-wb')?.addEventListener('change', (e) => { o.worldBuffs = e.target.checked; saveView(); renderUpgrades(); });
   bind('#b-top', 'bisTop', (v) => Math.min(25, Math.max(1, Number(v) || 10)));
   $('#b-cons')?.addEventListener('change', (e) => { o.consumables = e.target.checked; saveView(); renderUpgrades(); });
 
@@ -354,7 +366,10 @@ async function renderBiSTab(o) {
   const fKey = filterKeyOf(filters);
   const tgtCount = Number(o.targets) || 1;
   const raidPreset = o.raidBuffs === 'none' ? '' : (o.raidBuffs || '');
-  const key = `bis:${state.char}:${lvlMode}:${o.preview}:${topN}:${sourcesStr}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
+  const movPct = Number(o.movement) || 0;
+  const isWarlock = state.status?.characters?.find((c) => c.name === state.char)?.classFile === 'WARLOCK';
+  const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
+  const key = `bis:${state.char}:${lvlMode}:${o.preview}:${topN}:${sourcesStr}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
   const d = await cached(key, () => api.bridge('bis', {
     char: state.char,
     levelMode: lvlMode,
@@ -368,6 +383,9 @@ async function renderBiSTab(o) {
     targetDelta: o.target === '' ? -1 : Number(o.target),
     targets: tgtCount > 1 ? tgtCount : 0,
     raidBuffs: raidPreset,
+    worldBuffs: !!o.worldBuffs,
+    movement: movPct,
+    pet: petOpt,
     metric: o.metric,
     killsPerMinute: o.kills === '' ? -1 : Number(o.kills),
     consumables: withConsumables,

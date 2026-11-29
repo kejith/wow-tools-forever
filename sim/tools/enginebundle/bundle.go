@@ -176,6 +176,7 @@ type Engine struct {
 	GroupRotations  []run.Situation    // damage rotations by group size (1..8 and 9+)
 	Spells          []run.SpellNumbers // per known spell rank what one cast does, as a tooltip shows it
 	Fight           engine.Fight       // as evaluated: the engine resolves automatic values
+	TrinketCat      *TrinketCatalog    // cached DB2 + curated proc/on-use catalog
 	sess            *run.Session       // cached prepared session when using the default run.Run
 }
 
@@ -246,6 +247,9 @@ type Eval struct {
 	NoMC           bool
 	HasSetChange   bool
 	SetBonusSpells []int
+	HasProcChange  bool
+	Procs          []engine.ProcEffect
+	OnUse          []engine.OnUseEffect
 }
 
 // Batch evaluates deltas and returns the metric gain per key. With reoptimize the engine picks the best
@@ -257,6 +261,7 @@ func (e *Engine) Batch(evals []Eval, reoptimize bool) (map[string]float64, error
 		in.Evaluations[i] = run.Evaluation{
 			Key: ev.Key, Delta: ev.Delta, NoMC: ev.NoMC,
 			HasSetChange: ev.HasSetChange, SetBonusSpells: ev.SetBonusSpells,
+			HasProcChange: ev.HasProcChange, Procs: ev.Procs, OnUse: ev.OnUse,
 		}
 	}
 	in.Reoptimize = reoptimize
@@ -483,7 +488,7 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 	if len(opt.Buffs) > 0 {
 		in.Buffs = opt.Buffs
 	}
-	return &Engine{Input: in, Fight: fight}, nil
+	return &Engine{Input: in, Fight: fight, TrinketCat: trinketCat}, nil
 }
 
 var wandSpeedRe = regexp.MustCompile(`(?:Speed|Tempo)\s+([0-9]+[.,][0-9]+)`)

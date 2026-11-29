@@ -14,5 +14,8 @@ var Targets []byte
 //go:embed threat.json
 var Threat []byte
 
+//go:embed procs.json
+var Procs []byte
+
 //go:embed bis_sources.json.gz
 var BiSSources []byte

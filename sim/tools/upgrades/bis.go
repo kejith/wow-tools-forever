@@ -53,6 +53,9 @@ type BiSOptions struct {
 	KillsPerMinute float64
 	Targets        int
 	RaidPreset     string
+	WorldBuffs     bool
+	MovementPct    float64
+	PetKind        string
 	HasHealer      bool
 	Metric         string
 	Method         string
@@ -306,7 +309,8 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 		uOpts := Options{
 			Profile: o.Profile, Engine: o.Engine, FightSeconds: o.FightSeconds,
 			TargetDelta: o.TargetDelta, KillsPerMinute: o.KillsPerMinute,
-			Targets: o.Targets, RaidPreset: o.RaidPreset, HasHealer: o.HasHealer,
+			Targets: o.Targets, RaidPreset: o.RaidPreset, WorldBuffs: o.WorldBuffs,
+			MovementPct: o.MovementPct, PetKind: o.PetKind, HasHealer: o.HasHealer,
 			Metric: o.Metric, Method: o.Method, Iterations: o.Iterations,
 			Consumables: o.Consumables, FightBuffs: o.FightBuffs,
 		}
@@ -352,6 +356,12 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 		}
 		return SetValue(t, scale) - base
 	}
+	equippedIDBySlot := map[int64]int64{}
+	for s, e := range equipped {
+		if id, ok := e.Num("id"); ok && id > 0 {
+			equippedIDBySlot[s] = int64(id)
+		}
+	}
 	valueBatch := func(evals []eval, reoptimize bool) (map[string]float64, error) {
 		if eng != nil {
 			list := make([]enginebundle.Eval, len(evals))
@@ -377,9 +387,11 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 						}
 					}
 				}
+				swapProcs, swapOnUse, hasProcChange := eng.TrinketCat.SwapEffects(equippedIDBySlot, ev.rm, ev.addIDs)
 				list[i] = enginebundle.Eval{
 					Key: ev.key, Delta: delta, NoMC: ev.noMC,
 					HasSetChange: hasSetChange, SetBonusSpells: setSpells,
+					HasProcChange: hasProcChange, Procs: swapProcs, OnUse: swapOnUse,
 				}
 			}
 			return eng.Batch(list, reoptimize)

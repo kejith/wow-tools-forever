@@ -198,7 +198,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if fight.Seconds <= 0 {
 		fight.Seconds = 60
 	}
-	if fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone {
+	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs || fight.PetKind == string(PetSacrifice) {
 		st, fight = ApplyRaidPreset(st, fight)
 	}
 	if fight.ExecuteShare > 0 && metric == "dps" {
@@ -326,7 +326,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	var procCast *part // the "proc_cast" spell (Shadow Bolt for Nightfall when another filler is active)
 	autoAtkDPS, autoShotDPS, petDPS := 0.0, 0.0, 0.0
 	if metric == "dps" || metric == "ehp" || metric == "tps" {
-		autoAtkDPS, autoShotDPS, petDPS = passiveSources(st, tgt, actions)
+		autoAtkDPS, autoShotDPS, petDPS = passiveSources(st, tgt, fight, actions)
 	}
 	usesRage, usesEnergy := usesNonMana(actions)
 	for _, a := range actions {
@@ -458,6 +458,25 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			if parts[i].act.Kind == "dot" && parts[i].on > 0 {
 				parts[i].haste = st.Mods.channelHaste(f.act.Spell, parts[i].act.Spell) / 100 / parts[i].on
 			}
+		}
+	}
+	if mov := math.Min(0.5, math.Max(0, fight.MovementPct/100)); mov > 0 {
+		stay := 1 - mov
+		for i := range parts {
+			if i == fillerIdx || parts[i].act.Spell == nil {
+				continue
+			}
+			if parts[i].sh.CastSec > 0 || parts[i].act.Spell.Channeled {
+				parts[i].dps *= stay
+				parts[i].hps *= stay
+				parts[i].mps *= stay
+				parts[i].leech *= stay
+				parts[i].share *= stay
+			}
+		}
+		if fillerIdx >= 0 && parts[fillerIdx].act.Spell != nil &&
+			(parts[fillerIdx].sh.CastSec > 0 || parts[fillerIdx].act.Spell.Channeled) {
+			fillerShare *= stay
 		}
 	}
 

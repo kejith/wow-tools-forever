@@ -322,7 +322,11 @@ func Compute(wow, char string, o Options) (*pyjson.Obj, error) {
 			row := bestByEnch[eid]
 			ench := row.opt.Enchant
 			optStats := enchants.StatsForSlot(ench.Stats, slot)
-			if len(optStats) == 0 {
+			var modeledProcs []engine.ProcEffect
+			if eng != nil && eng.TrinketCat != nil && row.opt.SpellID > 0 {
+				modeledProcs = eng.TrinketCat.EnchantProcs[row.opt.SpellID]
+			}
+			if len(optStats) == 0 && len(modeledProcs) == 0 {
 				if ench.IsProc || ench.HasUnmodeled {
 					sp.specials = append(sp.specials, row)
 				}
@@ -333,15 +337,21 @@ func Compute(wow, char string, o Options) (*pyjson.Obj, error) {
 			} else {
 				delta := subtractStats(optStats, curStats)
 				row.netDelta = delta
-				if len(delta) > 0 {
+				if len(delta) > 0 || len(modeledProcs) > 0 {
 					row.evalKey = fmt.Sprintf("e:%d:%d", slot, eid)
 					if eng != nil {
-						batchEvals = append(batchEvals, enginebundle.Eval{Key: row.evalKey, Delta: delta})
+						ev := enginebundle.Eval{Key: row.evalKey, Delta: delta}
+						if len(modeledProcs) > 0 {
+							ev.HasProcChange = true
+							ev.Procs = append(append([]engine.ProcEffect(nil), eng.Input.Character.Procs...), modeledProcs...)
+							ev.OnUse = eng.Input.Character.OnUse
+						}
+						batchEvals = append(batchEvals, ev)
 					}
 				}
 			}
 			sp.cands = append(sp.cands, row)
-			if ench.IsProc {
+			if ench.IsProc && len(modeledProcs) == 0 {
 				sp.specials = append(sp.specials, row)
 			}
 		}

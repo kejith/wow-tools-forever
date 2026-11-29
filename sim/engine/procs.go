@@ -250,8 +250,19 @@ func (pr *procRuntime) reset() {
 
 // activateReady triggers any ready OnUseEffects (respecting shared trinket lockout).
 func (pr *procRuntime) activateReady(now float64) {
+	pr.activateReadyFor(now, 0, 0)
+}
+
+// activateReadyFor activates ready OnUse trinkets and class cooldowns,
+// holding the final charge to align with the execute phase when doing so
+// does not lose a cast.
+func (pr *procRuntime) activateReadyFor(now, fightSec, executeShare float64) {
 	if pr == nil {
 		return
+	}
+	execStart := 0.0
+	if fightSec > 0 && executeShare > 0 {
+		execStart = fightSec * (1 - executeShare)
 	}
 	for i, u := range pr.onUse {
 		if now < pr.useReady[i]-1e-9 {
@@ -260,11 +271,15 @@ func (pr *procRuntime) activateReady(now float64) {
 		if u.SharedLockout && now < pr.trinketLockEnd-1e-9 {
 			continue
 		}
-		pr.useEnd[i] = now + u.DurationSec
 		cd := u.CooldownSec
 		if cd < u.DurationSec {
 			cd = u.DurationSec
 		}
+		// Hold the final use until execute phase if it won't sacrifice an extra use.
+		if now > 1e-9 && execStart > now+1e-9 && now+cd >= fightSec-1e-9 && fightSec-execStart >= u.DurationSec {
+			continue
+		}
+		pr.useEnd[i] = now + u.DurationSec
 		pr.useReady[i] = now + cd
 		if u.SharedLockout {
 			pr.trinketLockEnd = now + u.DurationSec
@@ -383,4 +398,38 @@ func (pr *procRuntime) liveCostMult(now float64, consume bool) float64 {
 		}
 	}
 	return mult
+}
+
+// liveEnergyRegenMult returns the active energy regeneration multiplier
+// (e.g. 2.0 while Adrenaline Rush is active).
+func (pr *procRuntime) liveEnergyRegenMult(now float64) float64 {
+	if pr == nil {
+		return 1
+	}
+	mult := 1.0
+	for i, u := range pr.onUse {
+		if pr.useEnd[i] > now+1e-9 && u.EnergyRegenX > 0 {
+			mult += u.EnergyRegenX
+		}
+	}
+	return mult
+}
+
+// liveMeleeHastePct returns active temporary melee/ranged haste percent from OnUse + Proc buffs.
+func (pr *procRuntime) liveMeleeHastePct(now float64) float64 {
+	if pr == nil {
+		return 0
+	}
+	pct := 0.0
+	for i, u := range pr.onUse {
+		if pr.useEnd[i] > now+1e-9 {
+			pct += u.HastePct + u.StatDelta["meleeHaste"]
+		}
+	}
+	for i, p := range pr.procs {
+		if pr.procEnd[i] > now+1e-9 {
+			pct += p.StatDelta["meleeHaste"]
+		}
+	}
+	return pct
 }
