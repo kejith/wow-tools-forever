@@ -172,6 +172,8 @@ type Mods struct {
 	CritDebuffs        []CritDebuff
 	InstantProcs       []InstantProc
 	CritManaRefunds    []CritManaRefund
+	Procs              []ProcEffect
+	OnUse              []OnUseEffect
 	DotCritSchools  uint32  // school mask whose DoTs may crit (e.g. Pandemic)
 	LifeTapPct      float64 // Improved Life Tap: percent more mana per tap
 	HealingPct      float64 // percent more healing done
@@ -216,6 +218,12 @@ func (m Mods) Clone() Mods {
 	}
 	if len(m.CritManaRefunds) > 0 {
 		out.CritManaRefunds = append([]CritManaRefund(nil), m.CritManaRefunds...)
+	}
+	if len(m.Procs) > 0 {
+		out.Procs = append([]ProcEffect(nil), m.Procs...)
+	}
+	if len(m.OnUse) > 0 {
+		out.OnUse = append([]OnUseEffect(nil), m.OnUse...)
 	}
 	return out
 }

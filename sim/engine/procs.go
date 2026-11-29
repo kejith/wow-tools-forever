@@ -1,0 +1,386 @@
+package engine
+
+import (
+	"math"
+	"math/rand/v2"
+)
+
+// ProcTrigger identifies which combat event can trigger a ProcEffect.
+type ProcTrigger string
+
+const (
+	TriggerSpellHit     ProcTrigger = "spell_hit"
+	TriggerSpellCrit    ProcTrigger = "spell_crit"
+	TriggerSpellCast    ProcTrigger = "spell_cast"
+	TriggerPeriodicTick ProcTrigger = "periodic_tick"
+	TriggerMeleeHit     ProcTrigger = "melee_hit"
+	TriggerMeleeCrit    ProcTrigger = "melee_crit"
+	TriggerHealCrit     ProcTrigger = "heal_crit"
+)
+
+// ProcEffect models a chance-on-event or PPM proc from a talent, trinket,
+// weapon enchant, or set bonus (with optional internal cooldown and buff duration).
+type ProcEffect struct {
+	Name          string             `json:"name,omitempty"`
+	SpellID       int                `json:"spellId,omitempty"`
+	Trigger       ProcTrigger        `json:"trigger"`
+	ChancePct     float64            `json:"chancePct,omitempty"`     // direct trigger chance (0..100)
+	PPM           float64            `json:"ppm,omitempty"`           // procs per minute (uses weapon/cast speed)
+	ICDSec        float64            `json:"icdSec,omitempty"`        // internal cooldown in seconds
+	DurationSec   float64            `json:"durationSec,omitempty"`   // buff duration (0 = instant proc)
+	SchoolMask    uint32             `json:"schoolMask,omitempty"`    // 0 = any school
+	StatDelta     map[string]float64 `json:"statDelta,omitempty"`     // temporary stats while buff is active
+	DamagePct     float64            `json:"damagePct,omitempty"`     // +% damage while active (e.g. Vengeance)
+	DamageBonus   float64            `json:"damageBonus,omitempty"`   // flat instant proc damage (e.g. Fiery/DMC)
+	DamageSchool  School             `json:"damageSchool,omitempty"`  // school of DamageBonus
+	ExtraAttack   bool               `json:"extraAttack,omitempty"`   // triggers an extra main-hand swing
+	CostRefundPct float64            `json:"costRefundPct,omitempty"` // e.g. 100 for Clearcasting next-cast free
+}
+
+// OnUseEffect models an activated cooldown or on-use trinket buff.
+type OnUseEffect struct {
+	Name          string             `json:"name,omitempty"`
+	SpellID       int                `json:"spellId,omitempty"`
+	CooldownSec   float64            `json:"cooldownSec"`
+	DurationSec   float64            `json:"durationSec"`
+	StatDelta     map[string]float64 `json:"statDelta,omitempty"`
+	DamagePct     float64            `json:"damagePct,omitempty"`   // +% damage while active (Arcane Power, Death Wish)
+	CostPct       float64            `json:"costPct,omitempty"`     // +% mana cost while active (Arcane Power +30%)
+	HastePct      float64            `json:"hastePct,omitempty"`    // +% spell/melee/ranged haste while active
+	EnergyRegenX  float64            `json:"energyRegenX,omitempty"` // extra energy regen multiplier (Adrenaline Rush = 1.0 -> 2x)
+	SharedLockout bool               `json:"sharedLockout,omitempty"` // true for on-use trinkets (2nd trinket waits DurationSec)
+}
+
+// OnUseUptime returns the fraction of fightSec during which an on-use buff
+// starting at delaySec is active.
+func OnUseUptime(cooldownSec, durationSec, fightSec, delaySec float64) float64 {
+	if fightSec <= 0 || durationSec <= 0 || delaySec >= fightSec {
+		return 0
+	}
+	if cooldownSec < durationSec {
+		cooldownSec = durationSec
+	}
+	active := 0.0
+	for start := delaySec; start < fightSec; start += cooldownSec {
+		end := math.Min(fightSec, start+durationSec)
+		active += end - start
+	}
+	return math.Min(1, active/fightSec)
+}
+
+// ProcUptime returns the steady-state active fraction (0..1) of a proc with
+// trigger rate triggerRatePS (events/s), direct chance or PPM, internal
+// cooldown icdSec, and buff duration durationSec.
+func ProcUptime(triggerRatePS, chancePct, ppm, speedSec, icdSec, durationSec float64) float64 {
+	if triggerRatePS <= 0 || durationSec <= 0 {
+		return 0
+	}
+	chance := chancePct / 100
+	if chance <= 0 && ppm > 0 {
+		if speedSec <= 0 {
+			speedSec = 2.4
+		}
+		chance = math.Min(1, ppm*speedSec/60.0)
+	}
+	if chance <= 0 {
+		return 0
+	}
+	procRate := triggerRatePS * chance
+	if procRate <= 0 {
+		return 0
+	}
+	meanTimeToProc := 1.0 / procRate
+	// After a proc fires, it cannot fire again for at least icdSec; once the ICD
+	// expires (or immediately if icdSec == 0), the next proc arrives in meanTimeToProc.
+	cycle := math.Max(icdSec, 0) + meanTimeToProc
+	if icdSec <= 0 {
+		// Refreshable buff without ICD: Poisson coverage 1 - exp(-procRate * duration).
+		return 1 - math.Exp(-procRate*durationSec)
+	}
+	return math.Min(1, durationSec/cycle)
+}
+
+// ProcSummary aggregates expected steady-state proc and on-use effects for
+// closed-form evaluation (cycle.go).
+type ProcSummary struct {
+	StatDelta       map[string]float64
+	DamageMult      float64
+	CostMult        float64
+	BonusDPS        float64
+	ExtraAttackRate float64
+}
+
+// EvaluateProcs computes the expected steady-state contribution of all active
+// OnUseEffect and ProcEffect entries over a fight.
+func EvaluateProcs(st *State, fight Fight, castRatePS, critRatePS, tickRatePS, meleeRatePS, meleeCritRatePS float64) ProcSummary {
+	sum := ProcSummary{DamageMult: 1, CostMult: 1}
+	if len(st.Mods.OnUse) == 0 && len(st.Mods.Procs) == 0 {
+		return sum
+	}
+	addDelta := func(delta map[string]float64, weight float64) {
+		if weight <= 0 || len(delta) == 0 {
+			return
+		}
+		if sum.StatDelta == nil {
+			sum.StatDelta = map[string]float64{}
+		}
+		for k, v := range delta {
+			sum.StatDelta[k] += v * weight
+		}
+	}
+
+	// On-use effects: stagger shared-lockout trinkets back-to-back.
+	trinketDelay := 0.0
+	for _, u := range st.Mods.OnUse {
+		delay := 0.0
+		if u.SharedLockout {
+			delay = trinketDelay
+			trinketDelay += u.DurationSec
+		}
+		up := OnUseUptime(u.CooldownSec, u.DurationSec, fight.Seconds, delay)
+		if up <= 0 {
+			continue
+		}
+		addDelta(u.StatDelta, up)
+		if u.DamagePct != 0 {
+			sum.DamageMult *= 1 + up*u.DamagePct/100
+		}
+		if u.CostPct != 0 {
+			sum.CostMult *= 1 + up*u.CostPct/100
+		}
+		if u.HastePct != 0 {
+			addDelta(map[string]float64{"haste": u.HastePct, "meleeHaste": u.HastePct}, up)
+		}
+	}
+
+	speedSec := st.MainHand.Speed
+	if speedSec <= 0 {
+		speedSec = 2.4
+	}
+	for _, p := range st.Mods.Procs {
+		var rate float64
+		switch p.Trigger {
+		case TriggerSpellHit, TriggerSpellCast:
+			rate = castRatePS
+		case TriggerSpellCrit, TriggerHealCrit:
+			rate = critRatePS
+		case TriggerPeriodicTick:
+			rate = tickRatePS
+		case TriggerMeleeHit:
+			rate = meleeRatePS
+		case TriggerMeleeCrit:
+			rate = meleeCritRatePS
+		}
+		if rate <= 0 {
+			continue
+		}
+		if p.DurationSec > 0 {
+			up := ProcUptime(rate, p.ChancePct, p.PPM, speedSec, p.ICDSec, p.DurationSec)
+			addDelta(p.StatDelta, up)
+			if p.DamagePct != 0 {
+				sum.DamageMult *= 1 + up*p.DamagePct/100
+			}
+		} else {
+			// Instant proc (Clearcasting mana refund, extra attack, or direct damage proc).
+			chance := p.ChancePct / 100
+			if chance <= 0 && p.PPM > 0 {
+				chance = math.Min(1, p.PPM*speedSec/60.0)
+			}
+			effRate := rate * chance
+			if p.ICDSec > 0 && effRate > 0 {
+				effRate = 1.0 / (p.ICDSec + 1.0/effRate)
+			}
+			if p.CostRefundPct > 0 && castRatePS > 0 {
+				// Fraction of casts that become cheaper (e.g. Clearcasting: 10% proc -> 10% cheaper).
+				savedFrac := math.Min(1, effRate/castRatePS) * (p.CostRefundPct / 100)
+				sum.CostMult *= math.Max(0, 1-savedFrac)
+			}
+			if p.DamageBonus > 0 {
+				sum.BonusDPS += effRate * p.DamageBonus
+			}
+			if p.ExtraAttack {
+				sum.ExtraAttackRate += effRate
+			}
+		}
+	}
+	return sum
+}
+
+// procRuntime tracks live active timers for OnUseEffects and ProcEffects during
+// discrete combat playback (play.go) and supports DoT snapshotting.
+type procRuntime struct {
+	onUse          []OnUseEffect
+	procs          []ProcEffect
+	useEnd         []float64
+	useReady       []float64
+	trinketLockEnd float64
+	procEnd        []float64
+	procICD        []float64
+	procAcc        []float64 // deterministic fractional accumulator
+	freeNextCast   float64   // cost refund percent on next cast (Clearcasting)
+}
+
+func newProcRuntime(mods Mods) *procRuntime {
+	if len(mods.OnUse) == 0 && len(mods.Procs) == 0 {
+		return nil
+	}
+	return &procRuntime{
+		onUse:    mods.OnUse,
+		procs:    mods.Procs,
+		useEnd:   make([]float64, len(mods.OnUse)),
+		useReady: make([]float64, len(mods.OnUse)),
+		procEnd:  make([]float64, len(mods.Procs)),
+		procICD:  make([]float64, len(mods.Procs)),
+		procAcc:  make([]float64, len(mods.Procs)),
+	}
+}
+
+func (pr *procRuntime) reset() {
+	if pr == nil {
+		return
+	}
+	clear(pr.useEnd)
+	clear(pr.useReady)
+	pr.trinketLockEnd = 0
+	clear(pr.procEnd)
+	clear(pr.procICD)
+	clear(pr.procAcc)
+	pr.freeNextCast = 0
+}
+
+// activateReady triggers any ready OnUseEffects (respecting shared trinket lockout).
+func (pr *procRuntime) activateReady(now float64) {
+	if pr == nil {
+		return
+	}
+	for i, u := range pr.onUse {
+		if now < pr.useReady[i]-1e-9 {
+			continue
+		}
+		if u.SharedLockout && now < pr.trinketLockEnd-1e-9 {
+			continue
+		}
+		pr.useEnd[i] = now + u.DurationSec
+		cd := u.CooldownSec
+		if cd < u.DurationSec {
+			cd = u.DurationSec
+		}
+		pr.useReady[i] = now + cd
+		if u.SharedLockout {
+			pr.trinketLockEnd = now + u.DurationSec
+		}
+	}
+}
+
+// onEvent evaluates matching ProcEffects at time now and returns any instant
+// proc damage triggered.
+func (pr *procRuntime) onEvent(trig ProcTrigger, sc School, now, weight float64, rng *rand.Rand) (instantDmg float64) {
+	if pr == nil || weight <= 0 {
+		return 0
+	}
+	for i, p := range pr.procs {
+		if p.Trigger != trig {
+			continue
+		}
+		if p.SchoolMask != 0 && p.SchoolMask&(1<<uint(sc)) == 0 {
+			continue
+		}
+		if p.ICDSec > 0 && now < pr.procICD[i]-1e-9 {
+			continue
+		}
+		chance := p.ChancePct / 100 * weight
+		if chance <= 0 && p.PPM > 0 {
+			chance = math.Min(1, p.PPM*2.4/60.0) * weight
+		}
+		if chance <= 0 {
+			continue
+		}
+		fired := false
+		if rng != nil {
+			fired = rng.Float64() < chance
+		} else {
+			pr.procAcc[i] += chance
+			if pr.procAcc[i] >= 1.0-1e-9 {
+				pr.procAcc[i] -= 1.0
+				fired = true
+			}
+		}
+		if !fired {
+			continue
+		}
+		if p.ICDSec > 0 {
+			pr.procICD[i] = now + p.ICDSec
+		}
+		if p.DurationSec > 0 {
+			pr.procEnd[i] = now + p.DurationSec
+		}
+		if p.CostRefundPct > pr.freeNextCast {
+			pr.freeNextCast = p.CostRefundPct
+		}
+		if p.DamageBonus > 0 {
+			instantDmg += p.DamageBonus
+		}
+	}
+	return instantDmg
+}
+
+// liveDamageMult returns the active damage multiplier from OnUse + Proc buffs
+// (including temporary SP/AP converted relative to baseline cast scaling).
+func (pr *procRuntime) liveDamageMult(now float64, sc School, st *State) float64 {
+	if pr == nil {
+		return 1
+	}
+	mult := 1.0
+	extraSP := 0.0
+	for i, u := range pr.onUse {
+		if pr.useEnd[i] <= now+1e-9 {
+			continue
+		}
+		if u.DamagePct != 0 {
+			mult *= 1 + u.DamagePct/100
+		}
+		extraSP += u.StatDelta["sp"] + u.StatDelta["spDamage"]
+	}
+	for i, p := range pr.procs {
+		if pr.procEnd[i] <= now+1e-9 {
+			continue
+		}
+		if p.SchoolMask != 0 && p.SchoolMask&(1<<uint(sc)) == 0 {
+			continue
+		}
+		if p.DamagePct != 0 {
+			mult *= 1 + p.DamagePct/100
+		}
+		extraSP += p.StatDelta["sp"] + p.StatDelta["spDamage"]
+	}
+	if extraSP > 0 && st != nil && sc != Physical {
+		// Approximate relative spell damage boost from temporary SP buff
+		// (typical base + SP spell ~500 + SP -> SP/(500+SP) scaling).
+		base := 500.0 + st.SP[sc]
+		if base > 0 {
+			mult *= 1 + extraSP/base
+		}
+	}
+	return mult
+}
+
+// liveCostMult returns the active mana cost multiplier (including Clearcasting
+// consumption if consume is true).
+func (pr *procRuntime) liveCostMult(now float64, consume bool) float64 {
+	if pr == nil {
+		return 1
+	}
+	mult := 1.0
+	for i, u := range pr.onUse {
+		if pr.useEnd[i] > now+1e-9 && u.CostPct != 0 {
+			mult *= 1 + u.CostPct/100
+		}
+	}
+	if pr.freeNextCast > 0 {
+		mult *= math.Max(0, 1-pr.freeNextCast/100)
+		if consume {
+			pr.freeNextCast = 0
+		}
+	}
+	return mult
+}

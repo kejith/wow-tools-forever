@@ -40,6 +40,9 @@ type Options struct {
 	FightSeconds   float64
 	TargetDelta    int
 	KillsPerMinute float64
+	Targets        int
+	RaidPreset     string
+	HasHealer      bool
 	Metric         string
 	Method         string
 	Iterations     int
@@ -1279,7 +1282,14 @@ func startEngine(c *sv.Table, classFile string, totals Stats, scale *Scale, o Op
 		lifeTap = engine.LifeTap{HealthPerCast: Number(m[1]), ManaPerCast: Number(m[2])}
 	}
 	// Kills per minute feed buffs from killing blows (Spirit Tap); negative = the engine decides.
-	fight := engine.Fight{Seconds: o.FightSeconds, TargetDelta: o.TargetDelta, KillsPerMinute: -1}
+	fight := engine.Fight{
+		Seconds:        o.FightSeconds,
+		TargetDelta:    o.TargetDelta,
+		KillsPerMinute: -1,
+		Targets:        o.Targets,
+		RaidPreset:     o.RaidPreset,
+		HasHealer:      o.HasHealer,
+	}
 	if o.TargetDelta < 0 || o.TargetDelta > 3 {
 		fight.TargetDelta = Profiles[scale.Profile].Target
 	}

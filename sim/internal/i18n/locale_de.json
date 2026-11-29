@@ -656,6 +656,12 @@
     "Current": "Aktuell",
     "equipped": "aktiv",
     "best": "beste",
-    "best value": "bestes Preis-Leistungs-Verhältnis"
+    "best value": "bestes Preis-Leistungs-Verhältnis",
+    "in the execute phase (below 20% target health)": "in der Hinrichten-Phase (unter 20 % Zielleben)",
+    "in the execute phase (below 20% target health), on one enemy": "in der Hinrichten-Phase (unter 20 % Zielleben), auf einen Gegner",
+    "Combat model: {ehp:.0f} EHP against +{target} levels": "Kampfmodell: {ehp:.0f} EHP gegen +{target} Stufen",
+    "Combat model: {tps:.1f} TPS against +{target} levels, {seconds:g}s fight": "Kampfmodell: {tps:.1f} TPS gegen +{target} Stufen, {seconds:g} s Kampf",
+    "Expertise": "Waffenkunde",
+    "Spell pen": "Zauberdurchschlag"
   }
 }

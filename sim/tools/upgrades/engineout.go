@@ -82,6 +82,12 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 		text = i18n.T("Combat model: {hps:.1f} HPS over a {seconds:g}s fight", "hps", value, "seconds", fight.Seconds)
 	case "ttoom":
 		text = i18n.T("Combat model: the mana lasts {value:.0f}s at full healing", "value", value)
+	case "ehp":
+		text = i18n.T("Combat model: {ehp:.0f} EHP against +{target} levels",
+			"ehp", value, "target", fight.TargetDelta)
+	case "tps":
+		text = i18n.T("Combat model: {tps:.1f} TPS against +{target} levels, {seconds:g}s fight",
+			"tps", value, "target", fight.TargetDelta, "seconds", fight.Seconds)
 	default:
 		text = i18n.T("Combat model: {dps:.1f} DPS against +{target} levels, {seconds:g}s fight",
 			"dps", value, "target", fight.TargetDelta, "seconds", fight.Seconds)
@@ -111,7 +117,7 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 			killBuff = killBuff || e.Reason == "kills" || e.Reason == "nokills"
 		}
 	}
-	unit := map[string]string{"dps": "DPS", "hps": "HPS"}[metric]
+	unit := map[string]string{"dps": "DPS", "hps": "HPS", "ehp": "EHP", "tps": "TPS"}[metric]
 	if unit == "" {
 		unit = "s"
 	}
@@ -121,6 +127,17 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 		"metrics", metrics, "spec", enginebundle.SpecOf(c), "mc", mc, "selfHealPs", zeroNil(b.SelfHealPS),
 		// a talent that needs killing blows: the window then offers "kills per minute"
 		"killBuff", killBuff, "coverage", coverageOut(eng.Coverage, c, unit, label, tracker))
+	if tk := b.Tank; tk != nil {
+		out.Set("tank", pyjson.New("ehp", pyfmt.Round(tk.EHP, 0),
+			"armorMitigationPct", pyfmt.Round(tk.ArmorMitigationPct, 1),
+			"avoidancePct", pyfmt.Round(tk.AvoidancePct, 1),
+			"blockPct", pyfmt.Round(tk.BlockPct, 1),
+			"totalTablePct", pyfmt.Round(tk.TotalTablePct, 1),
+			"critablePct", pyfmt.Round(tk.CritablePct, 2),
+			"crushChancePct", pyfmt.Round(tk.CrushChancePct, 1),
+			"incomingDtps", pyfmt.Round(tk.IncomingDTPS, 1),
+			"tps", pyfmt.Round(tk.TPS, 1)))
+	}
 	if d := eng.Downrank; d != nil {
 		spell := label(d.SpellID, d.Name, d.Rank)
 		instead := label(d.InsteadID, d.InsteadName, d.InsteadRank)

@@ -24,6 +24,14 @@ type HealSource struct {
 	// Group ties the ranks of one such spell together: a target carries one
 	// of them at a time, so they share the targets. 0 is a group of its own.
 	Group int
+	// AreaTargets is how many party/raid members one cast heals simultaneously
+	// (e.g. Prayer of Healing = 5, Chain Heal = 3, Wild Growth = 5). 0 or 1 = single target.
+	AreaTargets int
+	// ChainFalloff scales each subsequent jump of a chain heal (e.g. 0.5 for Chain Heal:
+	// 1 + 0.5 + 0.25 = 1.75x). 0 or 1 means equal healing per target.
+	ChainFalloff float64
+	// OverhealPct is expected overhealing fraction (0..1) on group/AoE heals.
+	OverhealPct float64
 }
 
 // DemandLine is one spell of a demand plan.
@@ -106,6 +114,24 @@ func healOptionsOf(st *State, sources []HealSource) []option {
 		o.perCast = sh.SampleDirect(nil) + sh.Ticks*sh.TickValue
 		if !sh.IsHeal || o.perCast <= 0 || o.exec <= 0 {
 			continue
+		}
+		if s.AreaTargets > 1 {
+			mult := float64(s.AreaTargets)
+			if s.ChainFalloff > 0 && s.ChainFalloff < 1 {
+				mult = 0
+				f := 1.0
+				for k := 0; k < s.AreaTargets; k++ {
+					mult += f
+					f *= s.ChainFalloff
+				}
+			}
+			oh := s.OverhealPct
+			if oh < 0 {
+				oh = 0
+			} else if oh > 0.9 {
+				oh = 0.9
+			}
+			o.perCast *= mult * (1 - oh)
 		}
 		o.hps, o.mps = o.perCast/o.exec, sh.ManaCost/o.exec
 		o.cost = o.mps

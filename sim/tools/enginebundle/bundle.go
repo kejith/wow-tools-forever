@@ -43,6 +43,7 @@ var itemKeys = map[string]string{
 	"defense_skill_rating": "defense", "dodge_rating": "dodge", "parry_rating": "parry",
 	"block_rating": "block", "block_value": "blockValue",
 	"haste_rating": "haste", "melee_haste_rating": "meleeHaste",
+	"spell_penetration": "spellPen", "expertise_rating": "expertise",
 }
 
 // ItemStatKeys returns every normalized stat key (StatKey form) that NormItem reads from item stats,
@@ -79,7 +80,11 @@ func NormItem(rec *sv.Table, ranged bool, ratings map[string]float64, pctLine ma
 		k := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(sv.KeyString(key), "ITEM_MOD_"), "_SHORT"))
 		switch {
 		case itemKeys[k] != "":
-			n[itemKeys[k]] += val
+			if k == "expertise_rating" {
+				n[itemKeys[k]] += val / 10.0 // Forever: 10 expertise rating = 1%
+			} else {
+				n[itemKeys[k]] += val
+			}
 		case k == "damage_per_second" && ranged:
 			n["wandDps"] = val
 			n["rangedDps"] = val
@@ -379,6 +384,13 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 	setCat := itemsets.Load(cache, build, locale)
 	activeBonuses := setCat.ActiveBonuses(equippedIDs, skillRanks)
 	setBonusSpells := itemsets.AllSpellIDs(activeBonuses)
+	trinketCat := LoadTrinkets(cache, build, locale)
+	var eqProcs []engine.ProcEffect
+	var eqOnUse []engine.OnUseEffect
+	for _, eid := range equippedIDs {
+		eqProcs = append(eqProcs, trinketCat.Procs[int(eid)]...)
+		eqOnUse = append(eqOnUse, trinketCat.OnUse[int(eid)]...)
+	}
 	sheet := Sheet(st)
 	for _, b := range activeBonuses {
 		if v := b.Stats["hp5"]; v != 0 {
@@ -435,9 +447,20 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 				RangedAttackPower: num(st, "rangedAttackPower"),
 				MeleeCrit:         num(st, "meleeCrit"),
 				MeleeHit:          num(st, "meleeHit"),
+				OffhandHit:        num(st, "offhandHit"),
+				Expertise:         num(st, "expertise"),
+				OffhandExpertise:  num(st, "offhandExpertise"),
+				ArmorPen:          num(st, "armorPen"),
+				SpellPen:          num(st, "spellPen"),
 				MeleeHastePct:     num(st, "meleeHaste"),
 				RangedHastePct:    num(st, "rangedHaste"),
 				CritPerAgi:        critPerAgi,
+				Armor:             num(st, "armor"),
+				Defense:           num(st, "defense"),
+				Dodge:             num(st, "dodge"),
+				Parry:             num(st, "parry"),
+				Block:             num(st, "block"),
+				BlockValue:        num(st, "blockValue"),
 				MainHand:          mh,
 				OffHand:           oh,
 				Ranged:            rangedWep,
@@ -453,6 +476,7 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 				HastePct:          sheet.HastePct, SpiritRegen: sheet.SpiritRegen, CastingRegen: sheet.CastingRegen,
 			},
 			Talents: talents, Spellbook: spellbook, SetBonusSpells: setBonusSpells,
+			Procs: eqProcs, OnUse: eqOnUse,
 		},
 		Fight: fight, Metric: metric, Method: opt.Method, Iterations: opt.Iterations,
 	}

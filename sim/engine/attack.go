@@ -1,9 +1,18 @@
 package engine
 
+import (
+	"encoding/json"
+	"math"
+	"sort"
+	"strconv"
+	"sync"
+
+	"github.com/kejith/wow-tools-forever/sim/data"
+)
+
 // White-hit attack table against a monster, by weapon skill vs defense.
 // These are the community-measured Classic formulas (see WoWSims,
-// sim/core/attack tables; MIT) and are unverified for Forever — they are
-// used for wands in Stage 1 and for melee classes later.
+// sim/core/attack tables; MIT) and Forever's Camelot/PaperDollFrameStats.lua.
 
 // AttackTable is the single-roll outcome distribution of one white swing,
 // in percent. Entries that cannot happen (a wand cannot be dodged) are
@@ -11,8 +20,10 @@ package engine
 type AttackTable struct {
 	Miss          float64
 	Dodge         float64
+	Parry         float64
 	Glancing      float64
 	GlancePenalty float64 // average damage fraction kept by a glancing blow
+	Block         float64
 	Crit          float64
 }
 
@@ -100,17 +111,121 @@ func RangedMiss(skill, defense float64) float64 {
 	return miss
 }
 
-// ArmorMultiplier returns the fraction of physical damage that passes through
-// a monster's armor (Classic/Forever formula: 1 - armor/(armor + 400 + 85*level)).
-func ArmorMultiplier(attackerLevel, targetLevel int) float64 {
+// MeleeTableForever builds the single-roll melee attack table using Forever's
+// client constants (PaperDollFrameStats.lua: miss {5.0, 5.2, 5.4, 9.0}, enemy
+// dodge {5.0, 5.5, 6.0, 6.5}, enemy parry {5.0, 5.5, 6.0, 14.0}, Expertise
+// reducing dodge first and leftover Expertise reducing parry when in front).
+func MeleeTableForever(tgt Target, skill, critPct, expertise float64, dualWield bool) AttackTable {
+	delta := tgt.LevelDelta
+	if delta < 0 {
+		delta = 0
+	}
+	if delta > 3 {
+		delta = 3
+	}
+	diff := tgt.Defense - skill
+	t := AttackTable{}
+
+	t.Miss = ForeverMeleeMiss[delta]
+	if dualWield {
+		t.Miss += 19
+	}
+
+	baseDodge := ForeverEnemyDodge[delta]
+	t.Dodge = math.Max(0, baseDodge-expertise)
+
+	if tgt.FromFront {
+		leftoverExp := math.Max(0, expertise-baseDodge)
+		t.Parry = math.Max(0, ForeverEnemyParry[delta]-leftoverExp)
+		t.Block = 5.0
+	}
+
+	if diff > 0 {
+		t.Glancing = 10 + diff*2
+		if t.Glancing > 40 {
+			t.Glancing = 40
+		}
+		low := math.Max(0.01, math.Min(0.91, 1.3-0.05*diff))
+		high := math.Max(0.2, math.Min(0.99, 1.2-0.03*diff))
+		t.GlancePenalty = (low + high) / 2
+	}
+
+	t.Crit = math.Max(0, critPct-diff*0.2)
+	rest := math.Max(0, 100-t.Miss-t.Dodge-t.Parry-t.Glancing-t.Block)
+	if t.Crit > rest {
+		t.Crit = rest
+	}
+	return t
+}
+
+// targets.json armor lookup (loaded once, linearly interpolated by level).
+type levelArmorPoint struct {
+	level int
+	armor float64
+}
+
+var (
+	targetArmorOnce   sync.Once
+	targetArmorPoints []levelArmorPoint
+)
+
+func loadTargetArmor() []levelArmorPoint {
+	targetArmorOnce.Do(func() {
+		var raw struct {
+			ArmorByLevel map[string]float64 `json:"armorByLevel"`
+		}
+		if err := json.Unmarshal(data.Targets, &raw); err == nil {
+			for k, v := range raw.ArmorByLevel {
+				if lv, err := strconv.Atoi(k); err == nil {
+					targetArmorPoints = append(targetArmorPoints, levelArmorPoint{lv, v})
+				}
+			}
+			sort.Slice(targetArmorPoints, func(i, j int) bool { return targetArmorPoints[i].level < targetArmorPoints[j].level })
+		}
+	})
+	return targetArmorPoints
+}
+
+// DefaultTargetArmor returns the baseline NPC armor for targetLevel from
+// sim/data/targets.json (linearly interpolated between anchor levels).
+func DefaultTargetArmor(targetLevel int) float64 {
+	pts := loadTargetArmor()
+	if len(pts) == 0 {
+		return float64(targetLevel) * 55.0
+	}
+	if targetLevel <= pts[0].level {
+		return pts[0].armor * float64(max(1, targetLevel)) / float64(pts[0].level)
+	}
+	for i := 1; i < len(pts); i++ {
+		if targetLevel <= pts[i].level {
+			a, b := pts[i-1], pts[i]
+			frac := float64(targetLevel-a.level) / float64(b.level-a.level)
+			return a.armor + frac*(b.armor-a.armor)
+		}
+	}
+	last := pts[len(pts)-1]
+	return last.armor
+}
+
+// ArmorMultiplierTarget returns the fraction of physical damage passing through
+// tgt's effective armor after debuffs (ArmorReduction) and attacker ArmorPen.
+func ArmorMultiplierTarget(attackerLevel int, tgt Target, armorPen float64) float64 {
 	if attackerLevel <= 0 {
 		attackerLevel = 60
 	}
+	targetLevel := tgt.Level
 	if targetLevel <= 0 {
 		targetLevel = attackerLevel
 	}
-	armor := float64(targetLevel) * 55.0
-	dr := armor / (armor + 400.0 + 85.0*float64(attackerLevel))
+	baseArmor := tgt.Armor
+	if baseArmor <= 0 {
+		baseArmor = DefaultTargetArmor(targetLevel)
+	}
+	effArmor := baseArmor - tgt.ArmorReduction - armorPen
+	if effArmor < 0 {
+		effArmor = 0
+	}
+	dr := effArmor / (effArmor + 400.0 + 85.0*float64(attackerLevel))
 	if dr < 0 {
 		dr = 0
 	}
@@ -118,6 +233,12 @@ func ArmorMultiplier(attackerLevel, targetLevel int) float64 {
 		dr = 0.75
 	}
 	return 1 - dr
+}
+
+// ArmorMultiplier returns the fraction of physical damage that passes through
+// a monster's default armor (Classic/Forever formula: 1 - armor/(armor + 400 + 85*level)).
+func ArmorMultiplier(attackerLevel, targetLevel int) float64 {
+	return ArmorMultiplierTarget(attackerLevel, Target{Level: targetLevel}, 0)
 }
 
 // EffectiveAP returns melee attack power (including Feral AP for Feral Druids).
@@ -175,18 +296,15 @@ func MeleeWhiteDPS(st *State, tgt Target) float64 {
 	if haste <= 0 {
 		haste = 1
 	}
-	armor := ArmorMultiplier(st.Level, tgt.Level)
+	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
 	// Feral Cat form: 1.0s white swings scaling with AP + Feral AP.
 	if st.ClassFile == "DRUID" && st.Spec == "feral" {
 		skill := float64(st.Level * 5)
-		tbl := MeleeTable(skill, tgt.Defense, st.MeleeCrit, false)
-		tbl.Miss -= st.MeleeHit
-		if tbl.Miss < 0 {
-			tbl.Miss = 0
-		}
+		tbl := MeleeTableForever(tgt, skill, st.MeleeCrit, st.Expertise, false)
+		tbl.Miss = math.Max(0, tbl.Miss-st.MeleeHit)
 		avg := float64(st.Level)*0.85 + EffectiveAP(st)/14.0
-		mult := (100 - tbl.Miss - tbl.Dodge - tbl.Glancing - tbl.Crit)/100 +
-			(tbl.Glancing/100)*tbl.GlancePenalty + (tbl.Crit/100)*(1+WhiteCritBonus)
+		normal := math.Max(0, 100-tbl.Miss-tbl.Dodge-tbl.Parry-tbl.Glancing-tbl.Block-tbl.Crit)
+		mult := normal/100 + (tbl.Glancing/100)*tbl.GlancePenalty + (tbl.Crit/100)*(1+WhiteCritBonus)
 		if mult < 0 {
 			mult = 0
 		}
@@ -206,19 +324,21 @@ func MeleeWhiteDPS(st *State, tgt Target) float64 {
 		if wSkill <= 0 {
 			wSkill = skill
 		}
-		tbl := MeleeTable(wSkill, tgt.Defense, st.MeleeCrit, dw)
-		tbl.Miss -= st.MeleeHit
-		if tbl.Miss < 0 {
-			tbl.Miss = 0
+		exp := st.Expertise
+		hitBonus := st.MeleeHit
+		if offhand {
+			if st.OffhandExpertise > 0 {
+				exp = st.OffhandExpertise
+			}
+			hitBonus += st.OffhandHit
 		}
+		tbl := MeleeTableForever(tgt, wSkill, st.MeleeCrit, exp, dw)
+		tbl.Miss = math.Max(0, tbl.Miss-hitBonus)
 		hit := w.Avg() + EffectiveAP(st)/14.0*w.Speed
 		if offhand {
 			hit *= 0.5
 		}
-		normal := 100 - tbl.Miss - tbl.Dodge - tbl.Glancing - tbl.Crit
-		if normal < 0 {
-			normal = 0
-		}
+		normal := math.Max(0, 100-tbl.Miss-tbl.Dodge-tbl.Parry-tbl.Glancing-tbl.Block-tbl.Crit)
 		mult := normal/100 + (tbl.Glancing/100)*tbl.GlancePenalty + (tbl.Crit/100)*(1+WhiteCritBonus)
 		return (hit / (w.Speed / haste)) * mult * armor
 	}
@@ -252,7 +372,7 @@ func RangedAutoShotDPS(st *State, tgt Target) float64 {
 		crit = 0
 	}
 	hit := w.Avg() + st.RangedAttackPower/14.0*w.Speed
-	armor := ArmorMultiplier(st.Level, tgt.Level)
+	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
 	return (hit / (w.Speed / haste)) * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor
 }
 
@@ -281,7 +401,7 @@ func passiveSources(st *State, tgt Target, actions []Action) (autoAtk, autoShot,
 		case "autoshot":
 			autoShot = RangedAutoShotDPS(st, tgt)
 		case "pet":
-			pet = hunterPetDPS(st)
+			pet = PetDPS(st, tgt)
 		}
 	}
 	return autoAtk, autoShot, pet

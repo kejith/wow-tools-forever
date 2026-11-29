@@ -51,6 +51,14 @@ func (s School) Name() string {
 // 5 % hit.
 var SpellMiss = map[int]float64{0: 4, 1: 5, 2: 6, 3: 17}
 
+// Forever physical miss, dodge, and parry chances in percent by target level
+// delta (0..3). Source: Forever's Camelot/PaperDollFrameStats.lua lines 15-20, 460.
+var (
+	ForeverMeleeMiss  = map[int]float64{0: 5.0, 1: 5.2, 2: 5.4, 3: 9.0}
+	ForeverEnemyDodge = map[int]float64{0: 5.0, 1: 5.5, 2: 6.0, 3: 6.5}
+	ForeverEnemyParry = map[int]float64{0: 5.0, 1: 5.5, 2: 6.0, 3: 14.0}
+)
+
 const MinMiss = 0.0
 
 // Crit bonus damage: spells +50%, melee/ranged +100% (Classic rules).
@@ -124,12 +132,25 @@ type State struct {
 	FeralAP           float64
 	MeleeCrit         float64
 	MeleeHit          float64
+	OffhandHit        float64 // extra offhand hit percent (GetOffhandHitModifier - GetHitModifier)
+	Expertise         float64 // percent dodge/parry reduction (Forever GetExpertise)
+	OffhandExpertise  float64 // offhand expertise percent (0 = uses Expertise)
+	ArmorPen          float64 // flat armor penetration (Forever GetArmorPenetration)
+	SpellPen          float64 // flat spell penetration reducing target school resistance
 	MeleeHastePct     float64
 	RangedHastePct    float64
 	CritPerAgi        float64
 	APPerStr          float64
 	APPerAgi          float64
 	RAPPerAgi         float64
+	OverrideSPByAP    float64 // Forever GetOverrideSpellPowerByAP (e.g. Mental Quickness / Sheath of Light)
+	OverrideAPBySP    float64 // Forever GetOverrideAPBySpellPower
+	Armor             float64 // character's effective armor (for tank mitigation/EHP)
+	Defense           float64 // character's effective defense skill (for tank metrics)
+	Dodge             float64 // character's dodge percent
+	Parry             float64 // character's parry percent
+	Block             float64 // character's block percent
+	BlockValue        float64 // character's shield block value
 	MP5        float64 // mana per 5 s that works while casting (gear)
 	HP5        float64
 	HealthMax  float64
@@ -191,9 +212,13 @@ func (st *State) KillProcUptime(fight Fight) float64 {
 
 // Target is the enemy the rotation runs against.
 type Target struct {
-	LevelDelta int // levels above the character (0..3)
-	Level      int // absolute level (character level + delta)
-	Defense    float64
+	LevelDelta     int                 // levels above the character (0..3)
+	Level          int                 // absolute level (character level + delta)
+	Defense        float64
+	Armor          float64             // base armor (0 = lookup by level in targets.json)
+	ArmorReduction float64             // flat armor removed by raid debuffs (Sunder, Faerie Fire, CoR)
+	Resistance     [NumSchools]float64 // per-school magic resistance (0 = none)
+	FromFront      bool                // true when attacking from the front (enables enemy parry & block)
 }
 
 // NewTarget builds the target for a character level and delta. Defense of a
@@ -201,6 +226,17 @@ type Target struct {
 func NewTarget(charLevel, delta int) Target {
 	lvl := charLevel + delta
 	return Target{LevelDelta: delta, Level: lvl, Defense: float64(lvl * 5)}
+}
+
+// NewTargetForFight builds the target for a character level and fight config,
+// applying any configured target armor, debuffs, resistances, and positioning.
+func NewTargetForFight(charLevel int, fight Fight) Target {
+	t := NewTarget(charLevel, fight.TargetDelta)
+	t.Armor = fight.TargetArmor
+	t.ArmorReduction = fight.TargetArmorReduction
+	t.Resistance = fight.TargetResistance
+	t.FromFront = fight.FromFront
+	return t
 }
 
 // Fight is the encounter the metric is computed for.
@@ -216,6 +252,22 @@ type Fight struct {
 	// other spells at one, and its area spells hit them all. All of them
 	// live for the whole fight; the metric is the damage on all together.
 	Targets int `json:"targets,omitempty"`
+	// TargetArmor overrides the default level-based armor from targets.json (> 0).
+	TargetArmor float64 `json:"targetArmor,omitempty"`
+	// TargetArmorReduction is flat armor stripped by raid debuffs (Sunder, FF, CoR).
+	TargetArmorReduction float64 `json:"targetArmorReduction,omitempty"`
+	// TargetResistance sets per-school target resistance (e.g. raid boss resists).
+	TargetResistance [NumSchools]float64 `json:"targetResistance,omitempty"`
+	// FromFront enables enemy parry and block on melee swings (tank/solo front).
+	FromFront bool `json:"fromFront,omitempty"`
+	// ExecuteShare is the fraction of the fight (0..1) spent in the execute phase
+	// (e.g. 0.20 for sub-20% boss HP).
+	ExecuteShare float64 `json:"executeShare,omitempty"`
+	// HasHealer assumes a group healer keeps the caster's health topped during AoE
+	// burns (Hellfire does not abort at 40% HP).
+	HasHealer bool `json:"hasHealer,omitempty"`
+	// RaidPreset applies standard party/raid buffs and target debuffs ("", "none", "dungeon", "raid").
+	RaidPreset string `json:"raidPreset,omitempty"`
 }
 
 // MaxTargets caps the enemies of a fight.
@@ -419,7 +471,40 @@ func (st *State) ApplyDelta(delta map[string]float64) *State {
 			s.Wand.DPS += v
 		case "haste":
 			s.HastePct += v
+		case "expertise":
+			s.Expertise += v
+			if s.OffhandExpertise > 0 {
+				s.OffhandExpertise += v
+			}
+		case "offhandHit":
+			s.OffhandHit += v
+		case "armorPen":
+			s.ArmorPen += v
+		case "spellPen":
+			s.SpellPen += v
+		case "armor":
+			s.Armor += v
+		case "defense":
+			s.Defense += v
+		case "dodge":
+			s.Dodge += v
+		case "parry":
+			s.Parry += v
+		case "block":
+			s.Block += v
+		case "blockValue":
+			s.BlockValue += v
 		}
+	}
+	// Apply Forever AP<->SP overrides on the stat delta when active.
+	if s.OverrideSPByAP > 0 && s.AttackPower != st.AttackPower {
+		dSP := (s.AttackPower - st.AttackPower) * s.OverrideSPByAP
+		for _, sc := range magicSchools {
+			s.SP[sc] += dSP
+		}
+	}
+	if s.OverrideAPBySP > 0 && s.SP[Holy] != st.SP[Holy] {
+		s.AttackPower += (s.SP[Holy] - st.SP[Holy]) * s.OverrideAPBySP
 	}
 	return &s
 }

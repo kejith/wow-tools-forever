@@ -10,10 +10,10 @@ var Metrics = map[string][]string{
 	"WARLOCK": {"dps"},
 	"PRIEST":  {"hps", "ttoom", "dps"},
 	"MAGE":    {"dps"},
-	"DRUID":   {"hps", "ttoom", "dps"},
+	"DRUID":   {"hps", "ttoom", "dps", "ehp", "tps"},
 	"SHAMAN":  {"hps", "ttoom", "dps"},
-	"PALADIN": {"hps", "ttoom", "dps"},
-	"WARRIOR": {"dps"},
+	"PALADIN": {"hps", "ttoom", "dps", "ehp", "tps"},
+	"WARRIOR": {"dps", "ehp", "tps"},
 	"ROGUE":   {"dps"},
 	"HUNTER":  {"dps"},
 }

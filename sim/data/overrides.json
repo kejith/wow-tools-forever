@@ -166,6 +166,75 @@
       "reason": "heal",
       "unverified": true,
       "source": "Paladin Holy talent: refunds mana on critical heals (20/40/60/80/100% per rank; modeled as expected base mana refund)."
+    },
+    {
+      "name": "Arcane Concentration",
+      "spells": [11213],
+      "kind": "proc",
+      "effect": 0,
+      "perRank": 2,
+      "trigger": "spell_hit",
+      "costRefundPct": 100,
+      "unverified": true,
+      "source": "Mage Arcane talent: 2/4/6/8/10% chance on damaging spell hit to enter Clearcasting (next spell costs 0 mana)."
+    },
+    {
+      "name": "Elemental Focus",
+      "spells": [16164],
+      "kind": "proc",
+      "effect": 0,
+      "perRank": 10,
+      "trigger": "spell_hit",
+      "costRefundPct": 100,
+      "unverified": true,
+      "source": "Shaman Elemental talent: 10% chance on spell hit to enter Clearcasting (next damage spell costs 0 mana)."
+    },
+    {
+      "name": "Flurry",
+      "spells": [12319, 16256],
+      "kind": "proc",
+      "effect": 0,
+      "perRank": 5,
+      "trigger": "melee_crit",
+      "durationSec": 6,
+      "statDelta": {"meleeHaste": 0},
+      "unverified": true,
+      "source": "Warrior/Shaman talent: melee critical strikes grant +5/10/15/20/25% melee haste for the next 3 swings (approximated as 6 s buff)."
+    },
+    {
+      "name": "Vengeance",
+      "spells": [20049],
+      "kind": "proc",
+      "effect": 0,
+      "perRank": 3,
+      "trigger": "melee_crit",
+      "durationSec": 8,
+      "damagePct": -1,
+      "unverified": true,
+      "source": "Paladin Retribution talent: critical strikes grant +3/6/9/12/15% physical and Holy damage for 8 s."
+    },
+    {
+      "name": "Nature's Grace",
+      "spells": [16880],
+      "kind": "proc",
+      "value": 100,
+      "trigger": "spell_crit",
+      "durationSec": 2.5,
+      "statDelta": {"haste": 20},
+      "unverified": true,
+      "source": "Druid Balance/Resto talent: spell crits reduce the cast time of your next spell by 0.5 s (modeled as +20% spell haste for one cast)."
+    },
+    {
+      "name": "Elemental Devastation",
+      "spells": [30160],
+      "kind": "proc",
+      "effect": 0,
+      "perRank": 3,
+      "trigger": "spell_crit",
+      "durationSec": 10,
+      "statDelta": {"meleeCrit": 0},
+      "unverified": true,
+      "source": "Shaman Elemental talent: offensive spell crits increase melee crit chance by 3/6/9% for 10 s."
     }
   ]
 }

@@ -156,11 +156,23 @@ func bridgeArgs(command string, opts map[string]any, wowDir, lang string, captur
 			args = append(args, "--budget", jsString(b))
 		}
 	}
-	if oneOf(opts["metric"], "dps", "hps", "ttoom") {
+	if oneOf(opts["metric"], "dps", "hps", "ttoom", "ehp", "tps") {
 		args = append(args, "--metric", opts["metric"].(string))
+	}
+	if oneOf(opts["raidBuffs"], "none", "dungeon", "raid") {
+		args = append(args, "--raid-buffs", opts["raidBuffs"].(string))
+	}
+	if truthy(opts["healer"]) {
+		args = append(args, "--healer")
+	}
+	if n, ok := jsNumber(opts["targets"]); ok && n >= 1 && n <= 10 {
+		args = append(args, "--targets", jsString(n))
 	}
 	if opts["method"] == "montecarlo" {
 		args = append(args, "--method", "montecarlo")
+	}
+	if f, ok := opts["file"].(string); ok && f != "" {
+		args = append(args, "--file", f)
 	}
 	if p, ok := opts["profession"].(string); ok && p != "" {
 		args = append(args, "--profession", p)

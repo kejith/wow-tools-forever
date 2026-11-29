@@ -18,6 +18,7 @@ const (
 	ShadowBolt   = 686
 	Corruption   = 172
 	CurseOfAgony = 980   // "Bane of Agony" in Forever
+	BaneOfDoom   = 603   // "Bane of Doom" / Curse of Doom (60s Shadow burst)
 	SiphonLife   = 18265 // talent-granted
 	Immolate     = 348
 	DeathCoil    = 6789
@@ -151,7 +152,7 @@ func optional(cat *catalog.Catalog, best func(int) *engine.Spell, bases ...int) 
 	if curse, ok := debuff(cat, best(CurseOfElements)); ok {
 		out = append(out, curse)
 	}
-	kinds := map[int]string{CurseOfAgony: "dot", Corruption: "dot", SiphonLife: "dot", Immolate: "dot",
+	kinds := map[int]string{CurseOfAgony: "dot", BaneOfDoom: "dot", Corruption: "dot", SiphonLife: "dot", Immolate: "dot",
 		DeathCoil: "cooldown", SoulFire: "cooldown"}
 	for _, base := range bases {
 		if sp := best(base); sp != nil {
@@ -260,7 +261,7 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 			c.Optional = append(c.Optional, engine.Action{Kind: "burn", Spell: sp})
 		}
 	} else {
-		c.Optional = optional(cat, best, CurseOfAgony, Corruption, SiphonLife, Immolate, DeathCoil, SoulFire)
+		c.Optional = optional(cat, best, CurseOfAgony, BaneOfDoom, Corruption, SiphonLife, Immolate, DeathCoil, SoulFire)
 	}
 	for _, base := range fillerBases {
 		if sp := best(base); sp != nil {

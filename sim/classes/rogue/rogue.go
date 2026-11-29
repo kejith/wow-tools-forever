@@ -80,6 +80,26 @@ func SliceAndDiceHaste(cat *catalog.Catalog, known map[int]bool, level int) (flo
 	return pct, sp
 }
 
+// InstantPoisonProc models Instant Poison on main-hand and off-hand melee hits
+// (20% proc chance for Nature direct damage, scaled by level up to Rank VI at 60).
+func InstantPoisonProc(level int) *engine.ProcEffect {
+	if level < 20 {
+		return nil
+	}
+	// Rank I (lvl 20): ~22, Rank VI (lvl 60): ~130 average Nature damage.
+	dmg := 22.0 + float64(level-20)*2.7
+	if dmg > 130 {
+		dmg = 130
+	}
+	return &engine.ProcEffect{
+		Name:         "Instant Poison",
+		Trigger:      engine.TriggerMeleeHit,
+		ChancePct:    20,
+		DamageBonus:  dmg,
+		DamageSchool: engine.Nature,
+	}
+}
+
 // Choices returns Rogue DPS rotation candidates.
 func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices {
 	best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }

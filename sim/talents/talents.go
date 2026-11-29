@@ -103,21 +103,26 @@ func (i *Info) set(status, reason string) {
 }
 
 type override struct {
-	Name         string   `json:"name"`
-	Spells       []int    `json:"spells"`
-	Kind         string   `json:"kind"`
-	Effect       *int     `json:"effect"`  // effect index whose per-rank value the rule uses
-	PerRank      float64  `json:"perRank"` // value per rank when the tables have none
-	Value        float64  `json:"value"`   // fixed value, whatever the rank
-	Schools      []string `json:"schools"`
-	AffectsBases []int    `json:"affectsBases"`
-	CountsBases  []int    `json:"countsBases"`
-	Max          int      `json:"max"`
-	DurationSec  float64  `json:"durationSec"`
-	Generic      bool     `json:"generic"` // also decode the spell's auras
-	Reason       string   `json:"reason"`  // kind "ignore": why
-	Unverified   bool     `json:"unverified"`
-	Source       string   `json:"source"`
+	Name          string             `json:"name"`
+	Spells        []int              `json:"spells"`
+	Kind          string             `json:"kind"`
+	Effect        *int               `json:"effect"`  // effect index whose per-rank value the rule uses
+	PerRank       float64            `json:"perRank"` // value per rank when the tables have none
+	Value         float64            `json:"value"`   // fixed value, whatever the rank
+	Schools       []string           `json:"schools"`
+	AffectsBases  []int              `json:"affectsBases"`
+	CountsBases   []int              `json:"countsBases"`
+	Max           int                `json:"max"`
+	DurationSec   float64            `json:"durationSec"`
+	Trigger       string             `json:"trigger"`
+	ICDSec        float64            `json:"icdSec"`
+	CostRefundPct float64            `json:"costRefundPct"`
+	DamagePct     float64            `json:"damagePct"`
+	StatDelta     map[string]float64 `json:"statDelta"`
+	Generic       bool               `json:"generic"` // also decode the spell's auras
+	Reason        string             `json:"reason"`  // kind "ignore": why
+	Unverified    bool               `json:"unverified"`
+	Source        string             `json:"source"`
 }
 
 type overridesFile struct {
@@ -453,6 +458,39 @@ func applyRule(cat *catalog.Catalog, mods *engine.Mods, info *Info, o override) 
 		} else {
 			info.set(StatusUnmodeled, "situational")
 		}
+	case "proc":
+		var mask uint32
+		schools(func(s engine.School) { mask |= 1 << uint(s) })
+		p := engine.ProcEffect{
+			Name:          o.Name,
+			SpellID:       info.SpellID,
+			Trigger:       engine.ProcTrigger(o.Trigger),
+			ChancePct:     v,
+			ICDSec:        o.ICDSec,
+			DurationSec:   o.DurationSec,
+			SchoolMask:    mask,
+			CostRefundPct: o.CostRefundPct,
+			DamagePct:     o.DamagePct,
+		}
+		if len(o.StatDelta) > 0 {
+			p.StatDelta = map[string]float64{}
+			for k, sv := range o.StatDelta {
+				if sv == 0 {
+					// 0 sentinel in overrides.json means "scale with the talent's rank value v".
+					p.StatDelta[k] = v
+					p.ChancePct = 100
+				} else {
+					p.StatDelta[k] = sv
+				}
+			}
+		}
+		if o.DamagePct == -1 {
+			// -1 sentinel means DamagePct scales with rank value v (e.g. Vengeance 3/6/9/12/15% on crit).
+			p.DamagePct = v
+			p.ChancePct = 100
+		}
+		mods.Procs = append(mods.Procs, p)
+		info.set(StatusUsed, "rule")
 	case "generic":
 		// Only the flags of the entry count; the auras are decoded.
 	case "ignore":

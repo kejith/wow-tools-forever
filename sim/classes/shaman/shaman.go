@@ -22,6 +22,8 @@ const (
 	Riptide           = 408521
 	ManaTideTotem     = 16190
 	Stormstrike       = 17364
+	SearingTotem      = 3599
+	MagmaTotem        = 8190
 )
 
 // Prepare configures Enhancement melee scaling.
@@ -43,6 +45,35 @@ func prepare(cat *catalog.Catalog) {
 			sp.Area = true
 			sp.AreaMax = 3
 			sp.ChainFalloff = 0.7
+		}
+	}
+	for _, id := range cat.Chains[SearingTotem] {
+		if sp := cat.Spells[id]; sp != nil && sp.Periodic == nil {
+			// Searing Totem fires a Fire bolt every 2.2 s for 55 s (level-scaled).
+			lvl := sp.Levels.Spell
+			if lvl <= 0 {
+				lvl = 10
+			}
+			sp.School = engine.Fire
+			if sp.DurationMs <= 0 {
+				sp.DurationMs = 55000
+			}
+			sp.Periodic = &engine.Effect{BP: float64(lvl)*0.95 + 6, PeriodMs: 2200, Coeff: 0.167, Crits: true}
+		}
+	}
+	for _, id := range cat.Chains[MagmaTotem] {
+		if sp := cat.Spells[id]; sp != nil && sp.Periodic == nil {
+			// Magma Totem pulses AoE Fire damage every 2 s for 20 s.
+			lvl := sp.Levels.Spell
+			if lvl <= 0 {
+				lvl = 26
+			}
+			sp.School = engine.Fire
+			sp.Area = true
+			if sp.DurationMs <= 0 {
+				sp.DurationMs = 20000
+			}
+			sp.Periodic = &engine.Effect{BP: float64(lvl)*1.25 + 10, PeriodMs: 2000, Coeff: 0.10, Crits: true}
 		}
 	}
 }
@@ -72,6 +103,13 @@ func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level
 		if sp := best(EarthShock); sp != nil && sp.Direct != nil {
 			c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
 		}
+		if enemies > 1 {
+			if sp := best(MagmaTotem); sp != nil && sp.Periodic != nil {
+				c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
+			}
+		} else if sp := best(SearingTotem); sp != nil && sp.Periodic != nil {
+			c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
+		}
 		c.Tail = append(c.Tail, engine.Action{Kind: "autoattack"})
 		return c
 	}
@@ -91,6 +129,13 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 	best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }
 	c := engine.Choices{}
 	if sp := best(FlameShock); sp != nil && (sp.Direct != nil || sp.Periodic != nil) {
+		c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
+	}
+	if enemies > 1 {
+		if sp := best(MagmaTotem); sp != nil && sp.Periodic != nil {
+			c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
+		}
+	} else if sp := best(SearingTotem); sp != nil && sp.Periodic != nil {
 		c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
 	}
 	for _, base := range []int{LavaBurst, ChainLightning, EarthShock} {
@@ -122,7 +167,17 @@ func HealSources(cat *catalog.Catalog, known map[int]bool, level, targets int) (
 				continue
 			}
 			seen[rank.ID] = true
-			out = append(out, engine.HealSource{Action: engine.Action{Kind: "heal", Spell: rank}})
+			src := engine.HealSource{Action: engine.Action{Kind: "heal", Spell: rank}}
+			if base == ChainHeal && targets > 1 {
+				jumps := targets
+				if jumps > 3 {
+					jumps = 3
+				}
+				src.AreaTargets = jumps
+				src.ChainFalloff = 0.5
+				src.OverhealPct = 0.10
+			}
+			out = append(out, src)
 		}
 	}
 	return out, manaTide(cat, known, level)

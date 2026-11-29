@@ -27,6 +27,8 @@ const (
 	WeakenedSoul    = 6788    // the debuff that keeps a target from being shielded again
 	DarkSacrifice   = 1277324 // Forever: health over time for mana
 	HolyNova        = 15237   // instant AoE damage
+	HolyNovaHeal    = 23455   // Holy Nova party heal chain
+	PrayerOfHealing = 596     // 5-target party heal
 	MindSear        = 413259  // Forever: channeled Shadow AoE
 )
 
@@ -176,6 +178,24 @@ func HealSources(cat *catalog.Catalog, known map[int]bool, level, targets int) (
 			if !seen[rank.ID] {
 				seen[rank.ID] = true
 				out = append(out, engine.HealSource{Action: engine.Action{Kind: "heal", Spell: rank}})
+			}
+		}
+	}
+	if targets > 1 {
+		area := targets
+		if area > 5 {
+			area = 5
+		}
+		for _, base := range []int{PrayerOfHealing, HolyNovaHeal} {
+			for _, rank := range cat.KnownRanks(base, known, level) {
+				if !seen[rank.ID] && rank.IsHeal {
+					seen[rank.ID] = true
+					out = append(out, engine.HealSource{
+						Action:      engine.Action{Kind: "heal", Spell: rank},
+						AreaTargets: area,
+						OverhealPct: 0.15,
+					})
+				}
 			}
 		}
 	}

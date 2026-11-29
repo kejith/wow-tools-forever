@@ -38,6 +38,9 @@ type Spell struct {
 	Area         bool
 	AreaMax      int
 	ChainFalloff float64
+	// Binary: the spell cannot suffer partial resists; resistance reduces full
+	// hit chance instead of scaling average damage (e.g. Frostbolt, Death Coil).
+	Binary bool
 	// SelfTick is the damage a channel deals to its own caster per tick
 	// (Hellfire): spell power raises it like the damage on the enemies.
 	SelfTick *Effect

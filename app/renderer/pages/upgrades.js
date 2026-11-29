@@ -115,7 +115,16 @@ function renderModelDetails(d, eng) {
     { used: covCount('used'), open: covCount('unmodeled'), n: cov.candidates }))}</summary>
       ${cov.exactTalents ? '' : `<div class="notice" style="margin-top:8px">${esc(t('The talent tables of the game could not be loaded: talent values are estimates.'))}</div>`}
       <h3>${esc(t('Spells'))}</h3>${covRows(cov.spells)}<h3>${esc(t('Talents'))}</h3>${covRows(cov.talents)}${cov.setBonuses?.length ? `<h3>${esc(t('Set bonuses'))}</h3>${covRows(cov.setBonuses)}` : ''}${tipCheck}</details>` : '';
-  return `${scale}${eng?.downrank?.text ? `<div class="notice" style="margin-top:10px">${esc(eng.downrank.text)}</div>` : ''}${eng?.consumables ? `<div class="notice" style="margin-top:10px">${esc(eng.consumables.text)}</div>` : ''}${eng?.buffs ? `<p class="small muted" style="margin:8px 0 0">${esc(eng.buffs.text)}</p>` : ''}${healRanks}${coverage}`;
+  const mc = eng?.mc;
+  const mcBox = mc ? `<div class="notice small" style="margin-top:8px"><b>${esc(t('Monte-Carlo ({n} fights)', { n: mc.iterations }))}</b>: ${esc(t('Mean {mean} · Spread ±{sd} · P10–P90: {p10} – {p90}', {
+    mean: num(mc.mean, 1), sd: num(mc.stdDev, 1), p10: num(mc.p10, 1), p90: num(mc.p90, 1),
+  }))}</div>` : '';
+  const tk = eng?.tank;
+  const tankBox = tk ? `<div class="notice small" style="margin-top:8px"><b>${esc(t('Tank metrics'))}</b>: ${esc(t('EHP {ehp} · Armor DR {dr}% · Avoidance {av}% · Block {blk}% · Critable {crit}% · Crush {crush}% · Incoming {dtps} DTPS · {tps} TPS', {
+    ehp: num(tk.ehp, 0), dr: num(tk.armorMitigationPct, 1), av: num(tk.avoidancePct, 1), blk: num(tk.blockPct, 1),
+    crit: num(tk.critablePct, 2), crush: num(tk.crushChancePct, 1), dtps: num(tk.incomingDtps, 1), tps: num(tk.tps, 1),
+  }))}</div>` : '';
+  return `${scale}${mcBox}${tankBox}${eng?.downrank?.text ? `<div class="notice" style="margin-top:10px">${esc(eng.downrank.text)}</div>` : ''}${eng?.consumables ? `<div class="notice" style="margin-top:10px">${esc(eng.consumables.text)}</div>` : ''}${eng?.buffs ? `<p class="small muted" style="margin:8px 0 0">${esc(eng.buffs.text)}</p>` : ''}${healRanks}${coverage}`;
 }
 
 function buildFightControls(o, prefix) {
@@ -124,6 +133,8 @@ function buildFightControls(o, prefix) {
     : `<label><span class="label">${esc(t('Fight length (s)'))} ${help(esc(t('The combat model computes DPS over a fight of this length. A longer fight makes mana, regeneration and Life Tap matter more.')))}</span>
         <input type="number" id="${prefix}-fight" min="10" max="600" step="10" value="${o.fight}"></label>
       <label>${esc(t('Enemy level'))}<select id="${prefix}-target">${selectOption('', t('automatic (+2/+3)'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
+      <label>${esc(t('Targets'))}<select id="${prefix}-targets">${[1, 3, 5, 8].map((n) => selectOption(String(n), String(n), String(o.targets || '1'))).join('')}</select></label>
+      <label>${esc(t('Buffs & debuffs'))}<select id="${prefix}-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs || 'none')}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs || 'none')}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs || 'none')}</select></label>
       <label id="${prefix}-metric" style="display:none"></label>
       <label id="${prefix}-kills" style="display:none"></label>
       <label class="check"><input type="checkbox" id="${prefix}-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Rates the gear with the best set of consumables active (the page “Consumables” shows it). A flask’s spell power makes hit and crit worth more, a potion’s mana makes intellect worth less.')))}</span></label>`;
@@ -134,7 +145,7 @@ function populateDynamicEngineControls(eng, o, prefix, rerenderFn) {
   if (eng?.metrics?.length > 1) {
     const slot = $(`#${prefix}-metric`);
     if (slot) {
-      const names = { dps: t('DPS (damage)'), hps: t('HPS (healing)'), ttoom: t('Mana lasts (s)') };
+      const names = { dps: t('DPS (damage)'), hps: t('HPS (healing)'), ttoom: t('Mana lasts (s)'), ehp: t('EHP (tank survival)'), tps: t('TPS (tank threat)') };
       slot.innerHTML = `${esc(t('Metric'))}<select id="${prefix}-metric-sel">${selectOption('', t('automatic'), o.metric)}${eng.metrics.map((m) => selectOption(m, names[m] || m, o.metric)).join('')}</select>`;
       slot.style.display = '';
       bind(`#${prefix}-metric-sel`, 'metric', (v) => v);
@@ -197,6 +208,8 @@ async function renderAHTab(o) {
   bind('#u-profile', 'profile', (v) => v);
   bind('#u-fight', 'fight', (v) => Math.min(600, Math.max(10, Number(v) || 60)));
   bind('#u-target', 'target', (v) => v);
+  bind('#u-targets', 'targets', (v) => v);
+  bind('#u-raid', 'raidBuffs', (v) => v);
   bind('#u-sort', 'sort', (v) => v);
   bind('#u-pre', 'preview', (v) => Number(v) || 0);
   bind('#u-top', 'top', (v) => Number(v) || 3);
@@ -207,12 +220,15 @@ async function renderAHTab(o) {
   });
   const withConsumables = o.consumables && o.engine !== 'off';
   const fKey = filterKeyOf(filters);
-  const key = `upgrades:${state.char}:${o.maxPrice}:${o.preview}:${o.top}:${o.profile}:${o.sort}:${o.engine}:${o.fight}:${o.target}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
+  const tgtCount = Number(o.targets) || 1;
+  const raidPreset = o.raidBuffs === 'none' ? '' : (o.raidBuffs || '');
+  const key = `upgrades:${state.char}:${o.maxPrice}:${o.preview}:${o.top}:${o.profile}:${o.sort}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
   const d = await cached(key, () => api.bridge('upgrades', {
     char: state.char, maxPrice: o.maxPrice ? Number(o.maxPrice) : 0, preview: o.preview, top: o.top,
     profile: o.profile, sort: o.sort, engine: o.engine === 'mc' ? 'auto' : o.engine,
     method: o.engine === 'mc' ? 'montecarlo' : '', fightSeconds: Number(o.fight) || 60,
-    targetDelta: o.target === '' ? -1 : Number(o.target), metric: o.metric,
+    targetDelta: o.target === '' ? -1 : Number(o.target), targets: tgtCount > 1 ? tgtCount : 0,
+    raidBuffs: raidPreset, metric: o.metric,
     killsPerMinute: o.kills === '' ? -1 : Number(o.kills), consumables: withConsumables,
   }));
   const body = $('#u-body');
@@ -222,7 +238,7 @@ async function renderAHTab(o) {
     return;
   }
   const eng = d.engine;
-  const unit = eng ? ({ dps: 'DPS', hps: 'HPS', ttoom: 's' })[eng.metric] || 'DPS' : '';
+  const unit = eng ? ({ dps: 'DPS', hps: 'HPS', ttoom: 's', ehp: 'EHP', tps: 'TPS' })[eng.metric] || 'DPS' : '';
   const perGoldLabel = eng ? t('{unit}/gold', { unit }) : t('Points/gold');
   populateDynamicEngineControls(eng, o, 'u', renderUpgrades);
 
@@ -328,13 +344,17 @@ async function renderBiSTab(o) {
   bind('#b-profile', 'profile', (v) => v);
   bind('#b-fight', 'fight', (v) => Math.min(600, Math.max(10, Number(v) || 60)));
   bind('#b-target', 'target', (v) => v);
+  bind('#b-targets', 'targets', (v) => v);
+  bind('#b-raid', 'raidBuffs', (v) => v);
   bind('#b-top', 'bisTop', (v) => Math.min(25, Math.max(1, Number(v) || 10)));
   $('#b-cons')?.addEventListener('change', (e) => { o.consumables = e.target.checked; saveView(); renderUpgrades(); });
 
   const filters = state.itemFilters || emptyFilters();
   const withConsumables = o.consumables && o.engine !== 'off';
   const fKey = filterKeyOf(filters);
-  const key = `bis:${state.char}:${lvlMode}:${o.preview}:${topN}:${sourcesStr}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
+  const tgtCount = Number(o.targets) || 1;
+  const raidPreset = o.raidBuffs === 'none' ? '' : (o.raidBuffs || '');
+  const key = `bis:${state.char}:${lvlMode}:${o.preview}:${topN}:${sourcesStr}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.metric}:${o.kills}:${withConsumables}:${fKey}`;
   const d = await cached(key, () => api.bridge('bis', {
     char: state.char,
     levelMode: lvlMode,
@@ -346,6 +366,8 @@ async function renderBiSTab(o) {
     method: o.engine === 'mc' ? 'montecarlo' : '',
     fightSeconds: Number(o.fight) || 60,
     targetDelta: o.target === '' ? -1 : Number(o.target),
+    targets: tgtCount > 1 ? tgtCount : 0,
+    raidBuffs: raidPreset,
     metric: o.metric,
     killsPerMinute: o.kills === '' ? -1 : Number(o.kills),
     consumables: withConsumables,
@@ -358,7 +380,7 @@ async function renderBiSTab(o) {
   }
 
   const eng = d.engine;
-  const unit = eng ? ({ dps: 'DPS', hps: 'HPS', ttoom: 's' })[eng.metric] || 'DPS' : '';
+  const unit = eng ? ({ dps: 'DPS', hps: 'HPS', ttoom: 's', ehp: 'EHP', tps: 'TPS' })[eng.metric] || 'DPS' : '';
   populateDynamicEngineControls(eng, o, 'b', renderUpgrades);
 
   const activeSet = new Set(d.sources || []);

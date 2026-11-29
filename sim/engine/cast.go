@@ -21,6 +21,25 @@ type CastResult struct {
 
 const defaultGCDMs = 1500
 
+// ExpectedSpellResist returns the expected damage fraction resisted by a target
+// with magic resistance `res` against a caster of `casterLevel` with `spellPen`.
+// Formula from Forever's Camelot/PaperDollFrameStats.lua:234:
+//   ExpectedSpellResistance = 0.75 * resistance / (casterLevel * 5), capped at 0.75.
+func ExpectedSpellResist(casterLevel int, res, spellPen float64) float64 {
+	if res <= 0 || casterLevel <= 0 {
+		return 0
+	}
+	eff := res - spellPen
+	if eff <= 0 {
+		return 0
+	}
+	r := 0.75 * eff / float64(casterLevel*5)
+	if r > 0.75 {
+		return 0.75
+	}
+	return r
+}
+
 // hitChance returns the chance (0..1) that a spell lands.
 func hitChance(sp *Spell, st *State, tgt Target) float64 {
 	miss, ok := SpellMiss[tgt.LevelDelta]
@@ -295,12 +314,9 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 			if st.MainHand.Skill > 0 {
 				skill = st.MainHand.Skill
 			}
-			tbl := MeleeTable(skill, tgt.Defense, st.MeleeCrit, false)
-			miss := tbl.Miss - st.MeleeHit - st.Mods.flat(OpHit, sp)
-			if miss < 0 {
-				miss = 0
-			}
-			s.HitChance = math.Max(0, 1-(miss+tbl.Dodge)/100)
+			tbl := MeleeTableForever(tgt, skill, st.MeleeCrit, st.Expertise, false)
+			miss := math.Max(0, tbl.Miss-st.MeleeHit-st.Mods.flat(OpHit, sp))
+			s.HitChance = math.Max(0, 1-(miss+tbl.Dodge+tbl.Parry)/100)
 			s.CritPct = tbl.Crit + st.Mods.flat(OpCrit, sp)
 		}
 		if s.CritPct < 0 {
@@ -318,10 +334,25 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 			}
 			armor := 1.0
 			if sp.School == Physical {
-				armor = ArmorMultiplier(st.Level, tgt.Level)
+				armor = ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
 			}
 			s.DirectAvg = (wep + base + sp.APCoeff*ap + st.Mods.flat(OpDamage, sp)) * armor * directPct
 			s.DirectLeech = sp.Direct.Leech
+			// On-next-swing abilities (Heroic Strike, Cleave) fire on MH swing cadence instead of GCD,
+			// replacing the white MH hit without double-counting the auto-attack weapon damage.
+			if sp.OnSwing && st.MainHand.Speed > 0 {
+				swingSec := st.MainHand.Speed / (1 + st.MeleeHastePct/100)
+				if swingSec > 0 {
+					s.GCDSec = 0
+					s.ExecuteSec = swingSec
+				}
+				if sp.WeaponPct > 0 {
+					mhWhite := WeaponHitAvg(st, sp) * armor
+					if s.DirectAvg > mhWhite {
+						s.DirectAvg -= mhWhite
+					}
+				}
+			}
 		}
 		if sp.Periodic != nil && sp.DurationMs > 0 {
 			durMs := float64(sp.DurationMs) + st.Mods.flat(OpDuration, sp)
@@ -352,18 +383,27 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 		s.CritPct = 0
 	}
 	s.HitChance = 1.0
+	resistMult := 1.0
 	if !sp.IsHeal {
 		s.HitChance = hitChance(sp, st, tgt)
+		if res := ExpectedSpellResist(st.Level, tgt.Resistance[sc], st.SpellPen); res > 0 {
+			if sp.Binary {
+				// Binary spells cannot partially resist; resistance reduces full hit chance.
+				s.HitChance *= 1 - res
+			} else {
+				resistMult = 1 - res
+			}
+		}
 	}
 
 	if sp.Direct != nil {
 		base := st.Mods.points(sp.Direct.avgBase(st.Level, sp.Levels), sp.Direct, sp)
-		s.DirectAvg = (base + st.Mods.flat(OpDamage, sp) + sp.Direct.Coeff*power) * directPct
+		s.DirectAvg = (base + st.Mods.flat(OpDamage, sp) + sp.Direct.Coeff*power) * directPct * resistMult
 		// The range comes from the base points alone: the bonus from spell
 		// power is the same on every cast (the tooltips show it: Shadow Bolt
 		// rank 7 spans 18 points at 148 base and 0.114 variance).
 		if s.DirectAvg > 0 {
-			s.DirectVariance = sp.Direct.Variance * base * directPct / s.DirectAvg
+			s.DirectVariance = sp.Direct.Variance * base * directPct * resistMult / s.DirectAvg
 		}
 		s.DirectLeech = sp.Direct.Leech
 	}
@@ -384,7 +424,7 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 			s.Ticks = s.DurationSec / s.PeriodSec
 		}
 		base := st.Mods.points(sp.Periodic.avgBase(st.Level, sp.Levels), sp.Periodic, sp)
-		s.TickValue = (base + sp.Periodic.Coeff*power) * tickPct
+		s.TickValue = (base + sp.Periodic.Coeff*power) * tickPct * resistMult
 		s.TickBase = s.TickValue
 		s.TickLeech = sp.Periodic.Leech
 		// DoTs crit only when a talent says so; the crit is weighed into the

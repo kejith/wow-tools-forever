@@ -126,18 +126,34 @@ const timelineEntries = 40
 // damage the character can do there, whatever it costs. The situation says
 // how long the real mana pays for it (OOMSec).
 func damageFights(standard engine.Fight) []damageFight {
-	f := func(seconds float64, delta int) engine.Fight {
-		return engine.Fight{Seconds: seconds, TargetDelta: delta, KillsPerMinute: -1}
+	f := func(seconds float64, delta int, targets int, exec float64) engine.Fight {
+		out := engine.Fight{
+			Seconds:              seconds,
+			TargetDelta:          delta,
+			KillsPerMinute:       -1,
+			Targets:              targets,
+			TargetArmor:          standard.TargetArmor,
+			TargetArmorReduction: standard.TargetArmorReduction,
+			TargetResistance:     standard.TargetResistance,
+			FromFront:            standard.FromFront,
+			ExecuteShare:         exec,
+			HasHealer:            standard.HasHealer,
+			RaidPreset:           standard.RaidPreset,
+		}
+		if standard.ExecuteShare > 0 {
+			out.ExecuteShare = standard.ExecuteShare
+		}
+		return out
 	}
-	normal := engine.Fight{Seconds: standard.Seconds, TargetDelta: standard.TargetDelta, KillsPerMinute: -1}
+	normal := f(standard.Seconds, standard.TargetDelta, standard.Targets, 0.20)
 	return []damageFight{
-		{key: "quick", fight: f(15, standard.TargetDelta)},
+		{key: "quick", fight: f(15, standard.TargetDelta, 0, 0)},
 		{key: "standard", fight: normal},
 		{key: "max", fight: normal, freeMana: true},
-		{key: "boss", fight: f(180, 3)},
-		{key: "endurance", fight: f(600, standard.TargetDelta)},
-		{key: "pack", fight: engine.Fight{Seconds: 30, TargetDelta: standard.TargetDelta, KillsPerMinute: -1, Targets: 3}},
-		{key: "crowd", fight: engine.Fight{Seconds: 20, TargetDelta: standard.TargetDelta, KillsPerMinute: -1, Targets: 6}},
+		{key: "boss", fight: f(180, 3, 0, 0.20)},
+		{key: "endurance", fight: f(600, standard.TargetDelta, 0, 0)},
+		{key: "pack", fight: f(30, standard.TargetDelta, 3, 0)},
+		{key: "crowd", fight: f(20, standard.TargetDelta, 6, 0)},
 	}
 }
 
@@ -225,10 +241,16 @@ func groupFights(standard engine.Fight) []damageFight {
 		out = append(out, damageFight{
 			key: fmt.Sprintf("targets-%d", n),
 			fight: engine.Fight{
-				Seconds:        groupFightSeconds,
-				TargetDelta:    standard.TargetDelta,
-				KillsPerMinute: -1,
-				Targets:        n,
+				Seconds:              groupFightSeconds,
+				TargetDelta:          standard.TargetDelta,
+				KillsPerMinute:       -1,
+				Targets:              n,
+				TargetArmor:          standard.TargetArmor,
+				TargetArmorReduction: standard.TargetArmorReduction,
+				TargetResistance:     standard.TargetResistance,
+				FromFront:            standard.FromFront,
+				HasHealer:            standard.HasHealer,
+				RaidPreset:           standard.RaidPreset,
 			},
 		})
 	}
@@ -240,6 +262,7 @@ func groupFights(standard engine.Fight) []damageFight {
 func playDamageFight(cat *catalog.Catalog, st *engine.State, tapSpell *engine.Spell, df damageFight,
 	rots [][]engine.Action) Situation {
 	fight := resolveKills(df.fight, "dps")
+	st, fight = engine.ApplyRaidPreset(st, fight)
 	play := st
 	if df.freeMana {
 		rich := *st

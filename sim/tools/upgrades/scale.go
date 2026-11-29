@@ -508,6 +508,8 @@ var shortName = []struct{ key, name string }{
 	{"crit_rating", i18n.Mark("Crit rating")},
 	{"haste_rating", i18n.Mark("Haste rating")},
 	{"melee_haste_rating", i18n.Mark("Melee haste")},
+	{"expertise_rating", i18n.Mark("Expertise")},
+	{"spell_penetration", i18n.Mark("Spell pen")},
 	{"mana_regeneration", i18n.Mark("Mana/5s")},
 	{"damage_per_second", i18n.Mark("DPS")},
 }

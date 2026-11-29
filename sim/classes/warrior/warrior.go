@@ -19,6 +19,7 @@ const (
 	Bloodthirst  = 23881
 	MortalStrike = 12294
 	ThunderClap  = 6343
+	Execute      = 5308
 )
 
 // Prepare configures Warrior physical scaling, AoE flags, and fallback cooldowns.
@@ -62,11 +63,24 @@ func prepare(cat *catalog.Catalog) {
 			}
 		}
 	}
+	for _, id := range cat.Chains[HeroicStrike] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.IsPhysical = true
+			sp.OnSwing = true
+		}
+	}
 	for _, id := range cat.Chains[Cleave] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
+			sp.OnSwing = true
 			sp.Area = true
 			sp.AreaMax = 2
+		}
+	}
+	for _, id := range cat.Chains[Execute] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.IsPhysical = true
+			sp.APCoeff = 0.20
 		}
 	}
 	for _, id := range cat.Chains[Rend] {
@@ -99,6 +113,9 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 	}
 	if sp := best(Rend); sp != nil && sp.Periodic != nil {
 		c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
+	}
+	if sp := best(Execute); sp != nil && sp.Direct != nil {
+		c.Tail = append(c.Tail, engine.Action{Kind: "execute", Spell: sp})
 	}
 	for _, base := range []int{HeroicStrike, Slam} {
 		if sp := best(base); sp != nil && sp.Direct != nil {

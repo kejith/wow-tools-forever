@@ -1,4 +1,17 @@
 {
-  "comment": "Threat values are entirely server-side and unknown for Forever. This file is filled with sourced values when tank metrics land (M5); until then TPS is not offered.",
-  "entries": []
+  "comment": "Baseline Classic/Forever threat multipliers and flat ability threat bonuses (server-side; marked unverified until measured from Forever combat logs).",
+  "stanceMultipliers": {
+    "WARRIOR": { "multiplier": 1.30, "talentBonus": 0.15, "source": "Classic Defensive Stance 1.30x + Defiance up to +15%", "unverified": true },
+    "DRUID":   { "multiplier": 1.30, "talentBonus": 0.15, "source": "Classic Bear Form 1.30x + Feral Instinct up to +15%", "unverified": true },
+    "PALADIN": { "multiplier": 1.60, "talentBonus": 0.30, "source": "Classic Righteous Fury 1.60x Holy + Imp. RF up to 1.90x", "unverified": true }
+  },
+  "entries": [
+    { "baseId": 78,    "name": "Heroic Strike",   "flat": 145, "mult": 1.0,  "source": "Classic rank 8 flat bonus threat", "unverified": true },
+    { "baseId": 7386,  "name": "Sunder Armor",    "flat": 260, "mult": 1.0,  "source": "Classic rank 5 flat threat", "unverified": true },
+    { "baseId": 6572,  "name": "Revenge",         "flat": 315, "mult": 1.0,  "source": "Classic rank 5 flat threat", "unverified": true },
+    { "baseId": 23922, "name": "Shield Slam",     "flat": 250, "mult": 1.0,  "source": "Classic rank 4 flat threat", "unverified": true },
+    { "baseId": 845,   "name": "Cleave",          "flat": 100, "mult": 1.0,  "source": "Classic rank 5 flat threat split", "unverified": true },
+    { "baseId": 6807,  "name": "Maul",            "flat": 0,   "mult": 1.75, "source": "Classic Bear Form Maul multiplier", "unverified": true },
+    { "baseId": 779,   "name": "Swipe",           "flat": 0,   "mult": 1.75, "source": "Classic Bear Form Swipe multiplier", "unverified": true }
+  ]
 }

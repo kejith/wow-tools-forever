@@ -18,9 +18,12 @@ const (
 	HammerOfWrath    = 24275
 	Consecration     = 26573
 	HolyWrath        = 2812
-	BlessingOfWisdom = 19742
-	HolyStrike       = 679
-	HammerRighteous  = 407632
+	BlessingOfWisdom    = 19742
+	HolyStrike          = 679
+	HammerRighteous     = 407632
+	SealOfRighteousness = 20154
+	SealOfCommand       = 20375
+	Judgement           = 20271
 )
 
 const (
@@ -77,6 +80,54 @@ func prepare(cat *catalog.Catalog) {
 			}
 		}
 	}
+	for _, id := range cat.Chains[Judgement] {
+		if sp := cat.Spells[id]; sp != nil {
+			if sp.CooldownMs == 0 {
+				sp.CooldownMs = 8000
+			}
+			if sp.Direct == nil {
+				// Judgement of Righteousness/Command baseline Holy damage when DB2 only holds trigger.
+				sp.School = engine.Holy
+				sp.Direct = &engine.Effect{BP: 165, Coeff: 0.43}
+			}
+		}
+	}
+}
+
+// SealProc returns the Retribution melee Seal proc effect (Seal of Command 7 PPM
+// or Seal of Righteousness 100% on-hit Holy bonus) if known.
+func SealProc(cat *catalog.Catalog, known map[int]bool, level int, mh engine.Weapon, holySP float64) (*engine.ProcEffect, *engine.Spell) {
+	if sp := cat.BestRank(SealOfCommand, known, level); sp != nil {
+		dmg := mh.Avg() * 0.70
+		if dmg <= 0 {
+			dmg = float64(level) * 3.0
+		}
+		dmg += holySP * 0.20
+		return &engine.ProcEffect{
+			Name:         sp.Name,
+			SpellID:      sp.ID,
+			Trigger:      engine.TriggerMeleeHit,
+			PPM:          7.0,
+			DamageBonus:  dmg,
+			DamageSchool: engine.Holy,
+		}, sp
+	}
+	if sp := cat.BestRank(SealOfRighteousness, known, level); sp != nil {
+		speed := mh.Speed
+		if speed <= 0 {
+			speed = 2.6
+		}
+		dmg := float64(level)*0.85*speed/2.0 + holySP*0.10*speed
+		return &engine.ProcEffect{
+			Name:         sp.Name,
+			SpellID:      sp.ID,
+			Trigger:      engine.TriggerMeleeHit,
+			ChancePct:    100,
+			DamageBonus:  dmg,
+			DamageSchool: engine.Holy,
+		}, sp
+	}
+	return nil, nil
 }
 
 // AreaSpells are the best known ranks of Paladin AoE spells.
@@ -95,7 +146,7 @@ func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level
 	if spec == "retribution" || spec == "" {
 		best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }
 		c := engine.Choices{}
-		for _, base := range []int{HolyStrike, Exorcism, HammerOfWrath} {
+		for _, base := range []int{HolyStrike, Judgement, Exorcism} {
 			if sp := best(base); sp != nil && sp.Direct != nil {
 				c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
 			}
@@ -107,6 +158,9 @@ func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level
 			if sp := best(HolyWrath); sp != nil && sp.Direct != nil {
 				c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
 			}
+		}
+		if sp := best(HammerOfWrath); sp != nil && sp.Direct != nil {
+			c.Tail = append(c.Tail, engine.Action{Kind: "execute", Spell: sp})
 		}
 		c.Tail = append(c.Tail, engine.Action{Kind: "autoattack"})
 		return c

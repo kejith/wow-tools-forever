@@ -148,8 +148,9 @@ type Metrics struct {
 	// KillBuffPct is the share of the fight a buff from kills is up (Spirit
 	// Tap), by the kills the fight assumes.
 	KillBuffPct float64  `json:"killBuffPct,omitempty"`
-	Breakdown   []Row    `json:"breakdown"`
-	MC          *MCStats `json:"mc,omitempty"` // set when the Monte-Carlo runs played the rotation
+	Breakdown []Row        `json:"breakdown"`
+	MC        *MCStats     `json:"mc,omitempty"`   // set when the Monte-Carlo runs played the rotation
+	Tank      *TankMetrics `json:"tank,omitempty"` // set when evaluating tank metrics (ehp, tps)
 }
 
 // KeptOn is how many of the fight's enemies a DoT or a debuff is kept on:
@@ -194,11 +195,107 @@ const lifeTapGCDSec = 1.5
 
 // Evaluate computes the Stage-1 metrics of a rotation.
 func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
-	tgt := NewTarget(st.Level, fight.TargetDelta)
-	m := Metrics{Metric: metric}
 	if fight.Seconds <= 0 {
 		fight.Seconds = 60
 	}
+	if fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone {
+		st, fight = ApplyRaidPreset(st, fight)
+	}
+	if fight.ExecuteShare > 0 && metric == "dps" {
+		var execAct *Action
+		for i := range actions {
+			if actions[i].Kind == "execute" && actions[i].Spell != nil {
+				a := actions[i]
+				execAct = &a
+				break
+			}
+		}
+		if execAct != nil {
+			w := math.Min(1, math.Max(0, fight.ExecuteShare))
+			subFight := fight
+			subFight.ExecuteShare = 0
+			var normal, execActs []Action
+			for _, a := range actions {
+				if a.Kind == "execute" {
+					continue
+				}
+				normal = append(normal, a)
+				if execAct.Spell.CooldownMs <= 0 && a.Kind == "filler" {
+					continue
+				}
+				execActs = append(execActs, a)
+			}
+			promoted := *execAct
+			if execAct.Spell.CooldownMs > 0 {
+				promoted.Kind = "cooldown"
+			} else {
+				promoted.Kind = "filler"
+			}
+			execActs = append(execActs, promoted)
+			mNorm := Evaluate(st, subFight, normal, metric)
+			mExec := Evaluate(st, subFight, execActs, metric)
+			out := mNorm
+			out.DPS = (1-w)*mNorm.DPS + w*mExec.DPS
+			out.Value = out.DPS
+			out.ManaSpentPS = (1-w)*mNorm.ManaSpentPS + w*mExec.ManaSpentPS
+			return out
+		}
+	}
+	if len(st.Mods.OnUse) > 0 || len(st.Mods.Procs) > 0 {
+		// Resolve expected proc & on-use uptimes into effective stat deltas,
+		// damage/cost multipliers, and instant proc/extra-attack DPS.
+		avgCrit := st.MeleeCrit
+		for _, sc := range magicSchools {
+			if st.Crit[sc] > avgCrit {
+				avgCrit = st.Crit[sc]
+			}
+		}
+		castRate := 0.45
+		critRate := castRate * (avgCrit / 100)
+		meleeRate := 0.0
+		if st.MainHand.Speed > 0 {
+			meleeRate = (1 + st.MeleeHastePct/100) / st.MainHand.Speed
+			if st.OffHand.Speed > 0 {
+				meleeRate += (1 + st.MeleeHastePct/100) / st.OffHand.Speed
+			}
+		} else if st.ClassFile == "DRUID" && st.Spec == "feral" {
+			meleeRate = 1 + st.MeleeHastePct/100
+		}
+		meleeCritRate := meleeRate * (st.MeleeCrit / 100)
+		ps := EvaluateProcs(st, fight, castRate, critRate, 0.5, meleeRate, meleeCritRate)
+
+		eff := *st
+		eff.Mods = st.Mods.Clone()
+		eff.Mods.OnUse = nil
+		eff.Mods.Procs = nil
+		if ps.CostMult != 1 {
+			deltaPct := (ps.CostMult - 1) * 100
+			for _, sc := range magicSchools {
+				eff.Mods.SchoolCostPct[sc] += deltaPct
+			}
+		}
+		effPtr := &eff
+		if len(ps.StatDelta) > 0 {
+			effPtr = eff.ApplyDelta(ps.StatDelta)
+		}
+		m := Evaluate(effPtr, fight, actions, metric)
+		if metric == "dps" {
+			extraDPS := ps.BonusDPS
+			if ps.ExtraAttackRate > 0 && st.MainHand.Speed > 0 {
+				tgt := NewTargetForFight(st.Level, fight)
+				hit := st.MainHand.Avg() + EffectiveAP(effPtr)/14.0*st.MainHand.Speed
+				extraDPS += ps.ExtraAttackRate * hit * ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
+			}
+			m.DPS = m.DPS*ps.DamageMult + extraDPS
+			m.Value = m.DPS
+		} else if metric == "hps" && ps.DamageMult != 1 {
+			m.HPS *= ps.DamageMult
+			m.Value = m.HPS
+		}
+		return m
+	}
+	tgt := NewTargetForFight(st.Level, fight)
+	m := Metrics{Metric: metric}
 
 	// Unconstrained cycle: time shares and per-second rates.
 	type part struct {
@@ -219,7 +316,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	// them, an area spell hits them all with one cast, everything else is
 	// cast at one of them.
 	enemies := 1.0
-	if metric == "dps" {
+	if metric == "dps" || metric == "ehp" || metric == "tps" {
 		enemies = float64(fight.Enemies())
 	}
 	var parts []part
@@ -228,12 +325,12 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	var standby *part  // the "recover" spell
 	var procCast *part // the "proc_cast" spell (Shadow Bolt for Nightfall when another filler is active)
 	autoAtkDPS, autoShotDPS, petDPS := 0.0, 0.0, 0.0
-	if metric == "dps" {
+	if metric == "dps" || metric == "ehp" || metric == "tps" {
 		autoAtkDPS, autoShotDPS, petDPS = passiveSources(st, tgt, actions)
 	}
 	usesRage, usesEnergy := usesNonMana(actions)
 	for _, a := range actions {
-		if a.Kind == "wand" || a.Kind == "mana" || a.Kind == "burn" ||
+		if a.Kind == "wand" || a.Kind == "mana" || a.Kind == "burn" || a.Kind == "execute" ||
 			a.Kind == "autoattack" || a.Kind == "autoshot" || a.Kind == "pet" || a.Spell == nil {
 			continue
 		}
@@ -673,7 +770,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 						p.share = math.Max(0, afford)
 					}
 				}
-				if c.health <= 0 || netHealth {
+				if c.health <= 0 || netHealth || fight.HasHealer {
 					break
 				}
 				_, _, leech := maintenance(p.share)
@@ -932,6 +1029,14 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		if m.TTOOMSec != nil && *m.TTOOMSec < 3600 {
 			m.Value = *m.TTOOMSec
 		}
+	case "ehp":
+		tm := EvaluateTank(st, fight, m.DPS)
+		m.Tank = &tm
+		m.Value = tm.EHP
+	case "tps":
+		tm := EvaluateTank(st, fight, m.DPS)
+		m.Tank = &tm
+		m.Value = tm.TPS
 	default:
 		m.Value = m.DPS
 	}

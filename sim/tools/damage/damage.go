@@ -118,9 +118,22 @@ func rowOut(r run.DamageRow, label rotations.Labeler, uses map[int][]healing.Use
 
 // Compute is damage.compute: the damage analysis of a character as plain data.
 func Compute(wow, char string, fightSeconds float64, targetDelta int, killsPerMinute float64) (*pyjson.Obj, error) {
+	return ComputeWithOpts(wow, char, fightSeconds, targetDelta, killsPerMinute, rotations.FightOpts{})
+}
+
+func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, killsPerMinute float64, opts rotations.FightOpts) (*pyjson.Obj, error) {
 	setup, err := rotations.Character(wow, char, fightSeconds, targetDelta, killsPerMinute, nil)
 	if err != nil {
 		return nil, err
+	}
+	if opts.RaidPreset != "" {
+		setup.Fight.RaidPreset = opts.RaidPreset
+	}
+	if opts.HasHealer {
+		setup.Fight.HasHealer = true
+	}
+	if opts.Targets > 0 {
+		setup.Fight.Targets = opts.Targets
 	}
 	c := setup.C
 	ch := c.Tab("character")

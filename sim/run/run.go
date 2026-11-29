@@ -71,8 +71,10 @@ type Character struct {
 	SpecOverride   string         `json:"specOverride"`
 	Stats          Stats          `json:"stats"`
 	Talents        map[string]int `json:"talents"`                  // rank-spell id -> points
-	Spellbook      []int          `json:"spellbook"`                // known spell ids; empty = assume all trainer ranks
-	SetBonusSpells []int          `json:"setBonusSpells,omitempty"` // active item set bonus spell ids on equipped gear
+	Spellbook      []int               `json:"spellbook"`                // known spell ids; empty = assume all trainer ranks
+	SetBonusSpells []int               `json:"setBonusSpells,omitempty"` // active item set bonus spell ids on equipped gear
+	Procs          []engine.ProcEffect `json:"procs,omitempty"`          // item/trinket/enchant procs
+	OnUse          []engine.OnUseEffect `json:"onUse,omitempty"`         // active on-use trinkets
 }
 
 // Stats are the sheet totals the engine starts from.
@@ -107,9 +109,22 @@ type Stats struct {
 	FeralAP           float64        `json:"feralAp,omitempty"`
 	MeleeCrit         float64        `json:"meleeCrit,omitempty"`
 	MeleeHit          float64        `json:"meleeHit,omitempty"`
+	OffhandHit        float64        `json:"offhandHit,omitempty"`
+	Expertise         float64        `json:"expertise,omitempty"`
+	OffhandExpertise  float64        `json:"offhandExpertise,omitempty"`
+	ArmorPen          float64        `json:"armorPen,omitempty"`
+	SpellPen          float64        `json:"spellPen,omitempty"`
 	MeleeHastePct     float64        `json:"meleeHastePct,omitempty"`
 	RangedHastePct    float64        `json:"rangedHastePct,omitempty"`
 	CritPerAgi        float64        `json:"critPerAgi,omitempty"`
+	Armor             float64        `json:"armor,omitempty"`
+	Defense           float64        `json:"defense,omitempty"`
+	Dodge             float64        `json:"dodge,omitempty"`
+	Parry             float64        `json:"parry,omitempty"`
+	Block             float64        `json:"block,omitempty"`
+	BlockValue        float64        `json:"blockValue,omitempty"`
+	OverrideSPByAP    float64        `json:"overrideSpByAp,omitempty"`
+	OverrideAPBySP    float64        `json:"overrideApBySp,omitempty"`
 	MainHand          engine.Weapon  `json:"mainHand,omitempty"`
 	OffHand           engine.Weapon  `json:"offHand,omitempty"`
 	Ranged            engine.Weapon  `json:"ranged,omitempty"`
@@ -281,10 +296,10 @@ var Metrics = map[string][]string{
 	"WARLOCK": {"dps"},
 	"PRIEST":  {"hps", "ttoom", "dps"},
 	"MAGE":    {"dps"},
-	"DRUID":   {"hps", "ttoom", "dps"},
+	"DRUID":   {"hps", "ttoom", "dps", "ehp", "tps"},
 	"SHAMAN":  {"hps", "ttoom", "dps"},
-	"PALADIN": {"hps", "ttoom", "dps"},
-	"WARRIOR": {"dps"},
+	"PALADIN": {"hps", "ttoom", "dps", "ehp", "tps"},
+	"WARRIOR": {"dps", "ehp", "tps"},
 	"ROGUE":   {"dps"},
 	"HUNTER":  {"dps"},
 }
@@ -472,6 +487,10 @@ func Prepare(in Input) (*Session, Output) {
 	}
 	mods := talentMods.Clone()
 	setInfos := talents.DecodeSetBonuses(cat, in.Character.SetBonusSpells, &mods)
+	mods.Procs = append(mods.Procs, in.Character.Procs...)
+	mods.OnUse = append(mods.OnUse, in.Character.OnUse...)
+	talentMods.Procs = append(talentMods.Procs, in.Character.Procs...)
+	talentMods.OnUse = append(talentMods.OnUse, in.Character.OnUse...)
 
 	st := buildState(in.Character, mods)
 
@@ -539,6 +558,40 @@ func Prepare(in Input) (*Session, Output) {
 			st.MeleeHastePct += hastePct
 			support[snd.ID] = "buff"
 		}
+		if poison := rogue.InstantPoisonProc(in.Character.Level); poison != nil {
+			st.Mods.Procs = append(st.Mods.Procs, *poison)
+			talentMods.Procs = append(talentMods.Procs, *poison)
+		}
+	case "PALADIN":
+		if seal, sp := paladin.SealProc(cat, known, in.Character.Level, st.MainHand, st.SP[engine.Holy]); seal != nil {
+			st.Mods.Procs = append(st.Mods.Procs, *seal)
+			talentMods.Procs = append(talentMods.Procs, *seal)
+			support[sp.ID] = "buff"
+		}
+	}
+	// Active class DPS cooldowns when known in the spellbook / talents.
+	addClassCD := func(spellID int, name string, cd, dur, dmgPct, costPct, hastePct float64) {
+		if !known[spellID] {
+			return
+		}
+		eff := engine.OnUseEffect{Name: name, SpellID: spellID, CooldownSec: cd, DurationSec: dur,
+			DamagePct: dmgPct, CostPct: costPct, HastePct: hastePct}
+		st.Mods.OnUse = append(st.Mods.OnUse, eff)
+		talentMods.OnUse = append(talentMods.OnUse, eff)
+		support[spellID] = "buff"
+	}
+	switch in.Character.ClassFile {
+	case "MAGE":
+		addClassCD(12042, "Arcane Power", 180, 15, 30, 30, 0)
+	case "WARRIOR":
+		addClassCD(12328, "Death Wish", 180, 30, 20, 0, 0)
+	case "ROGUE":
+		addClassCD(13877, "Blade Flurry", 120, 15, 0, 0, 20)
+		addClassCD(13750, "Adrenaline Rush", 300, 15, 0, 0, 0)
+	case "HUNTER":
+		addClassCD(3045, "Rapid Fire", 300, 15, 0, 0, 40)
+	case "PALADIN":
+		addClassCD(407788, "Avenging Wrath", 180, 20, 30, 0, 0)
 	}
 
 	if in.HealTable {
@@ -569,13 +622,17 @@ func Prepare(in Input) (*Session, Output) {
 		out.Situations = healSituations(in.Character.ClassFile, cat, known, st, standard)
 	}
 
-	rots := rotations(in.Character.ClassFile, in.Character.SpecOverride, metric, cat, known, in.Character.Level)
+	rotMetric := metric
+	if metric == "ehp" || metric == "tps" {
+		rotMetric = "dps"
+	}
+	rots := rotations(in.Character.ClassFile, in.Character.SpecOverride, rotMetric, cat, known, in.Character.Level)
 	if len(rots) == 0 {
 		out.Error = "no castable rotation: the spellbook has none of the modeled spells"
 		return nil, out
 	}
 	scoreMetric := metric
-	if metric != "dps" {
+	if metric == "ttoom" {
 		scoreMetric = "hps"
 	}
 	type scored struct {
@@ -993,9 +1050,22 @@ func buildState(ch Character, mods engine.Mods) *engine.State {
 		FeralAP:           ch.Stats.FeralAP,
 		MeleeCrit:         ch.Stats.MeleeCrit,
 		MeleeHit:          ch.Stats.MeleeHit,
+		OffhandHit:        ch.Stats.OffhandHit,
+		Expertise:         ch.Stats.Expertise,
+		OffhandExpertise:  ch.Stats.OffhandExpertise,
+		ArmorPen:          ch.Stats.ArmorPen,
+		SpellPen:          ch.Stats.SpellPen,
 		MeleeHastePct:     ch.Stats.MeleeHastePct,
 		RangedHastePct:    ch.Stats.RangedHastePct,
 		CritPerAgi:        ch.Stats.CritPerAgi,
+		Armor:             ch.Stats.Armor,
+		Defense:           ch.Stats.Defense,
+		Dodge:             ch.Stats.Dodge,
+		Parry:             ch.Stats.Parry,
+		Block:             ch.Stats.Block,
+		BlockValue:        ch.Stats.BlockValue,
+		OverrideSPByAP:    ch.Stats.OverrideSPByAP,
+		OverrideAPBySP:    ch.Stats.OverrideAPBySP,
 		APPerStr:          apPerStr,
 		APPerAgi:          apPerAgi,
 		RAPPerAgi:         rapPerAgi,

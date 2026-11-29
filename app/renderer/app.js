@@ -9,6 +9,7 @@ import { renderUpgrades } from './pages/upgrades.js';
 import { renderRecipes } from './pages/recipes.js';
 import { renderConsumables } from './pages/consumables.js';
 import { renderRotations } from './pages/rotations.js';
+import { renderCombatlog } from './pages/combatlog.js';
 import { renderGoldPerHour } from './pages/goldperhour.js';
 import { renderPriceHistory } from './pages/pricehistory.js';
 
@@ -18,6 +19,7 @@ Object.assign(pages, {
   writs: { title: mark('Writs and crates'), render: renderWrits },
   upgrades: { title: mark('Upgrades'), render: renderUpgrades },
   rotations: { title: mark('Rotations'), render: renderRotations },
+  combatlog: { title: mark('Combat log'), render: renderCombatlog },
   recipes: { title: mark('Professions'), render: renderRecipes },
   consumables: { title: mark('Consumables'), render: renderConsumables },
   pricehistory: { title: mark('Price history'), render: renderPriceHistory, accountWide: true },

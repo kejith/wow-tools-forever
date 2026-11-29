@@ -77,6 +77,7 @@ var rules = map[string]string{
 	"debuff":   i18n.Mark("cast it first and keep it on the enemy: your spells deal {pct:g}% more under it"),
 	"dot":      i18n.Mark("keep it on the enemy"),
 	"cooldown":  i18n.Mark("whenever it is ready"),
+	"execute":   i18n.Mark("in the execute phase (below 20% target health)"),
 	"proc_cast": i18n.Mark("whenever Nightfall makes it instant"),
 	"filler":    i18n.Mark("fills the rest of the time"),
 	"recover":  i18n.Mark("when the health is too low to trade for mana and the mana is running out (first after {time})"),
@@ -92,6 +93,7 @@ var rulesSeveral = map[string]string{
 	"debuff":   i18n.Mark("cast it on every enemy first: your spells deal {pct:g}% more under it"),
 	"dot":      i18n.Mark("keep it on every enemy"),
 	"cooldown":  i18n.Mark("whenever it is ready, on one enemy"),
+	"execute":   i18n.Mark("in the execute phase (below 20% target health), on one enemy"),
 	"proc_cast": i18n.Mark("whenever Nightfall makes it instant, on one enemy"),
 	"filler":    i18n.Mark("fills the rest of the time, on one enemy"),
 	"burn": i18n.Mark("once the spells above are up, while your health is above {floor:.0f}%: it hits every enemy and " +
@@ -608,14 +610,15 @@ func Character(wow, char string, fightSeconds float64, targetDelta int, killsPer
 	if killsPerMinute >= 0 {
 		fight.KillsPerMinute = killsPerMinute
 	}
-	start := func(metric string, seconds float64, buffs map[string]float64) (*enginebundle.Engine, error) {
-		f := fight
+	setup := &Setup{C: c, Fight: fight}
+	setup.Start = func(metric string, seconds float64, buffs map[string]float64) (*enginebundle.Engine, error) {
+		f := setup.Fight
 		if seconds != 0 {
 			f.Seconds = seconds
 		}
 		return enginebundle.Start(c, totals["mp5"], totals["hp5"], f, metric, lifeTap, enginebundle.Options{Buffs: buffs})
 	}
-	return &Setup{C: c, Fight: fight, Start: start}, nil
+	return setup, nil
 }
 
 // Name is `ch.get("name") or char`.
@@ -647,11 +650,32 @@ func Class(ch *sv.Table) string {
 // passes it for --consumables; this package cannot import consumables): every fight of a guide is then
 // played with the best set for its metric as buffs (the set and a potion's share are those of the normal
 // fight), and the guide names the set.
+// FightOpts holds optional encounter modifiers (raid buffs/debuffs, group healer, target count).
+type FightOpts struct {
+	RaidPreset string
+	HasHealer  bool
+	Targets    int
+}
+
 func Compute(wow, char string, fightSeconds float64, targetDelta int, killsPerMinute float64,
 	fightBuffs upgrades.FightBuffsFunc) (*pyjson.Obj, error) {
+	return ComputeWithOpts(wow, char, fightSeconds, targetDelta, killsPerMinute, fightBuffs, FightOpts{})
+}
+
+func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, killsPerMinute float64,
+	fightBuffs upgrades.FightBuffsFunc, opts FightOpts) (*pyjson.Obj, error) {
 	setup, err := Character(wow, char, fightSeconds, targetDelta, killsPerMinute, nil)
 	if err != nil {
 		return nil, err
+	}
+	if opts.RaidPreset != "" {
+		setup.Fight.RaidPreset = opts.RaidPreset
+	}
+	if opts.HasHealer {
+		setup.Fight.HasHealer = true
+	}
+	if opts.Targets > 0 {
+		setup.Fight.Targets = opts.Targets
 	}
 	c := setup.C
 	ch := c.Tab("character")

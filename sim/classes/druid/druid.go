@@ -189,7 +189,18 @@ func HealSources(cat *catalog.Catalog, known map[int]bool, level, targets int) (
 	}
 	for _, wg := range cat.KnownRanks(WildGrowth, known, level) {
 		if wg.Periodic != nil {
-			out = append(out, engine.HealSource{Action: engine.Action{Kind: "hot", Spell: wg}, Targets: targets, Group: WildGrowth})
+			src := engine.HealSource{Action: engine.Action{Kind: "hot", Spell: wg}, Targets: targets, Group: WildGrowth}
+			if targets > 1 {
+				area := targets
+				if area > 5 {
+					area = 5
+				}
+				// Wild Growth hits up to 5 party members with a single cast (1 cast per cooldown).
+				src.Targets = 1
+				src.AreaTargets = area
+				src.OverhealPct = 0.10
+			}
+			out = append(out, src)
 		}
 	}
 	seen := map[int]bool{}

@@ -51,6 +51,9 @@ type BiSOptions struct {
 	FightSeconds   float64
 	TargetDelta    int
 	KillsPerMinute float64
+	Targets        int
+	RaidPreset     string
+	HasHealer      bool
 	Metric         string
 	Method         string
 	Iterations     int
@@ -303,6 +306,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 		uOpts := Options{
 			Profile: o.Profile, Engine: o.Engine, FightSeconds: o.FightSeconds,
 			TargetDelta: o.TargetDelta, KillsPerMinute: o.KillsPerMinute,
+			Targets: o.Targets, RaidPreset: o.RaidPreset, HasHealer: o.HasHealer,
 			Metric: o.Metric, Method: o.Method, Iterations: o.Iterations,
 			Consumables: o.Consumables, FightBuffs: o.FightBuffs,
 		}

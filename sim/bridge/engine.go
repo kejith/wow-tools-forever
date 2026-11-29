@@ -16,7 +16,8 @@ func rotationsCmd(a *Args) (*pyjson.Obj, error) {
 	if a.Consumables {
 		buffs = fightBuffs(a)
 	}
-	return rotations.Compute(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute, buffs)
+	return rotations.ComputeWithOpts(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute, buffs,
+		rotations.FightOpts{RaidPreset: a.RaidBuffs, HasHealer: a.Healer, Targets: a.Targets})
 }
 
 // healingCmd is app_bridge's healing: every heal and shield rank with its numbers, which rank to use when,
@@ -28,7 +29,8 @@ func healingCmd(a *Args) (*pyjson.Obj, error) {
 // damageCmd is app_bridge's damage: every known damage spell with its numbers, the rotations to use and the
 // stat weights.
 func damageCmd(a *Args) (*pyjson.Obj, error) {
-	return damage.Compute(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute)
+	return damage.ComputeWithOpts(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute,
+		rotations.FightOpts{RaidPreset: a.RaidBuffs, HasHealer: a.Healer, Targets: a.Targets})
 }
 
 // combatlogCmd is app_bridge's combatlog: what the character really did in the newest combat log (or

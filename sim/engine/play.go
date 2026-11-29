@@ -93,6 +93,7 @@ type player struct {
 	enemies         int
 	dots, cooldowns []slot
 	filler, recover *slot
+	execute         *slot // execute-phase finisher (Execute, Hammer of Wrath)
 	procCast        *slot // Nightfall instant Shadow Bolt when another filler is active
 	procCastBeats   bool  // whether casting instant procCast beats the active filler
 	burn            *slot // a channel that costs health (Hellfire)
@@ -101,6 +102,7 @@ type player struct {
 	hasStackProcs   bool
 	hasCritDebuffs  bool
 	hasInstantProcs bool
+	procs           *procRuntime
 
 	conv        *converter
 	netHealth   bool
@@ -122,12 +124,16 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 	if fight.Seconds <= 0 {
 		fight.Seconds = 60
 	}
-	tgt := NewTarget(st.Level, fight.TargetDelta)
+	if fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone {
+		st, fight = ApplyRaidPreset(st, fight)
+	}
+	tgt := NewTargetForFight(st.Level, fight)
 	p := &player{
 		st: st, fight: fight, metric: metric, enemies: 1,
 		hasStackProcs:   metric == "dps" && len(st.Mods.StackProcs) > 0,
 		hasCritDebuffs:  metric == "dps" && len(st.Mods.CritDebuffs) > 0,
 		hasInstantProcs: metric == "dps" && len(st.Mods.InstantProcs) > 0,
+		procs:           newProcRuntime(st.Mods),
 	}
 	if metric == "dps" {
 		p.enemies = fight.Enemies()
@@ -185,6 +191,11 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 				b := s
 				p.burn = &b
 			}
+		case "execute":
+			if p.execute == nil {
+				ex := s
+				p.execute = &ex
+			}
 		}
 	}
 	p.channelFactor = make([]float64, len(p.dots))
@@ -224,6 +235,10 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 	p.netHealth = metric != "dps"
 	p.healthFloor = (1 - healthUseFraction) * st.HealthMax
 	p.burnFloor = (1 - burnUseFraction) * st.HealthMax
+	if fight.HasHealer {
+		p.healthFloor = 0
+		p.burnFloor = 0
+	}
 	p.wandDPS = WandDPS(st, tgt)
 	p.regenCast, p.regenIdle = st.Regen(fight)
 	p.resourceMax, p.startRes = st.ManaMax, st.ManaMax
@@ -298,6 +313,7 @@ type playScratch struct {
 	dotEnd     []float64
 	dotRem     []float64
 	dotOn      []float64
+	dotSnap    []float64 // snapshotted damage multiplier from temporary procs/on-use buffs at cast time
 	dotReady   []float64
 	cdReady    []float64
 	swStacks   []float64 // [procIdx * enemies + target]
@@ -328,6 +344,7 @@ func (p *player) newScratch() playScratch {
 	sc.dotEnd = make([]float64, total)
 	sc.dotRem = make([]float64, total)
 	sc.dotOn = make([]float64, total)
+	sc.dotSnap = make([]float64, total)
 	if p.hasStackProcs {
 		n := len(p.st.Mods.StackProcs) * p.enemies
 		sc.swStacks = make([]float64, n)
@@ -350,6 +367,7 @@ func (sc *playScratch) reset() {
 	clear(sc.dotEnd)
 	clear(sc.dotRem)
 	clear(sc.dotOn)
+	clear(sc.dotSnap)
 	clear(sc.dotReady)
 	clear(sc.cdReady)
 	clear(sc.swStacks)
@@ -369,6 +387,7 @@ func (p *player) play(rng *rand.Rand, rec *record) (perSec, oom float64) {
 
 func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec, oom float64) {
 	sc.reset()
+	p.procs.reset()
 	st, fight, conv := p.st, p.fight, p.conv
 	dots, cooldowns, filler := p.dots, p.cooldowns, p.filler
 	var total float64 // damage or healing, by the metric
@@ -381,11 +400,12 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	wentOOM := false
 	lastCast := 0.0
 	dotOff, dotCnt := sc.dotOff, sc.dotCnt
-	dotEnd, dotRem, dotOn := sc.dotEnd, sc.dotRem, sc.dotOn
+	dotEnd, dotRem, dotOn, dotSnap := sc.dotEnd, sc.dotRem, sc.dotOn, sc.dotSnap
 	dotReady := sc.dotReady
 	cdReady := sc.cdReady
 	convReady := 0.0
 	convLeft := 0.0 // seconds a conversion over time (Dark Sacrifice) still pays out
+	execReady := 0.0
 	t := 0.0
 
 	note := func(kind string, sp *Spell) {
@@ -623,17 +643,26 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				for progress >= dotRem[idx]-1e-9 {
 					tickT += dotRem[idx] / speed
 					progress -= dotRem[idx]
+					snap := dotSnap[idx]
+					if snap <= 0 {
+						snap = 1
+					}
 					if sh.Area {
 						hits := sh.AreaHits(p.enemies)
 						for e := 0; e < hits; e++ {
 							if w := lands(rng, sh.HitChance); w > 0 {
-								mult := liveMult(dots[d].act.Spell, sh.School, e, tickT, true) * sh.TargetMult(e)
+								mult := liveMult(dots[d].act.Spell, sh.School, e, tickT, true) * sh.TargetMult(e) * snap
 								gain(dots[d].act.Spell, sh.TickValue*w*mult, sh.TickLeech)
 							}
 						}
 					} else {
-						mult := liveMult(dots[d].act.Spell, sh.School, k, tickT, true)
+						mult := liveMult(dots[d].act.Spell, sh.School, k, tickT, true) * snap
 						gain(dots[d].act.Spell, sh.TickValue*dotOn[idx]*mult, sh.TickLeech)
+					}
+					if p.procs != nil {
+						if bonus := p.procs.onEvent(TriggerPeriodicTick, sh.School, tickT, dotOn[idx], rng); bonus > 0 {
+							total += bonus
+						}
 					}
 					onTickProc(dots[d].act.Spell, tickT, dotOn[idx])
 					dotRem[idx] = sh.PeriodSec
@@ -675,6 +704,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		if sh.DirectAvg == 0 {
 			return
 		}
+		procMult := p.procs.liveDamageMult(now, sh.School, st)
 		if rng != nil {
 			if rng.Float64() >= sh.HitChance {
 				return
@@ -688,18 +718,44 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			if crit {
 				val *= 1 + sh.CritBonus
 			}
-			mult := liveMult(sp, sh.School, target, now, true) * scale
+			mult := liveMult(sp, sh.School, target, now, true) * scale * procMult
 			gain(sp, val*mult, sh.DirectLeech)
 			onSpellLand(sh.School, target, now, 1)
+			if p.procs != nil {
+				hitTrig, critTrig := TriggerSpellHit, TriggerSpellCrit
+				if sp.IsPhysical {
+					hitTrig, critTrig = TriggerMeleeHit, TriggerMeleeCrit
+				}
+				if b := p.procs.onEvent(hitTrig, sh.School, now, 1, rng); b > 0 {
+					total += b
+				}
+				if crit {
+					if b := p.procs.onEvent(critTrig, sh.School, now, 1, rng); b > 0 {
+						total += b
+					}
+				}
+			}
 			if crit {
 				onCritDebuff(sp, target, now, 1)
 			}
 			return
 		}
-		mult := liveMult(sp, sh.School, target, now, true) * scale
+		mult := liveMult(sp, sh.School, target, now, true) * scale * procMult
 		val := sh.DirectAvg * (1 + sh.CritPct/100*sh.CritBonus) * sh.HitChance * mult
 		gain(sp, val, sh.DirectLeech)
 		onSpellLand(sh.School, target, now, sh.HitChance)
+		if p.procs != nil {
+			hitTrig, critTrig := TriggerSpellHit, TriggerSpellCrit
+			if sp.IsPhysical {
+				hitTrig, critTrig = TriggerMeleeHit, TriggerMeleeCrit
+			}
+			if b := p.procs.onEvent(hitTrig, sh.School, now, sh.HitChance, nil); b > 0 {
+				total += b
+			}
+			if b := p.procs.onEvent(critTrig, sh.School, now, sh.HitChance*sh.CritPct/100, nil); b > 0 {
+				total += b
+			}
+		}
 		onCritDebuff(sp, target, now, sh.HitChance*sh.CritPct/100)
 	}
 	// convert trades health for mana: at once (Life Tap), or over the
@@ -794,7 +850,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			mana = math.Min(st.ManaMax, mana+p.regenCast*castTime)
 			advance(castTime, false)
 		}
-		mana -= sh.ManaCost
+		mana -= sh.ManaCost * p.procs.liveCostMult(t, true)
 		if mana < 0 {
 			mana = 0
 		}
@@ -814,7 +870,10 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	// than a third of it is not started.
 	burnTicks := func() float64 {
 		sh := &p.burn.shape
-		ticks := math.Min(sh.Ticks, math.Floor((health-p.burnFloor)/sh.SelfTick))
+		ticks := sh.Ticks
+		if !fight.HasHealer {
+			ticks = math.Min(ticks, math.Floor((health-p.burnFloor)/sh.SelfTick))
+		}
 		ticks = math.Min(ticks, math.Floor((fight.Seconds-t+1e-9)/sh.PeriodSec))
 		if ticks < math.Ceil(sh.Ticks*minBurnShare) {
 			return 0
@@ -859,7 +918,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					}
 				}
 			}
-			health -= sh.SelfTick
+			if !fight.HasHealer {
+				health -= sh.SelfTick
+			}
 		}
 		if rem := sh.GCDSec - elapsed; rem > 1e-9 {
 			mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
@@ -869,10 +930,11 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	}
 
 	for t < fight.Seconds-1e-9 {
+		p.procs.activateReady(t)
 		acted := false
 		ready := conv != nil && t >= convReady
 		canTap := ready
-		if ready && !p.netHealth {
+		if ready && !p.netHealth && !fight.HasHealer {
 			// A damage dealer keeps the health above a floor. A cost
 			// spread over time may dip below it if leech and regeneration
 			// bring the health back by the end of the fight.
@@ -881,6 +943,31 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				left += p.refillPS * (fight.Seconds - t)
 			}
 			canTap = left >= p.healthFloor
+		}
+		// Execute phase finisher (Execute, Hammer of Wrath) takes priority in final ExecuteShare of fight.
+		if p.execute != nil && fight.ExecuteShare > 0 && t >= fight.Seconds*(1-fight.ExecuteShare)-1e-9 &&
+			t >= execReady-1e-9 && mana >= p.execute.shape.ManaCost {
+			sh := &p.execute.shape
+			if sh.CastSec == 0 || t+sh.CastSec <= fight.Seconds+1e-9 {
+				note("execute", p.execute.act.Spell)
+				execReady = t + p.execute.cycle
+				if sh.CastSec > 0 {
+					mana = math.Min(p.resourceMax, mana+p.regenCast*sh.CastSec)
+					advance(sh.CastSec, false)
+				}
+				mana -= sh.ManaCost
+				if mana < 0 {
+					mana = 0
+				}
+				lastCast = t
+				landDirect(p.execute.act.Spell, sh, 0, t, 1)
+				if rem := sh.ExecuteSec - sh.CastSec; rem > 1e-9 {
+					mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
+					lastCast = t + rem
+					advance(rem, false)
+				}
+				continue
+			}
 		}
 		// Too little health to convert and a spell that returns health
 		// (Drain Life). As the filler it goes before everything else, or
@@ -934,13 +1021,13 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 								landDirect(dots[d].act.Spell, sh, e, t, sh.TargetMult(e))
 							}
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx] = t+sh.DurationSec, sh.PeriodSec, 1
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, p.procs.liveDamageMult(t, sh.School, st)
 					} else if rng.Float64() < sh.HitChance {
 						if sh.DirectAvg > 0 {
-							val := sh.SampleLanded(rng) * liveMult(dots[d].act.Spell, sh.School, k, t, true)
+							val := sh.SampleLanded(rng) * liveMult(dots[d].act.Spell, sh.School, k, t, true) * p.procs.liveDamageMult(t, sh.School, st)
 							gain(dots[d].act.Spell, val, sh.DirectLeech)
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx] = t+sh.DurationSec, sh.PeriodSec, 1
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, p.procs.liveDamageMult(t, sh.School, st)
 						onSpellLand(sh.School, k, t, 1)
 					}
 					if rem := sh.ExecuteSec - sh.CastSec; rem > 1e-9 {
@@ -962,8 +1049,8 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 								landDirect(dots[d].act.Spell, sh, e, t, sh.TargetMult(e))
 							}
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx] = t+sh.DurationSec, sh.PeriodSec, 1
-						mana -= sh.ManaCost
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, p.procs.liveDamageMult(t, sh.School, st)
+						mana -= sh.ManaCost * p.procs.liveCostMult(t, true)
 						if mana < 0 {
 							mana = 0
 						}
@@ -1000,12 +1087,12 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 							advance(sh.CastSec, false)
 						}
 						if sh.DirectAvg > 0 {
-							val := sh.SampleLanded(nil) * dotWeight * liveMult(dots[d].act.Spell, sh.School, k, t, true)
+							val := sh.SampleLanded(nil) * dotWeight * liveMult(dots[d].act.Spell, sh.School, k, t, true) * p.procs.liveDamageMult(t, sh.School, st)
 							gain(dots[d].act.Spell, val, sh.DirectLeech)
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx] = t+sh.DurationSec, sh.PeriodSec, dotWeight
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, dotWeight, p.procs.liveDamageMult(t, sh.School, st)
 						onSpellLand(sh.School, k, t, dotWeight)
-						totalCost := sh.ManaCost * tries
+						totalCost := sh.ManaCost * tries * p.procs.liveCostMult(t, true)
 						remDur := sh.ExecuteSec*tries - sh.CastSec
 						mana -= totalCost
 						if mana < 0 {
@@ -1090,7 +1177,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			convert()
 			continue
 		}
-		if filler != nil && mana >= filler.shape.ManaCost {
+		if filler != nil && mana >= filler.shape.ManaCost*p.procs.liveCostMult(t, false) {
 			instant := consumeInstant(filler.act.Spell.BaseID, t)
 			cast(filler, instant)
 			continue
