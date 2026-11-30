@@ -139,6 +139,32 @@ function checkCatalog(name, used, catalog, atLeast) {
   assert.strictEqual(core.isCurrentRender(t1), false);
   assert.strictEqual(core.isCurrentRender(t2), true);
 
+  // GoldPerHour dynamic categories & chart rendering (dynamic + legacy sample formats).
+  const gphShared = await import('./renderer/pages/gph/shared.js');
+  assert.deepStrictEqual(
+    gphShared.activeCategories({ herb: { gold: 0, items: [] }, loot: { gold: 0, items: [] } }),
+    [],
+  );
+  assert.deepStrictEqual(
+    gphShared.activeCategories({
+      herb: { gold: 0, items: [] },
+      mining: { gold: 1500, items: [] },
+      raid: { gold: 9000, items: [] },
+      loot: { gold: 0, items: [{ id: 1 }] },
+    }),
+    ['raid', 'mining', 'loot'],
+  );
+  const dynSvg = gphShared.gphChart([
+    { t: 0, total: 0, cats: {} },
+    { t: 300, total: 10500, cats: { mining: 1500, raid: 9000 } },
+  ]);
+  assert.ok(dynSvg.includes('Raid') && dynSvg.includes('Mining') && !dynSvg.includes('Herbalism'));
+  const legSvg = gphShared.gphChart([
+    { t: 0, herb: 0, loot: 0, gather: 0, dungeon: 0 },
+    { t: 300, herb: 1000, loot: 0, gather: 500, dungeon: 0 },
+  ]);
+  assert.ok(legSvg.includes('Herbalism') && legSvg.includes('Gathering') && !legSvg.includes('Dungeon'));
+
   console.log(`renderer.test.js: ok (${count} texts, ${called.size} API methods)`);
 })().catch((err) => {
   console.error(err.message);

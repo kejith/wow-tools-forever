@@ -15,8 +15,13 @@ import (
 	"github.com/kejith/wow-tools-forever/sim/internal/sv"
 )
 
-// Categories are the loot/gathering income categories the addon tells apart.
-var Categories = []string{"herb", "mining", "skinning", "fishing", "loot", "dungeon"}
+// Categories are the built-in loot/gathering income categories the addon tells apart.
+// Additional category keys found in GoldPerHourDB are also preserved dynamically.
+var Categories = []string{
+	"herb", "mining", "skinning", "fishing",
+	"enchanting", "engineering", "pickpocket",
+	"treasure", "dungeon", "raid", "loot",
+}
 
 // HerbGathering is the spell ID of Herb Gathering.
 const HerbGathering = 2366
@@ -187,20 +192,86 @@ func zoneList(zones any) []any {
 	return out
 }
 
-// samples is the gold curve as {t, herb, loot, gather, dungeon}.
+// allCategories returns Categories plus any extra string category keys present in the given tables.
+func allCategories(tables ...*sv.Table) []string {
+	out := append([]string{}, Categories...)
+	seen := make(map[string]bool, len(out))
+	for _, c := range out {
+		seen[c] = true
+	}
+	var extra []string
+	for _, t := range tables {
+		if t == nil || t.IsList() {
+			continue
+		}
+		for _, k := range t.Keys() {
+			if s, ok := k.(string); ok && s != "" && !seen[s] {
+				seen[s] = true
+				extra = append(extra, s)
+			}
+		}
+	}
+	sort.Strings(extra)
+	return append(out, extra...)
+}
+
+// samples normalizes the gold curve into {t, total, cats: {cat: copper, ...}}.
+// Supports both the dynamic v0.6 format ({t = sec, c = {cat = copper}}) and the legacy
+// array format ({t, herb, loot [, gather [, dungeon]]}).
 func samples(raw any) []any {
 	out := []any{}
 	for _, s := range values(raw) {
-		v := values(s)
+		st, ok := s.(*sv.Table)
+		if !ok {
+			continue
+		}
+		if !st.IsList() && st.Has("t") {
+			cTab := tab(st.Get("c"))
+			cats := pyjson.New()
+			var total int64
+			if !cTab.IsList() {
+				keys := make([]string, 0, cTab.Len())
+				vals := make(map[string]int64, cTab.Len())
+				for i, k := range cTab.Keys() {
+					ks := fmt.Sprint(k)
+					v := round(cTab.Values()[i])
+					if v > 0 {
+						keys = append(keys, ks)
+						vals[ks] = v
+						total += v
+					}
+				}
+				sort.Strings(keys)
+				for _, k := range keys {
+					cats.Set(k, vals[k])
+				}
+			}
+			out = append(out, pyjson.New("t", st.Get("t"), "total", total, "cats", cats))
+			continue
+		}
+		v := values(st)
 		if len(v) >= 3 {
-			var gather, dungeon any = int64(0), int64(0)
-			if len(v) >= 4 {
-				gather = v[3]
+			cats := pyjson.New()
+			var total int64
+			legacy := []struct {
+				idx int
+				key string
+			}{
+				{1, "herb"},
+				{2, "loot"},
+				{3, "gather"},
+				{4, "dungeon"},
 			}
-			if len(v) >= 5 {
-				dungeon = v[4]
+			for _, l := range legacy {
+				if l.idx < len(v) {
+					val := round(v[l.idx])
+					if val > 0 {
+						cats.Set(l.key, val)
+						total += val
+					}
+				}
 			}
-			out = append(out, pyjson.New("t", v[0], "herb", v[1], "loot", v[2], "gather", gather, "dungeon", dungeon))
+			out = append(out, pyjson.New("t", v[0], "total", total, "cats", cats))
 		}
 	}
 	return out
@@ -223,14 +294,15 @@ func sortedKeys(keys []any) []any {
 }
 
 func sessionSummary(gold, coin, items *sv.Table, elapsed any, meta *sv.Table) *pyjson.Obj {
+	catKeys := allCategories(gold, coin, items)
 	var parts []any
-	for _, c := range Categories {
+	for _, c := range catKeys {
 		parts = append(parts, get(gold, c, int64(0)))
 	}
 	total := pyfmt.SumAny(parts...)
 	cats := pyjson.New()
 	var vendorTotal int64
-	for _, c := range Categories {
+	for _, c := range catKeys {
 		var lst []any
 		for _, e := range values(items.Get(c)) {
 			it := ItemEntry(tab(e))

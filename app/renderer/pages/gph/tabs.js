@@ -2,9 +2,9 @@
 import { CLASS_COLORS, DASH, ago, esc, help, itemIcon, money, num, percent, quality, selectOption, state, th, when } from '../../core.js';
 import { mark, t } from '../../i18n.js';
 import {
-  ACTIONS, CAT_LABEL, EXPENSE_LABELS, GPH_CATS, INCOME_LABELS, WEALTH_RANGES,
-  cashflowTable, dailyNetChart, duration, gphChart, gphItemsTable, gphRequestState,
-  gphSignedMoney, periodButtons, rate, shareBar, wealthChart,
+  ACTIONS, EXPENSE_LABELS, INCOME_LABELS, WEALTH_RANGES,
+  activeCategories, cashflowTable, catColor, catLabel, dailyNetChart, duration, gphChart, gphItemsTable,
+  gphRequestState, gphSignedMoney, periodButtons, rate, shareBar, wealthChart,
 } from './shared.js';
 
 function gphHistoryTable(d) {
@@ -16,24 +16,26 @@ function gphHistoryTable(d) {
     const id = h.started || h.archived;
     const open = state.gph.open === id;
     const zones = h.zones.slice(0, 2).map((z) => esc(z.zone)).join(', ') + (h.zones.length > 2 ? ` <span class="muted">+${h.zones.length - 2}</span>` : '');
-    const gatherGold = (h.categories.herb?.gold || 0) + (h.categories.mining?.gold || 0)
-      + (h.categories.skinning?.gold || 0) + (h.categories.fishing?.gold || 0);
-    const lootGold = (h.categories.loot?.gold || 0) + (h.categories.dungeon?.gold || 0);
+    const activeCats = activeCategories(h.categories);
+    const catBadges = activeCats.slice(0, 3)
+      .map((k) => `<span class="badge small" style="border-left:2px solid ${catColor(k)}">${esc(catLabel(k))}: ${money(h.categories[k]?.gold || 0)}</span>`)
+      .join(' ') + (activeCats.length > 3 ? ` <span class="muted small">+${activeCats.length - 3}</span>` : '');
     const row = `<tr class="clickable${open ? ' open' : ''}" data-gph-open="${esc(id)}">
       <td class="nowrap">${when(h.started || h.archived)}</td><td class="nowrap">${duration(h.elapsed)}</td>
       <td>${esc(h.chars.join(', ')) || DASH}</td><td>${zones || DASH}</td>
-      <td class="num">${money(gatherGold)}</td><td class="num">${money(lootGold)}</td>
+      <td>${catBadges || DASH}</td>
       <td class="num"><b>${money(h.total)}</b></td>
       <td class="num">${rate(h.perHour)}${id === best ? ` <span class="badge new">${esc(t('best'))}</span>` : ''}</td>
       <td>${gphChart(h.samples, { width: 110, height: 26, small: true })}</td></tr>`;
     if (!open) return row;
-    const activeCats = GPH_CATS.filter(([k]) => (h.categories[k]?.gold || 0) > 0 || (h.categories[k]?.items?.length || 0) > 0);
-    const showCats = activeCats.length ? activeCats : [['herb', CAT_LABEL.herb], ['loot', CAT_LABEL.loot]];
-    return `${row}<tr class="detail"><td colspan="9"><div class="gph-detail">
-      <div>${showCats.map(([k, lbl]) => gphItemsTable(h.categories[k], t(lbl), 8)).join('<div style="height:10px"></div>')}</div>
+    const detailItems = activeCats.length
+      ? activeCats.map((k) => gphItemsTable(h.categories[k], catLabel(k), 8)).join('<div style="height:10px"></div>')
+      : `<p class="muted small">${esc(t('Nothing looted yet.'))}</p>`;
+    return `${row}<tr class="detail"><td colspan="8"><div class="gph-detail">
+      <div>${detailItems}</div>
       <div>${gphChart(h.samples)}</div></div></td></tr>`;
   }).join('');
-  return `<table><thead><tr>${th([t('Started')], [t('Duration')], [t('Character')], [t('Zones')], [t('Gathering'), 'num'], [t('Loot'), 'num'],
+  return `<table><thead><tr>${th([t('Started')], [t('Duration')], [t('Character')], [t('Zones')], [t('Categories')],
     [t('Total'), 'num'], [t('per hour'), 'num'], [t('Curve')])}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
@@ -42,8 +44,7 @@ export function renderSessionTab(d, a) {
   const runBadge = c.runningAtSave ? `<span class="badge ok">${esc(t('was running when saved'))}</span>`
     : c.elapsed ? `<span class="badge">${esc(t('paused'))}</span>` : `<span class="badge">${esc(t('not started'))}</span>`;
   const disabled = a.installed ? '' : 'disabled';
-  const activeCats = GPH_CATS.filter(([k]) => (c.categories[k]?.gold || 0) > 0 || (c.categories[k]?.items?.length || 0) > 0);
-  const shownCats = activeCats.length ? activeCats : [['herb', CAT_LABEL.herb], ['loot', CAT_LABEL.loot]];
+  const activeCats = activeCategories(c.categories);
 
   const w = d.wealth || {};
   const today = d.periods?.today || {};
@@ -57,9 +58,9 @@ export function renderSessionTab(d, a) {
       <div class="small muted">${esc(t('{n} sales', { n: num(ah7.sales || 0) }))}</div></div>
   </div>`;
 
-  const catCard = ([key, label]) => {
+  const catCard = (key) => {
     const cat = c.categories[key] || { gold: 0, coin: 0, items: [], itemCount: 0 };
-    return `<div class="card"><h2>${esc(t(label))}</h2><div class="big">${money(cat.gold)}</div>
+    return `<div class="card" style="border-top:2px solid ${catColor(key)}"><h2>${esc(catLabel(key))}</h2><div class="big">${money(cat.gold)}</div>
       <dl class="kv small"><dt>${esc(t('per hour'))}</dt><dd>${rate(cat.perHour)}</dd>
         <dt>${esc(t('Items'))}</dt><dd>${esc(t('{n} ({kinds} kinds)', { n: num(cat.itemCount), kinds: cat.items.length }))}</dd>
         ${cat.coin ? `<dt>${esc(t('Coins'))}</dt><dd>${money(cat.coin)}</dd>` : ''}</dl></div>`;
@@ -73,7 +74,10 @@ export function renderSessionTab(d, a) {
       <button class="ghost" data-action="gph-stop" ${disabled}>${esc(t(ACTIONS.stop))}</button>
       <button class="ghost" data-action="gph-reset" ${disabled}>${esc(t(ACTIONS.reset))}</button>
     </div>`;
-  const emptySession = !c.elapsed && !c.total;
+  const emptySession = !c.elapsed && !c.total && !activeCats.length;
+  const sessionItemsHtml = activeCats.length
+    ? activeCats.map((k) => gphItemsTable(c.categories[k], catLabel(k), 10, k)).join('<div style="height:12px"></div>')
+    : `<p class="muted small">${esc(t('Nothing looted yet.'))}</p>`;
   const sessionBody = emptySession
     ? `<div class="card"><h2>${esc(t('Current session'))} ${sessionHelp}</h2>
         <div class="gph-empty-bar">
@@ -89,11 +93,11 @@ export function renderSessionTab(d, a) {
           ${c.chars.length ? `<dt>${esc(t('Character'))}</dt><dd>${esc(c.chars.join(', '))}</dd>` : ''}</dl>
         <div style="margin-top:12px">${sessionBtns}</div>
         ${gphRequestState(d)}</div>
-      ${shownCats.map(catCard).join('')}
+      ${activeCats.map(catCard).join('')}
     </div>
     <div class="section"><h2>${esc(t('Gold over the session'))}</h2><div class="card">${gphChart(c.samples)}</div></div>
     <div class="section gph-two">
-      <div class="card"><h2>${esc(t('Items of the session'))}</h2>${shownCats.map(([k, lbl]) => gphItemsTable(c.categories[k], t(lbl), 10, k)).join('<div style="height:12px"></div>')}</div>
+      <div class="card"><h2>${esc(t('Items of the session'))}</h2>${sessionItemsHtml}</div>
       <div class="card"><h2>${esc(t('Zones'))}</h2>${c.zones.length ? `<table class="compact"><thead><tr>${th([t('Zone')], [t('Gold'), 'num'], [t('Share'), 'num'])}</tr></thead><tbody>
         ${zoneRows}</tbody></table>`
         : `<p class="muted small">${esc(d.legacy ? t('The addon records zones from version 0.3 on.') : t('Nothing looted yet.'))}</p>`}</div>
@@ -192,7 +196,7 @@ export function renderHistoryTab(d) {
 
   const itemRows = (p.items || []).slice(0, 30).map((it) => `<tr>
     <td><span class="item">${itemIcon(it.id, it.quality, 'sm')}<span class="${quality(it.quality)}">${esc(it.name)}</span></span></td>
-    <td class="muted small">${esc(CAT_LABEL[it.cat] ? t(CAT_LABEL[it.cat]) : (it.cat || ''))}</td>
+    <td class="muted small">${esc(it.cat ? catLabel(it.cat) : '')}</td>
     <td class="num">${num(it.count)}</td>
     <td class="num">${money(it.value)}</td>
     <td class="num muted">${money(it.vendorValue || 0)}</td></tr>`).join('');
@@ -222,8 +226,10 @@ export function renderHistoryTab(d) {
     <td class="muted small">${esc(dr.char)}</td>
     <td class="num"><b>${money(dr.value)}</b></td></tr>`).join('');
 
-  const catSummary = GPH_CATS.filter(([k]) => (p.lootByCat?.[k] || 0) > 0)
-    .map(([k, lbl]) => `<span class="badge">${esc(t(lbl))}: ${money(p.lootByCat[k])}</span>`).join(' ');
+  const catSummary = Object.entries(p.lootByCat || {})
+    .filter(([, v]) => (v || 0) > 0)
+    .sort(([, a], [, b]) => b - a)
+    .map(([k, v]) => `<span class="badge" style="border-left:2px solid ${catColor(k)}">${esc(catLabel(k))}: ${money(v)}</span>`).join(' ');
 
   return `<div class="gph-bar-head" style="margin-bottom:14px">
       <div><h2 style="margin:0">${esc(t('Always-on loot & farm spots'))}</h2>

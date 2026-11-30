@@ -10,11 +10,16 @@ GoldPerHourDB = {
 	},
 	["coin"] = {
 		["dungeon"] = 0,
+		["enchanting"] = 0,
+		["engineering"] = 0,
 		["fishing"] = 0,
 		["herb"] = 0,
 		["loot"] = 0,
 		["mining"] = 0,
+		["pickpocket"] = 0,
+		["raid"] = 0,
 		["skinning"] = 0,
+		["treasure"] = 0,
 	},
 	["daily"] = {
 		["2025-11-17"] = {
@@ -112,11 +117,16 @@ GoldPerHourDB = {
 	["elapsed"] = 0,
 	["gold"] = {
 		["dungeon"] = 0,
+		["enchanting"] = 0,
+		["engineering"] = 0,
 		["fishing"] = 0,
 		["herb"] = 0,
 		["loot"] = 20,
 		["mining"] = 0,
+		["pickpocket"] = 0,
+		["raid"] = 0,
 		["skinning"] = 0,
+		["treasure"] = 0,
 	},
 	["herbSpells"] = {
 		[1234] = true,
@@ -130,21 +140,15 @@ GoldPerHourDB = {
 			},
 			["coin"] = {
 				["dungeon"] = 12500,
-				["fishing"] = 0,
 				["herb"] = 0,
 				["loot"] = 500,
-				["mining"] = 0,
-				["skinning"] = 0,
 			},
 			["elapsed"] = 500,
 			["ended"] = 1763400220,
 			["gold"] = {
 				["dungeon"] = 107500,
-				["fishing"] = 0,
 				["herb"] = 1900,
 				["loot"] = 3350,
-				["mining"] = 0,
-				["skinning"] = 0,
 			},
 			["items"] = {
 				["dungeon"] = {
@@ -158,7 +162,6 @@ GoldPerHourDB = {
 						["vendorValue"] = 20000,
 					},
 				},
-				["fishing"] = {},
 				["herb"] = {
 					[1] = {
 						["count"] = 2,
@@ -181,30 +184,27 @@ GoldPerHourDB = {
 						["vendorValue"] = 30,
 					},
 				},
-				["mining"] = {},
-				["skinning"] = {},
 			},
 			["samples"] = {
 				[1] = {
-					[1] = 0,
-					[2] = 0,
-					[3] = 0,
-					[4] = 0,
-					[5] = 0,
+					["c"] = {},
+					["t"] = 0,
 				},
 				[2] = {
-					[1] = 400,
-					[2] = 1900,
-					[3] = 3350,
-					[4] = 0,
-					[5] = 107500,
+					["c"] = {
+						["dungeon"] = 107500,
+						["herb"] = 1900,
+						["loot"] = 3350,
+					},
+					["t"] = 400,
 				},
 				[3] = {
-					[1] = 500,
-					[2] = 1900,
-					[3] = 3350,
-					[4] = 0,
-					[5] = 107500,
+					["c"] = {
+						["dungeon"] = 107500,
+						["herb"] = 1900,
+						["loot"] = 3350,
+					},
+					["t"] = 500,
 				},
 			},
 			["started"] = 1763400100,
@@ -216,6 +216,8 @@ GoldPerHourDB = {
 	},
 	["items"] = {
 		["dungeon"] = {},
+		["enchanting"] = {},
+		["engineering"] = {},
 		["fishing"] = {},
 		["herb"] = {},
 		["loot"] = {
@@ -230,12 +232,15 @@ GoldPerHourDB = {
 			},
 		},
 		["mining"] = {},
+		["pickpocket"] = {},
+		["raid"] = {},
 		["skinning"] = {},
+		["treasure"] = {},
 	},
 	["lastRequest"] = {
 		["action"] = "explode",
 		["done"] = 1763400720,
-		["error"] = "[string \"GoldPerHour.lua\"]:823: unknown action explode",
+		["error"] = "[string \"GoldPerHour.lua\"]:881: unknown action explode",
 		["id"] = 8,
 	},
 	["lastRequestId"] = 8,
@@ -328,11 +333,10 @@ GoldPerHourDB = {
 		["lastActive"] = 1763400720,
 		["samples"] = {
 			[1] = {
-				[1] = 0,
-				[2] = 0,
-				[3] = 20,
-				[4] = 0,
-				[5] = 0,
+				["c"] = {
+					["loot"] = 20,
+				},
+				["t"] = 0,
 			},
 		},
 		["started"] = 1763400720,
@@ -349,7 +353,7 @@ GoldPerHourDB = {
 		["wealthInterval"] = 120,
 	},
 	["updated"] = 1763400720,
-	["version"] = "0.5.0",
+	["version"] = "0.6.0",
 	["wealth"] = {
 		["accountBank"] = {
 			["history"] = {

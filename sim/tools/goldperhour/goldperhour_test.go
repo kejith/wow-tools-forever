@@ -106,7 +106,7 @@ func TestSavedByAddon(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := plain(t, out).(map[string]any)
-	if o["found"] != true || o["legacy"] != false || o["version"] != "0.5.0" {
+	if o["found"] != true || o["legacy"] != false || o["version"] != "0.6.0" {
 		t.Errorf("found %v legacy %v version %v", o["found"], o["legacy"], o["version"])
 	}
 	if !strings.HasSuffix(o["file"].(string), "GoldPerHour.lua") || o["updated"] == nil {
@@ -137,6 +137,18 @@ func TestSavedByAddon(t *testing.T) {
 	cats := h["categories"].(map[string]any)
 	if cats["dungeon"].(map[string]any)["coin"] != 12500.0 || cats["herb"].(map[string]any)["gold"] != 1900.0 {
 		t.Errorf("history categories %v", cats)
+	}
+	samps := h["samples"].([]any)
+	if len(samps) != 3 {
+		t.Fatalf("history samples %v", samps)
+	}
+	s1 := samps[1].(map[string]any)
+	if s1["t"] != 400.0 || s1["total"] != wantTotal {
+		t.Errorf("sample[1] %v", s1)
+	}
+	s1Cats := s1["cats"].(map[string]any)
+	if s1Cats["dungeon"] != 107500.0 || s1Cats["herb"] != 1900.0 || s1Cats["loot"] != 3350.0 {
+		t.Errorf("sample[1] cats %v", s1Cats)
 	}
 
 	// Wealth: Bankalt 399970 + Tester 130000 + accountBank 250000 + transit 50000 = 829970
@@ -233,5 +245,60 @@ func TestOldSavedVariables(t *testing.T) {
 	missing, err := Compute(filepath.Join("..", "..", "..", "scripts", "does-not-exist"))
 	if err != nil || missing.Get("found") != false {
 		t.Errorf("missing folder: %v %v", missing, err)
+	}
+}
+
+func TestDynamicCategoriesAndSamples(t *testing.T) {
+	db := parseDB(t, `GoldPerHourDB = {
+	  elapsed = 600,
+	  gold = { raid = 50000, enchanting = 2400, pickpocket = 800, archaeology = 1200 },
+	  coin = { pickpocket = 300 },
+	  items = {
+	    archaeology = { [1] = { id = 9906, name = "Relic", quality = 3, count = 1, value = 1200, vendorValue = 100 } },
+	  },
+	  session = {
+	    samples = {
+	      { 0, 0, 0, 0, 0 },
+	      { 300, 1000, 2000, 500, 4000 },
+	      { t = 600, c = { raid = 50000, enchanting = 2400, archaeology = 1200 } },
+	    },
+	  },
+	}`)
+	out, err := FromDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur := plain(t, out).(map[string]any)["current"].(map[string]any)
+	if cur["total"] != 54400.0 {
+		t.Fatalf("total %v want 54400", cur["total"])
+	}
+	cats := cur["categories"].(map[string]any)
+	if cats["raid"].(map[string]any)["gold"] != 50000.0 ||
+		cats["enchanting"].(map[string]any)["gold"] != 2400.0 ||
+		cats["pickpocket"].(map[string]any)["coin"] != 300.0 ||
+		cats["archaeology"].(map[string]any)["gold"] != 1200.0 {
+		t.Fatalf("dynamic categories %v", cats)
+	}
+	samps := cur["samples"].([]any)
+	if len(samps) != 3 {
+		t.Fatalf("samples %v", samps)
+	}
+	// Legacy array sample normalized into {t, total, cats}
+	legacy := samps[1].(map[string]any)
+	if legacy["t"] != 300.0 || legacy["total"] != 7500.0 {
+		t.Errorf("legacy sample %v", legacy)
+	}
+	legacyCats := legacy["cats"].(map[string]any)
+	if legacyCats["herb"] != 1000.0 || legacyCats["loot"] != 2000.0 || legacyCats["gather"] != 500.0 || legacyCats["dungeon"] != 4000.0 {
+		t.Errorf("legacy sample cats %v", legacyCats)
+	}
+	// Dynamic map sample
+	dyn := samps[2].(map[string]any)
+	if dyn["t"] != 600.0 || dyn["total"] != 53600.0 {
+		t.Errorf("dynamic sample %v", dyn)
+	}
+	dynCats := dyn["cats"].(map[string]any)
+	if dynCats["raid"] != 50000.0 || dynCats["enchanting"] != 2400.0 || dynCats["archaeology"] != 1200.0 {
+		t.Errorf("dynamic sample cats %v", dynCats)
 	}
 }

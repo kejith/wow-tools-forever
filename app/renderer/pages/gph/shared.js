@@ -3,14 +3,52 @@ import { esc, hintAttr, itemIcon, money, num, percent, quality, signedMoney, sta
 import { mark, t } from '../../i18n.js';
 
 export const GPH_CATS = [
-  ['herb', mark('Herbs')],
+  ['herb', mark('Herbalism')],
   ['mining', mark('Mining')],
   ['skinning', mark('Skinning')],
   ['fishing', mark('Fishing')],
-  ['loot', mark('Loot')],
+  ['enchanting', mark('Enchanting')],
+  ['engineering', mark('Engineering')],
+  ['pickpocket', mark('Pickpocket')],
+  ['treasure', mark('Treasure')],
   ['dungeon', mark('Dungeon')],
+  ['raid', mark('Raid')],
+  ['loot', mark('Overworld')],
 ];
 export const CAT_LABEL = Object.fromEntries(GPH_CATS);
+const CAT_ORDER = Object.fromEntries(GPH_CATS.map(([k], i) => [k, i]));
+const LEGACY_CAT_LABEL = { gather: mark('Gathering') };
+export const CAT_COLOR = {
+  herb: '#4ce64c',
+  mining: '#d48844',
+  skinning: '#c49a5c',
+  fishing: '#4ca6e6',
+  enchanting: '#b366ff',
+  engineering: '#d4ab48',
+  pickpocket: '#e6d64c',
+  treasure: '#d4a63b',
+  dungeon: '#a882e6',
+  raid: '#e65c5c',
+  loot: '#7fa7e0',
+  gather: '#d48844',
+};
+export const catLabel = (k) => (CAT_LABEL[k] ? t(CAT_LABEL[k]) : LEGACY_CAT_LABEL[k] ? t(LEGACY_CAT_LABEL[k]) : k);
+export const catColor = (k) => CAT_COLOR[k] || '#9e9589';
+
+// Returns active categories (gold > 0 or items > 0) sorted by gold descending, deterministic tie-break.
+export function activeCategories(categoriesObj) {
+  if (!categoriesObj) return [];
+  return Object.entries(categoriesObj)
+    .filter(([, cat]) => (cat?.gold || 0) > 0 || (cat?.items?.length || 0) > 0)
+    .sort(([ka, a], [kb, b]) => {
+      const diff = (b?.gold || 0) - (a?.gold || 0);
+      if (diff !== 0) return diff;
+      const oa = CAT_ORDER[ka] ?? 999;
+      const ob = CAT_ORDER[kb] ?? 999;
+      return oa !== ob ? oa - ob : ka.localeCompare(kb);
+    })
+    .map(([k]) => k);
+}
 export const ACTIONS = { start: mark('Start'), stop: mark('Stop'), reset: mark('Reset') };
 
 export const PERIODS = [
@@ -87,40 +125,70 @@ export function periodButtons(group, active) {
   return `<div class="gph-pills">${PERIODS.map(([k, lbl]) => `<button type="button" class="pill${k === active ? ' active' : ''}" data-gph-period="${group}:${k}">${esc(t(lbl))}</button>`).join('')}</div>`;
 }
 
+function sampleCats(s) {
+  if (s && s.cats && typeof s.cats === 'object') return s.cats;
+  const out = {};
+  for (const k of ['herb', 'loot', 'gather', 'dungeon']) {
+    if ((s?.[k] || 0) > 0) out[k] = s[k];
+  }
+  return out;
+}
+
+function sampleTotal(s) {
+  if (typeof s?.total === 'number') return s.total;
+  return Object.values(sampleCats(s)).reduce((sum, v) => sum + (v || 0), 0);
+}
+
 export function gphChart(samples, { width = 640, height = 170, small = false } = {}) {
   if (!samples || samples.length < 2) {
     return `<p class="muted small">${esc(t('A curve needs at least two samples (every 5 minutes of session time, plus at start and stop).'))}</p>`;
   }
   const pad = small ? 3 : 2;
   const T = samples[samples.length - 1].t || 1;
-  const totalOf = (s) => (s.herb || 0) + (s.loot || 0) + (s.gather || 0) + (s.dungeon || 0);
-  const hi = Math.max(1, ...samples.map(totalOf));
+  const hi = Math.max(1, ...samples.map(sampleTotal));
   const x = (time) => pad + (time / T) * (width - 2 * pad);
   const y = (v) => pad + ((hi - v) / hi) * (height - 2 * pad);
   const line = (f) => samples.map((s) => `${x(s.t).toFixed(1)},${y(f(s)).toFixed(1)}`).join(' ');
   const axis = small ? '' : `<line class="axis" x1="0" x2="${width}" y1="${y(0)}" y2="${y(0)}"/>
     <line class="grid" x1="0" x2="${width}" y1="${y(hi)}" y2="${y(hi)}"/>`;
-  const hasGather = samples.some((s) => (s.gather || 0) > 0);
-  const hasDungeon = samples.some((s) => (s.dungeon || 0) > 0);
-  const tip = samples.map((s) => t('{time}: {total} (herbs {herbs}, loot {loot})', {
-    time: duration(s.t), total: fmtGoldAxis(totalOf(s)), herbs: fmtGoldAxis(s.herb || 0), loot: fmtGoldAxis(s.loot || 0),
-  })).join('\n');
+
+  const lastCats = sampleCats(samples[samples.length - 1]);
+  const catSet = new Set();
+  for (const s of samples) {
+    for (const [k, v] of Object.entries(sampleCats(s))) {
+      if ((v || 0) > 0) catSet.add(k);
+    }
+  }
+  const activeKeys = [...catSet].sort((a, b) => {
+    const diff = (lastCats[b] || 0) - (lastCats[a] || 0);
+    if (diff !== 0) return diff;
+    const oa = CAT_ORDER[a] ?? 999;
+    const ob = CAT_ORDER[b] ?? 999;
+    return oa !== ob ? oa - ob : a.localeCompare(b);
+  });
+
+  const tip = samples.map((s) => {
+    const sc = sampleCats(s);
+    const parts = activeKeys
+      .filter((k) => (sc[k] || 0) > 0)
+      .map((k) => `${catLabel(k)} ${fmtGoldAxis(sc[k])}`);
+    return parts.length
+      ? `${duration(s.t)}: ${fmtGoldAxis(sampleTotal(s))} (${parts.join(', ')})`
+      : `${duration(s.t)}: ${fmtGoldAxis(sampleTotal(s))}`;
+  }).join('\n');
+
+  const lines = activeKeys.map((k) => `<polyline style="stroke:${catColor(k)}" points="${line((s) => sampleCats(s)[k] || 0)}"/>`).join('\n      ');
   const svg = `<svg class="gph-chart${small ? ' small' : ''}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${esc(t('Gold over the session time'))}">
       <title>${esc(tip)}</title>${axis}
-      <polyline class="herb" points="${line((s) => s.herb || 0)}"/>
-      ${hasGather ? `<polyline class="gather" points="${line((s) => s.gather || 0)}"/>` : ''}
-      <polyline class="loot" points="${line((s) => s.loot || 0)}"/>
-      ${hasDungeon ? `<polyline class="dungeon" points="${line((s) => s.dungeon || 0)}"/>` : ''}
-      <polyline class="total" points="${line(totalOf)}"/>
+      ${lines}
+      <polyline class="total" points="${line(sampleTotal)}"/>
     </svg>`;
   if (small) return svg;
+  const legendItems = activeKeys.map((k) => `<span class="key" style="background:${catColor(k)}"></span>${esc(catLabel(k))}`).join('\n      ');
   return `<div class="chart-axis small muted"><span>${fmtGoldAxis(hi)}</span></div>${svg}
     <div class="chart-axis small muted"><span>0</span><span>${duration(T)}</span></div>
     <div class="legend small"><span class="key total"></span>${esc(t('Total'))}
-      <span class="key herb"></span>${esc(t('Herbs'))}
-      ${hasGather ? `<span class="key gather"></span>${esc(t('Gathering'))}` : ''}
-      <span class="key loot"></span>${esc(t('Loot'))}
-      ${hasDungeon ? `<span class="key dungeon"></span>${esc(t('Dungeon'))}` : ''}</div>`;
+      ${legendItems}</div>`;
 }
 
 export function wealthChart(points, valKey, { width = 760, height = 210 } = {}) {

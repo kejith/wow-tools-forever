@@ -658,10 +658,6 @@ h2 .help, h3 .help { margin-left: 4px; }
 .gph-chart.small { width: 110px; height: 26px; }
 .gph-chart polyline { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .gph-chart .total { stroke: var(--gold); stroke-width: 2.4; }
-.gph-chart .herb { stroke: var(--good); }
-.gph-chart .gather { stroke: #d48844; }
-.gph-chart .loot { stroke: #7fa7e0; }
-.gph-chart .dungeon { stroke: #a882e6; }
 .gph-chart .axis { stroke: var(--line-2); vector-effect: non-scaling-stroke; }
 .gph-chart .grid { stroke: var(--line-2); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .gph-wealth-chart { height: 210px; }
@@ -670,13 +666,9 @@ h2 .help, h3 .help { margin-left: 4px; }
 .gph-cf-chart .cf-pos { fill: var(--good); opacity: .82; }
 .gph-cf-chart .cf-neg { fill: var(--bad); opacity: .82; }
 .chart-axis { display: flex; justify-content: space-between; margin: 2px 0; font-variant-numeric: tabular-nums; }
-.legend { display: flex; gap: 6px 14px; align-items: center; color: var(--muted); margin-top: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--muted); margin-top: 6px; }
 .legend .key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: -8px; vertical-align: middle; }
 .legend .key.total { background: var(--gold); }
-.legend .key.herb { background: var(--good); }
-.legend .key.gather { background: #d48844; }
-.legend .key.loot { background: #7fa7e0; }
-.legend .key.dungeon { background: #a882e6; }
 .gph-kpi-strip { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); margin-bottom: 16px; }
 .gph-kpi { padding: 12px 14px; }
 .gph-kpi .big { margin: 2px 0; }

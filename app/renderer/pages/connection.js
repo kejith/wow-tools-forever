@@ -50,7 +50,7 @@ export function addonCard(a, about = '') {
     </div></div>`;
 }
 
-export const gphAbout = () => t('Gold per hour, split into herbalism and loot. The app shows sessions, history and settings.');
+export const gphAbout = () => t('Gold per hour, dynamically split by professions, dungeons, raids and overworld loot. The app shows sessions, history and settings.');
 
 // ---------- The app itself ----------
 // state.update is the updater of the main process (update.js): the newest release of the app, and how far
