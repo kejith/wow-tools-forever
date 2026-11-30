@@ -32,3 +32,37 @@ func TestParseArgsExcludeFlags(t *testing.T) {
 		t.Error("expected error for invalid item ID")
 	}
 }
+
+func TestParseArgsConsumableFlags(t *testing.T) {
+	a, err := ParseArgs([]string{
+		"--set", "custom",
+		"--exclude-consumable", "13512",
+		"--exclude-consumable", "20520,12662",
+		"--select-consumable", "9264,20749",
+		"--custom-consumables", "dps:9264,20749",
+		"--custom-consumables", "hps:",
+	})
+	if err != nil {
+		t.Fatalf("ParseArgs failed: %v", err)
+	}
+	set := consumableSet(a)
+	if !set.Custom || !set.Exclude[13512] || !set.Exclude[20520] || !set.Exclude[12662] {
+		t.Errorf("unexpected Exclude/Custom: %+v", set)
+	}
+	if !set.Selected[9264] || !set.Selected[20749] {
+		t.Errorf("unexpected Selected: %+v", set.Selected)
+	}
+	if !set.CustomByMetric["dps"][9264] || !set.CustomByMetric["dps"][20749] {
+		t.Errorf("unexpected CustomByMetric[dps]: %+v", set.CustomByMetric["dps"])
+	}
+	if sel, ok := set.CustomByMetric["hps"]; !ok || len(sel) != 0 {
+		t.Errorf("unexpected CustomByMetric[hps]: %v (ok=%v)", sel, ok)
+	}
+
+	if _, err := ParseArgs([]string{"--custom-consumables", "nocolon"}); err == nil {
+		t.Error("expected error for missing colon in --custom-consumables")
+	}
+	if _, err := ParseArgs([]string{"--custom-consumables", "dps:abc"}); err == nil {
+		t.Error("expected error for invalid ID in --custom-consumables")
+	}
+}

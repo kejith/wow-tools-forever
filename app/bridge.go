@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -149,11 +150,34 @@ func bridgeArgs(command string, opts map[string]any, wowDir, lang string, captur
 	if truthy(opts["consumables"]) {
 		args = append(args, "--consumables")
 	}
-	// The set of consumables by value, and the gold an hour of fighting may cost with it.
+	// The set of consumables by value (with optional budget), custom selection, and exclusions.
 	if opts["set"] == "value" {
 		args = append(args, "--set", "value")
 		if b, ok := jsNumber(opts["budget"]); ok && b > 0 {
 			args = append(args, "--budget", jsString(b))
+		}
+	} else if opts["set"] == "custom" {
+		args = append(args, "--set", "custom")
+	}
+	for _, id := range parseIntList(opts["excludeConsumables"]) {
+		args = append(args, "--exclude-consumable", strconv.Itoa(id))
+	}
+	for _, id := range parseIntList(opts["selectConsumables"]) {
+		args = append(args, "--select-consumable", strconv.Itoa(id))
+	}
+	if customMap := parseMetricSelections(opts["customConsumables"]); len(customMap) > 0 {
+		metrics := make([]string, 0, len(customMap))
+		for m := range customMap {
+			metrics = append(metrics, m)
+		}
+		sort.Strings(metrics)
+		for _, m := range metrics {
+			ids := customMap[m]
+			parts := make([]string, len(ids))
+			for i, id := range ids {
+				parts[i] = strconv.Itoa(id)
+			}
+			args = append(args, "--custom-consumables", m+":"+strings.Join(parts, ","))
 		}
 	}
 	if oneOf(opts["metric"], "dps", "hps", "ttoom", "ehp", "tps") {
@@ -255,6 +279,25 @@ func (a *App) runBridge(command string, opts map[string]any) any {
 		if _, ok := merged["excludeCategories"]; !ok {
 			if cats := a.excludedCategories(); len(cats) > 0 {
 				merged["excludeCategories"] = cats
+			}
+		}
+		opts = merged
+	}
+	if !a.capture && (command == "consumables" || ((command == "upgrades" || command == "bis" || command == "rotations") && truthy(opts["consumables"]))) {
+		merged := map[string]any{}
+		for k, v := range opts {
+			merged[k] = v
+		}
+		if _, ok := merged["excludeConsumables"]; !ok {
+			if ids := a.excludedConsumableIDs(); len(ids) > 0 {
+				merged["excludeConsumables"] = ids
+			}
+		}
+		if _, ok := merged["customConsumables"]; !ok {
+			if charKey, ok := merged["char"].(string); ok && charKey != "" {
+				if sel := a.consumableSelectionFor(charKey); len(sel) > 0 {
+					merged["customConsumables"] = sel
+				}
 			}
 		}
 		opts = merged

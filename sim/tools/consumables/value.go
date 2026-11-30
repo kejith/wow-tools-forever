@@ -11,10 +11,27 @@ import (
 
 // ---------- the set by value: the most gain per gold ----------
 
-// Set says how the set for a fight is built: the strongest one (the zero value), or by value.
+// Set says how the set for a fight is built: the strongest one (the zero value), by value, or a custom
+// selection of item IDs. Exclude lists item IDs that the optimizer (strongest or by value) never picks.
 type Set struct {
-	Value  bool    // by what an item adds per gold instead of by what it adds
-	Budget float64 // with Value: at most this much gold per hour of fighting (0 = no limit)
+	Value          bool                      // by what an item adds per gold instead of by what it adds
+	Budget         float64                   // with Value: at most this much gold per hour of fighting (0 = no limit)
+	Exclude        map[int64]bool            // item IDs excluded from the optimal set
+	Custom         bool                      // use Selected item IDs directly instead of optimizing
+	Selected       map[int64]bool            // with Custom: item IDs toggled on by the user
+	CustomByMetric map[string]map[int64]bool // optional per-metric custom selections (overrides optimal for those metrics)
+}
+
+func (s Set) customFor(metric string) (map[int64]bool, bool) {
+	if s.CustomByMetric != nil {
+		if sel, ok := s.CustomByMetric[metric]; ok {
+			return sel, true
+		}
+	}
+	if s.Custom {
+		return s.Selected, true
+	}
+	return nil, false
 }
 
 const (
@@ -140,7 +157,7 @@ func chooseValue(batch batchFunc, rows []*Row, healer bool, seconds, budget floa
 		if r.Gain > 0 {
 			r.PerGold = perGold(r.Gain, float64(copper))
 		}
-		if r.Available && !r.TooCostly && !held.any(r.Slots) {
+		if r.Available && !r.TooCostly && !r.Excluded && !held.any(r.Slots) {
 			pool = append(pool, r)
 		}
 	}

@@ -50,6 +50,37 @@ func (f *stringListFlag) Set(s string) error {
 	return nil
 }
 
+// customConsumablesFlag parses repeatable "--custom-consumables metric:id1,id2" entries (empty ID list
+// after ":" means custom mode with zero consumables active for that metric).
+type customConsumablesFlag map[string][]int64
+
+func (f *customConsumablesFlag) String() string { return "" }
+
+func (f *customConsumablesFlag) Set(s string) error {
+	metric, rest, ok := strings.Cut(s, ":")
+	metric = strings.ToLower(strings.TrimSpace(metric))
+	if !ok || metric == "" {
+		return fmt.Errorf("invalid custom consumables spec %q (want metric:id1,id2)", s)
+	}
+	if *f == nil {
+		*f = map[string][]int64{}
+	}
+	ids := []int64{}
+	for _, part := range strings.Split(rest, ",") {
+		p := strings.TrimSpace(part)
+		if p == "" {
+			continue
+		}
+		v, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || v <= 0 {
+			return fmt.Errorf("invalid consumable ID %q", p)
+		}
+		ids = append(ids, v)
+	}
+	(*f)[metric] = ids
+	return nil
+}
+
 // Args are the options of app_bridge.py, with its defaults.
 type Args struct {
 	Wow               string
@@ -82,9 +113,12 @@ type Args struct {
 	Metric            string
 	Method            string
 	Iterations        int
-	Consumables       bool
-	Set               string  // consumables: which set a plan holds, "best" or "value"
-	Budget            float64 // consumables --set value: gold per hour of fighting, 0 = no limit
+	Consumables        bool
+	Set                string             // consumables: which set a plan holds, "best", "value", or "custom"
+	Budget             float64            // consumables --set value: gold per hour of fighting, 0 = no limit
+	ExcludeConsumables []int64            // consumables: item IDs excluded from the optimal set
+	SelectConsumables  []int64            // consumables --set custom: item IDs toggled on
+	CustomConsumables  map[string][]int64 // per-metric custom consumable selections (metric -> item IDs)
 	Profession        string
 	IDs               string
 	Write             bool
@@ -111,7 +145,7 @@ var choices = map[string][]string{
 	"pet":          {"", "none", "imp", "succubus", "felhunter", "sacrifice"},
 	"boss-profile": {"", "standard", "heavy", "fast", "magic"},
 	"lang":       {"auto", "en", "de"},
-	"set":        {"best", "value"},
+	"set":        {"best", "value", "custom"},
 	"level-mode": {"current", "60"},
 }
 
@@ -153,6 +187,9 @@ func ParseArgs(argv []string) (*Args, error) {
 	fs.BoolVar(&a.Consumables, "consumables", false, "")
 	fs.StringVar(&a.Set, "set", "best", "")
 	fs.Float64Var(&a.Budget, "budget", 0, "")
+	fs.Var((*int64ListFlag)(&a.ExcludeConsumables), "exclude-consumable", "")
+	fs.Var((*int64ListFlag)(&a.SelectConsumables), "select-consumable", "")
+	fs.Var((*customConsumablesFlag)(&a.CustomConsumables), "custom-consumables", "")
 	fs.StringVar(&a.Profession, "profession", "", "")
 	fs.StringVar(&a.IDs, "ids", "", "")
 	fs.BoolVar(&a.Write, "write", false, "")

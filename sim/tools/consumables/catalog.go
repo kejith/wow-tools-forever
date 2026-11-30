@@ -703,3 +703,29 @@ func LoadCatalog(build, locale string) (*Catalog, error) {
 	}
 	return c, nil
 }
+
+// LoadCachedCatalog reads the newest cached consumables catalog from cacheDir without touching the network.
+// Returns nil when no cached catalog exists.
+func LoadCachedCatalog(cacheDir, locale string) *Catalog {
+	if cacheDir == "" {
+		cacheDir = tables.CacheDir()
+	}
+	if locale == "" {
+		locale = tables.DefaultLocale
+	}
+	for _, pattern := range []string{"consumables-*-" + locale + ".json", "consumables-*.json"} {
+		cached := game.Glob(cacheDir, pattern)
+		if len(cached) == 0 {
+			continue
+		}
+		times := map[string]float64{}
+		for _, p := range cached {
+			times[p], _ = game.Mtime(p)
+		}
+		sort.SliceStable(cached, func(i, j int) bool { return times[cached[i]] < times[cached[j]] })
+		if c, err := readCatalog(cached[len(cached)-1]); err == nil && c != nil {
+			return c
+		}
+	}
+	return nil
+}

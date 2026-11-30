@@ -46,6 +46,7 @@ $('#lang-select').addEventListener('change', async (e) => {
   applyLanguage(await api.setSettings({ language: e.target.value }));
   state.cache.clear();
   state.itemFilters = null;
+  state.consumablePrefs = null;
   content.innerHTML = loading(t('Reloading data …'));
   await loadStatus();
   showPage(state.page);
@@ -92,6 +93,7 @@ document.addEventListener('change', saveView);
 $('#refresh').addEventListener('click', async () => {
   state.cache.clear();
   state.itemFilters = null;
+  state.consumablePrefs = null;
   content.innerHTML = loading(t('Reloading data …'));
   await loadStatus();
   showPage(state.page);
@@ -103,6 +105,7 @@ api.onDataChanged(async () => {
   applyLanguage(await api.getSettings());
   state.cache.clear();
   state.itemFilters = null;
+  state.consumablePrefs = null;
   state.gph.notice = null;
   await loadStatus();
   showPage(state.page);

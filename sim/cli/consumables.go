@@ -25,8 +25,10 @@ func runConsumables(args []string, out io.Writer) error {
 	engineOpt := f.String("engine", "auto", "rate the consumables for a fight with the combat engine: auto, on or off")
 	fight := f.Float64("fight-seconds", 60, "length of the fight the engine plays")
 	target := f.Int("target-delta", -1, "enemy levels above you, 0 to 3 (default: +2 while leveling, +3 at 60)")
-	setOpt := f.String("set", "best", "the set for a fight: best = the strongest, value = the most gain per gold")
+	setOpt := f.String("set", "best", "the set for a fight: best = the strongest, value = the most gain per gold, custom = selected items")
 	budget := f.Float64("budget", 0, "with --set value: gold per hour of fighting the set may cost (0 = no limit)")
+	excludeOpt := f.String("exclude-consumable", "", "comma-separated consumable item IDs to exclude from the optimal set")
+	selectOpt := f.String("select-consumable", "", "with --set custom: comma-separated consumable item IDs to activate")
 	asJSON := f.Bool("json", false, "print the result as JSON")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -37,10 +39,30 @@ func runConsumables(args []string, out io.Writer) error {
 	if err := pdChoice("consumables", "target-delta", strconv.Itoa(*target), "-1", "0", "1", "2", "3"); err != nil {
 		return err
 	}
-	if err := pdChoice("consumables", "set", *setOpt, "best", "value"); err != nil {
+	if err := pdChoice("consumables", "set", *setOpt, "best", "value", "custom"); err != nil {
 		return err
 	}
-	set := consumables.Set{Value: *setOpt == "value", Budget: *budget}
+	set := consumables.Set{Value: *setOpt == "value", Budget: *budget, Custom: *setOpt == "custom"}
+	if *excludeOpt != "" {
+		set.Exclude = map[int64]bool{}
+		for _, part := range strings.Split(*excludeOpt, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				if id, err := strconv.ParseInt(p, 10, 64); err == nil && id > 0 {
+					set.Exclude[id] = true
+				}
+			}
+		}
+	}
+	if *selectOpt != "" {
+		set.Selected = map[int64]bool{}
+		for _, part := range strings.Split(*selectOpt, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				if id, err := strconv.ParseInt(p, 10, 64); err == nil && id > 0 {
+					set.Selected[id] = true
+				}
+			}
+		}
+	}
 	obj, err := consumables.Compute(f.Wow, *char, *top, *allBuffs, *engineOpt, *fight, *target, nil, set)
 	if err != nil {
 		return err
@@ -209,6 +231,8 @@ func printKinds(p func(string), plan any, unit string, value bool) {
 			switch {
 			case pdTruthy(pdGet(x, "active")):
 				note = i18n.T("on you")
+			case pdTruthy(pdGet(x, "excluded")):
+				note = i18n.T("excluded")
 			case pdTruthy(pdGet(x, "onYou")):
 				note = i18n.T("{name} is on you already", "name", pdGet(x, "onYou"))
 			case !pdTruthy(pdGet(x, "available")):

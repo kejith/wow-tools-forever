@@ -270,3 +270,92 @@ func TestChooseStrongest(t *testing.T) {
 		t.Errorf("fish %q, flask per hour %v", by["Fish"].BlockedBy, by["Flask"].PerHour)
 	}
 }
+
+func TestChooseExcludesItems(t *testing.T) {
+	// Strongest set: excluding Flask and Stew skips Flask and picks Fish instead of Stew.
+	rows, by := valueWorld()
+	by["Flask"].Excluded = true
+	by["Stew"].Excluded = true
+	chosen, _, gained, err := choose(stubBatch, rows, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Big Oil", "Fish", "Potion"}; !same(names(chosen), want) || gained != 61 {
+		t.Errorf("strongest with exclusions: set %v adds %v, want %v and 61", names(chosen), gained, want)
+	}
+	if by["Flask"].Gain != 150 || by["Stew"].Gain != 28 {
+		t.Errorf("excluded items still keep their solo gain: flask=%v stew=%v", by["Flask"].Gain, by["Stew"].Gain)
+	}
+
+	// Value set: excluding Big Oil and Flask falls back to Small Oil and omits Flask.
+	rows, by = valueWorld()
+	by["Big Oil"].Excluded = true
+	by["Flask"].Excluded = true
+	chosen, _, gained, _, err = chooseValue(stubBatch, rows, false, 60, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Small Oil", "Stew", "Potion"}; !same(names(chosen), want) || gained != 51 {
+		t.Errorf("value with exclusions: set %v adds %v, want %v and 51", names(chosen), gained, want)
+	}
+}
+
+func TestChooseCustom(t *testing.T) {
+	// Subset selection: only Small Oil + Fish (even though Big Oil and Stew are stronger).
+	rows, by := valueWorld()
+	chosen, total, gained, err := chooseCustom(stubBatch, rows, false, 60, map[int64]bool{1: true, 4: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Fish", "Small Oil"}; !same(names(chosen), want) || gained != 30 || total.vals["spDamage"] != 30 {
+		t.Errorf("custom subset: set %v adds %v (delta %v), want %v and 30", names(chosen), gained, total.vals, want)
+	}
+	if by["Big Oil"].BlockedBy != "Small Oil" || by["Stew"].BlockedBy != "Fish" {
+		t.Errorf("blockedBy in custom: bigOil=%q stew=%q", by["Big Oil"].BlockedBy, by["Stew"].BlockedBy)
+	}
+	if by["Small Oil"].PerHour == nil || *by["Small Oil"].PerHour != 800 {
+		t.Errorf("custom sets PerHour: %v", by["Small Oil"].PerHour)
+	}
+
+	// Slot conflict among selected IDs: stronger solo gain wins (Big Oil over Small Oil).
+	rows, _ = valueWorld()
+	chosen, _, gained, err = chooseCustom(stubBatch, rows, false, 60, map[int64]bool{1: true, 2: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Big Oil"}; !same(names(chosen), want) || gained != 24 {
+		t.Errorf("custom slot conflict: set %v adds %v, want [Big Oil] and 24", names(chosen), gained)
+	}
+
+	// Empty custom selection: 0 chosen, 0 gain, solo gains still calculated.
+	rows, by = valueWorld()
+	chosen, _, gained, err = chooseCustom(stubBatch, rows, false, 60, map[int64]bool{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chosen) != 0 || gained != 0 || by["Flask"].Gain != 150 {
+		t.Errorf("empty custom: chosen=%d gained=%v flaskGain=%v", len(chosen), gained, by["Flask"].Gain)
+	}
+
+	// Unavailable item manually selected still evaluates.
+	rows, _ = valueWorld()
+	unavail := valueRow(99, "Rare Flask", "flask", 0, 0, 7200, sp(100))
+	unavail.Available = false
+	rows = append(rows, unavail)
+	chosen, _, gained, err = chooseCustom(stubBatch, rows, false, 60, map[int64]bool{99: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Rare Flask"}; !same(names(chosen), want) || gained != 100 {
+		t.Errorf("custom unavailable: set %v adds %v, want [Rare Flask] and 100", names(chosen), gained)
+	}
+
+	// Set.customFor per-metric override vs global Custom.
+	s := Set{CustomByMetric: map[string]map[int64]bool{"dps": {1: true}}}
+	if sel, ok := s.customFor("dps"); !ok || !sel[1] {
+		t.Errorf("customFor(dps) = %v, %v", sel, ok)
+	}
+	if _, ok := s.customFor("hps"); ok {
+		t.Errorf("customFor(hps) should be false")
+	}
+}

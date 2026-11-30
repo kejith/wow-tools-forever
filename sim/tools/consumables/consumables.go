@@ -407,6 +407,7 @@ type Row struct {
 	AddsPerGold *float64 // Adds per gold of that, for a row of the set
 	NoPrice     bool     // you can craft it, but nothing says what it costs: never part of the set
 	OverBudget  bool     // would add something, but the budget does not pay for it
+	Excluded    bool     // excluded from the optimal set by the user
 }
 
 // price is `r["price"] or 0`.
@@ -500,6 +501,9 @@ func (r *Row) Obj() *pyjson.Obj {
 	}
 	if r.OverBudget {
 		o.Set("overBudget", true)
+	}
+	if r.Excluded {
+		o.Set("excluded", true)
 	}
 	return o
 }
@@ -896,7 +900,12 @@ func buildNumber(v any) (int64, bool) {
 // then falls back to the weight scale with --engine auto, every other error is returned whatever --engine
 // says.
 func FightBuffs(wow, char, metric string, fightSeconds float64, targetDelta int) (*upgrades.Consumed, error) {
-	_, plans, err := compute(wow, char, 5, false, "on", fightSeconds, targetDelta, []string{metric}, Set{})
+	return FightBuffsWithSet(wow, char, metric, fightSeconds, targetDelta, Set{})
+}
+
+// FightBuffsWithSet is FightBuffs with a Set configuration (exclusions and/or custom consumable selection).
+func FightBuffsWithSet(wow, char, metric string, fightSeconds float64, targetDelta int, set Set) (*upgrades.Consumed, error) {
+	_, plans, err := compute(wow, char, 5, false, "on", fightSeconds, targetDelta, []string{metric}, set)
 	if err != nil {
 		return nil, err
 	}
@@ -906,7 +915,9 @@ func FightBuffs(wow, char, metric string, fightSeconds float64, targetDelta int)
 		names[i] = r.Name
 	}
 	text := i18n.T("No consumable you can get now adds anything.")
-	if len(names) > 0 {
+	if p.custom && len(names) == 0 {
+		text = i18n.T("No consumables selected.")
+	} else if len(names) > 0 {
 		text = i18n.T("With consumables: {names} (+{gain:.1f} {unit}).", "names", strings.Join(names, ", "),
 			"gain", p.gain, "unit", p.unit)
 	}

@@ -1,5 +1,5 @@
 // Shared helpers, fight controls, excluded-items panel and combat model details for the Upgrades page.
-import { $, currentCharacter, esc, help, hintAttr, itemIcon, money, num, percent, quality, selectOption, state, terms, th } from '../../core.js';
+import { $, consumablePrefsKey, currentCharacter, esc, help, hintAttr, itemIcon, money, num, percent, quality, selectOption, state, terms, th } from '../../core.js';
 import { mark, t } from '../../i18n.js';
 
 export const slotTerms = (engine, unit) => terms([
@@ -198,8 +198,9 @@ export function buildFightParams(o) {
   const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
   const isWarlock = currentCharacter()?.classFile === 'WARLOCK';
   const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
+  const consKey = withConsumables ? consumablePrefsKey(state.consumablePrefs, state.char) : '';
   return {
-    cachePart: `${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${addCount}:${bossProf}:${extraBuffs}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}`,
+    cachePart: `${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${addCount}:${bossProf}:${extraBuffs}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${consKey}`,
     params: {
       profile: o.profile,
       engine: o.engine === 'mc' ? 'auto' : o.engine,

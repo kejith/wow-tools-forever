@@ -564,7 +564,7 @@ func choose(batch batchFunc, rows []*Row, healer bool) ([]*Row, *Delta, float64,
 	total, gained, paid := newDelta(), 0.0, 0.0 // paid: the health the set costs, per second
 	var pool []*Row
 	for _, r := range rows {
-		if r.Available && r.Delta.Len() > 0 && !r.Active && !r.TooCostly {
+		if r.Available && r.Delta.Len() > 0 && !r.Active && !r.TooCostly && !r.Excluded {
 			pool = append(pool, r)
 		}
 	}
@@ -628,6 +628,107 @@ func choose(batch batchFunc, rows []*Row, healer bool) ([]*Row, *Delta, float64,
 	return chosen, total, gained, nil
 }
 
+// chooseCustom evaluates a user-selected set of consumable IDs directly with the combat engine. Every
+// selected usable item whose slot is not already held by a snapshot buff stays in the set (even if its
+// marginal gain is 0), ordered by marginal contribution; slot conflicts among selected items are resolved
+// deterministically by solo gain, ownership, price and item ID.
+func chooseCustom(batch batchFunc, rows []*Row, healer bool, seconds float64, selected map[int64]bool) ([]*Row, *Delta, float64, error) {
+	cost := healthCost(healer)
+	held, err := rateAlone(batch, rows, cost)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	var picked []*Row
+	for _, r := range rows {
+		if c, ok := costPerHour(r, seconds); ok {
+			copper := pyfmt.RoundInt(c)
+			r.PerHour = &copper
+			if r.Delta.Len() > 0 && !r.Active && r.Gain > 0 {
+				r.PerGold = perGold(r.Gain, float64(copper))
+			}
+		}
+		if selected[r.ID] && !r.Active && !held.any(r.Slots) {
+			picked = append(picked, r)
+		}
+	}
+	// Resolve any slot conflicts among selected IDs deterministically (strongest solo gain first).
+	sort.SliceStable(picked, func(i, j int) bool {
+		a, b := picked[i], picked[j]
+		if a.Gain != b.Gain {
+			return a.Gain > b.Gain
+		}
+		if ao, bo := a.Owned != 0, b.Owned != 0; ao != bo {
+			return ao
+		}
+		if a.price() != b.price() {
+			return a.price() < b.price()
+		}
+		return a.ID < b.ID
+	})
+	used := held.copy()
+	var remaining []*Row
+	for _, r := range picked {
+		if used.any(r.Slots) {
+			continue
+		}
+		remaining = append(remaining, r)
+		for _, s := range r.Slots {
+			used.set(s, r.Name)
+		}
+	}
+	var chosen []*Row
+	total, gained, paid := newDelta(), 0.0, 0.0
+	for len(remaining) > 0 {
+		evals := make([]enginebundle.Eval, len(remaining))
+		for i, r := range remaining {
+			evals[i] = enginebundle.Eval{Key: strconv.FormatInt(r.ID, 10), Delta: addDelta(total, r.Delta).Map()}
+		}
+		gains, err := batch(evals, true)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		more := func(r *Row) float64 {
+			if r.Delta.Len() == 0 {
+				return 0
+			}
+			return gains[strconv.FormatInt(r.ID, 10)] - paid - cost(r) - gained
+		}
+		type key struct {
+			more  float64
+			owned bool
+			price int64
+			id    int64
+		}
+		keyOf := func(r *Row) key { return key{pyfmt.Round(more(r), 1), r.Owned != 0, -r.price(), -r.ID} }
+		greater := func(a, b key) bool {
+			if a.more != b.more {
+				return a.more > b.more
+			}
+			if a.owned != b.owned {
+				return a.owned
+			}
+			if a.price != b.price {
+				return a.price > b.price
+			}
+			return a.id > b.id
+		}
+		bestIdx := 0
+		for i := 1; i < len(remaining); i++ {
+			if greater(keyOf(remaining[i]), keyOf(remaining[bestIdx])) {
+				bestIdx = i
+			}
+		}
+		best := remaining[bestIdx]
+		adds := more(best)
+		best.Chosen, best.Adds = len(chosen)+1, pyfmt.Round(adds, 2)
+		chosen = append(chosen, best)
+		total, gained, paid = addDelta(total, best.Delta), gained+adds, paid+cost(best)
+		remaining = append(remaining[:bestIdx], remaining[bestIdx+1:]...)
+	}
+	markTaken(rows, held, used)
+	return chosen, total, gained, nil
+}
+
 // slots is a dict slot -> name.
 type slots struct{ m map[string]string }
 
@@ -665,7 +766,8 @@ type plan struct {
 	active              []string
 	rows                []*Row
 	set                 Set
-	perHour             int64   // by value: what an hour of fighting with the set costs, in copper
+	custom              bool
+	perHour             int64   // by value or custom: what an hour of fighting with the set costs, in copper
 	steps               []*step // by value: how the set was built, the buying order
 }
 
@@ -709,7 +811,10 @@ func (p *plan) Obj() *pyjson.Obj {
 		"targetDelta", p.targetDelta, "base", p.base, "value", p.value, "gain", p.gain, "gainPct", p.gainPct,
 		"cost", p.cost, "unpriced", p.unpriced, "chosen", chosen, "kinds", kindsOut, "delta", p.total.Obj(),
 		"engine", p.engine, "active", active)
-	if p.set.Value {
+	if p.custom {
+		o.Set("mode", "custom")
+		o.Set("costPerHour", p.perHour)
+	} else if p.set.Value {
 		var budget any
 		if p.set.Budget > 0 {
 			budget = pyfmt.RoundInt(p.set.Budget * copperPerGold)
@@ -752,17 +857,21 @@ func fightPlan(metric string, start starter, candidates []*Row, seconds float64,
 	rows := make([]*Row, len(candidates))
 	for i, r := range candidates {
 		c := *r
+		c.Excluded = set.Exclude[c.ID]
 		rows[i] = &c
 	}
 	eng, err := start(metric)
 	if err != nil {
 		return nil, err
 	}
+	selected, custom := set.customFor(metric)
 	var chosen []*Row
 	var total *Delta
 	var gained float64
 	var steps []*step
-	if set.Value {
+	if custom {
+		chosen, total, gained, err = chooseCustom(eng.Batch, rows, metric == "hps", seconds, selected)
+	} else if set.Value {
 		chosen, total, gained, steps, err = chooseValue(eng.Batch, rows, metric == "hps", seconds, set.Budget)
 	} else {
 		chosen, total, gained, err = choose(eng.Batch, rows, metric == "hps")
@@ -799,12 +908,12 @@ func fightPlan(metric string, start starter, candidates []*Row, seconds float64,
 			}
 			return a.ID < b.ID
 		})
-		if set.Value {
+		if !custom && set.Value {
 			byValue(mine)
 		}
 		var keep []*Row
 		for i, r := range mine {
-			if top == 0 || i < top || r.Chosen != 0 || r.Active {
+			if top == 0 || i < top || r.Chosen != 0 || r.Active || r.Excluded {
 				keep = append(keep, r)
 			}
 		}
@@ -828,7 +937,7 @@ func fightPlan(metric string, start starter, candidates []*Row, seconds float64,
 	p := &plan{metric: metric, unit: planUnits[metric], title: planTitle(metric), seconds: secondsOut,
 		targetDelta: eng.Fight.TargetDelta, base: pyfmt.Round(base, 2), value: pyfmt.Round(value, 2),
 		gain: pyfmt.Round(value-base, 2), chosen: chosen, kinds: kindsOut, total: total, engine: eng.Version,
-		rows: rows, set: set, steps: steps}
+		rows: rows, set: set, custom: custom, steps: steps}
 	if base != 0 {
 		p.gainPct = pyfmt.Round((value-base)/base*100, 1)
 	}

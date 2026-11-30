@@ -138,6 +138,11 @@ function checkCatalog(name, used, catalog, atLeast) {
   const t2 = core.nextRenderToken();
   assert.strictEqual(core.isCurrentRender(t1), false);
   assert.strictEqual(core.isCurrentRender(t2), true);
+  assert.strictEqual(core.consumablePrefsKey(null, 'Realm-Char'), '|');
+  assert.strictEqual(
+    core.consumablePrefsKey({ excludedIds: [9264, 13512], selections: { 'Realm-Char': { hps: [], dps: [18254, 20749] } } }, 'Realm-Char'),
+    '9264,13512|dps:18254,20749;hps:',
+  );
 
   // GoldPerHour dynamic categories & chart rendering (dynamic + legacy sample formats).
   const gphShared = await import('./renderer/pages/gph/shared.js');

@@ -1,7 +1,7 @@
 // Page "Rotations": what the selected character casts in which situation, from the combat engine through
 // scripts/rotations.py. A damage dealer gets the best rotation for several kinds of fights, a healer the
 // cheapest spells for several levels of incoming damage.
-import { $, DASH as dash, api, cached, content, currentCharacter, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, state, terms } from '../core.js';
+import { $, DASH as dash, api, cached, consumablePrefsKey, content, currentCharacter, ensureConsumablePrefs, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, state, terms } from '../core.js';
 import { t } from '../i18n.js';
 
 // A time in a fight: "45 s" or "2:24 min".
@@ -146,7 +146,12 @@ export async function renderRotations(token = nextRenderToken()) {
   const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
   const addCount = Number(o.adds) || 0;
   const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
-  const d = await cached(`rotations:${state.char}:${o.fight}:${o.target}:${o.raidBuffs}:${o.worldBuffs}:${o.movement}:${addCount}:${extraBuffs}:${petOpt}:${o.healer}:${o.consumables}`, () => api.bridge('rotations', {
+  if (o.consumables) {
+    await ensureConsumablePrefs();
+    if (!isCurrentRender(token)) return;
+  }
+  const consKey = o.consumables ? consumablePrefsKey(state.consumablePrefs, state.char) : '';
+  const d = await cached(`rotations:${state.char}:${o.fight}:${o.target}:${o.raidBuffs}:${o.worldBuffs}:${o.movement}:${addCount}:${extraBuffs}:${petOpt}:${o.healer}:${o.consumables}:${consKey}`, () => api.bridge('rotations', {
     char: state.char, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
     raidBuffs: o.raidBuffs === 'none' ? '' : o.raidBuffs, worldBuffs: o.worldBuffs,
     movement: Number(o.movement) || 0, adds: addCount, addUptime: addCount > 0 ? 30 : 0,

@@ -39,6 +39,12 @@
     includeItem: (itemId) => call('IncludeItem', Number(itemId) || 0),
     resetExcludedItems: () => call('ResetExcludedItems'),
     setCategoryExcluded: (category, excluded) => call('SetCategoryExcluded', String(category ?? ''), Boolean(excluded)),
+    getConsumablePrefs: () => call('GetConsumablePrefs'),
+    excludeConsumable: (itemId) => call('ExcludeConsumable', Number(itemId) || 0),
+    includeConsumable: (itemId) => call('IncludeConsumable', Number(itemId) || 0),
+    resetExcludedConsumables: () => call('ResetExcludedConsumables'),
+    setConsumableSelection: (charKey, metric, itemIds) => call('SetConsumableSelection', String(charKey ?? ''), String(metric ?? ''), Array.isArray(itemIds) ? itemIds.map((n) => Number(n) || 0) : []),
+    clearConsumableSelection: (charKey, metric) => call('ClearConsumableSelection', String(charKey ?? ''), String(metric ?? '')),
     onDataChanged: on('data-changed'),
   };
 })();

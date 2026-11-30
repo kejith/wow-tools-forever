@@ -1,6 +1,6 @@
 // Page "Upgrades": two tabs — "AH upgrades" (auction house & owned gear against equipped gear)
 // and "BiS list" (top N best-in-slot items per equipment slot, filterable by source category & level).
-import { api, content, isCurrentRender, loadStatus, nextRenderToken, saveView, setTabs, state } from '../core.js';
+import { api, content, ensureConsumablePrefs, isCurrentRender, loadStatus, nextRenderToken, saveView, setTabs, state } from '../core.js';
 import { t } from '../i18n.js';
 import { BIS_SOURCE_DEFS, emptyFilters } from './upgrades/shared.js';
 import { renderAHTab } from './upgrades/ah.js';
@@ -17,6 +17,8 @@ export async function renderUpgrades(token = nextRenderToken()) {
     }
     if (!isCurrentRender(token)) return;
   }
+  await ensureConsumablePrefs();
+  if (!isCurrentRender(token)) return;
   const o = state.upgrades;
   const activeTab = o.tab === 'bis' ? 'bis' : 'ah';
   setTabs([

@@ -16,6 +16,8 @@ export const state = {
   marketSync: null, // community AH price sync state (api.marketSyncState(), api.onMarketSync)
   itemFilters: null, // persisted item/category exclusions (api.getItemFilters())
   excludedPanelOpen: false,
+  consumablePrefs: null, // persisted consumable exclusions & custom selections (api.getConsumablePrefs())
+  excludedConsumablesPanelOpen: false,
   cache: new Map(),
   lastLoad: null,
   writs: { top: 3, ownedAtAhPrice: false, tab: 'writs' },
@@ -421,6 +423,27 @@ export async function cached(key, fn) {
   const result = await state.cache.get(key);
   if (result && result.error) state.cache.delete(key); // retry next time
   return result;
+}
+
+export const emptyConsumablePrefs = () => ({ excludedIds: [], excludedItems: [], selections: {} });
+
+export async function ensureConsumablePrefs() {
+  if (!state.consumablePrefs) {
+    try {
+      state.consumablePrefs = (await api.getConsumablePrefs()) || emptyConsumablePrefs();
+    } catch {
+      state.consumablePrefs = emptyConsumablePrefs();
+    }
+  }
+  return state.consumablePrefs;
+}
+
+export function consumablePrefsKey(prefs, char) {
+  const p = prefs || emptyConsumablePrefs();
+  const excl = (p.excludedIds || []).join(',');
+  const charSel = (char && p.selections?.[char]) || {};
+  const metrics = Object.keys(charSel).sort().map((m) => `${m}:${(charSel[m] || []).join(',')}`).join(';');
+  return `${excl}|${metrics}`;
 }
 
 export async function loadStatus() {
