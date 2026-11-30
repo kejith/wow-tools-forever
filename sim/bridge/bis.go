@@ -34,6 +34,7 @@ func bisCmd(a *Args) (*pyjson.Obj, error) {
 		AddCount:       a.Adds,
 		AddUptimePct:   a.AddUptime,
 		HasHealer:      a.Healer,
+		Spec:           a.Spec,
 		Metric:         a.Metric,
 		Method:         a.Method,
 		Iterations:     a.Iterations,

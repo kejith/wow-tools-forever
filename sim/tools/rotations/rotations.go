@@ -82,8 +82,11 @@ var rules = map[string]string{
 	"filler":    i18n.Mark("fills the rest of the time"),
 	"recover":  i18n.Mark("when the health is too low to trade for mana and the mana is running out (first after {time})"),
 	"lifetap":  i18n.Mark("as soon as the health bar is full and the mana has room for it, and when the mana is gone"),
-	"mana":     i18n.Mark("when mana is missing and the health allows it"),
-	"wand":     i18n.Mark("when the mana is gone (first after {time})"),
+	"mana":       i18n.Mark("when mana is missing and the health allows it"),
+	"wand":       i18n.Mark("when the mana is gone (first after {time})"),
+	"autoattack": i18n.Mark("swings continuously between abilities"),
+	"autoshot":   i18n.Mark("fires continuously between abilities"),
+	"pet":        i18n.Mark("attacks continuously alongside you"),
 	"burn": i18n.Mark("once the spells above are up, while your health is above {floor:.0f}%: it costs you {health:.0f} " +
 		"health per second"),
 }
@@ -485,8 +488,17 @@ func SituationOut(s run.Situation, label Labeler, unit string) Situation {
 	}
 	steps := make([]Step, 0, len(s.Steps))
 	for i, st := range s.Steps {
-		text := i18n.T("Wand")
-		if st.Kind != "wand" {
+		var text string
+		switch st.Kind {
+		case "wand":
+			text = i18n.T("Wand")
+		case "autoattack":
+			text = i18n.T("Auto Attack")
+		case "autoshot":
+			text = i18n.T("Auto Shot")
+		case "pet":
+			text = i18n.T("Pet")
+		default:
 			text = label(st.SpellID, st.Name, st.Rank)
 		}
 		// The played fight names Life Tap and the wand by their kind, every other action by its spell.
@@ -561,6 +573,7 @@ func SituationOut(s run.Situation, label Labeler, unit string) Situation {
 type Setup struct {
 	C     *sv.Table
 	Fight engine.Fight
+	Spec  string // optional spec override ("" = detect from talents)
 	// Start starts the engine for a metric; seconds 0 keeps the fight's length, buffs may be nil.
 	Start func(metric string, seconds float64, buffs map[string]float64) (*enginebundle.Engine, error)
 }
@@ -616,7 +629,8 @@ func Character(wow, char string, fightSeconds float64, targetDelta int, killsPer
 		if seconds != 0 {
 			f.Seconds = seconds
 		}
-		return enginebundle.Start(c, totals["mp5"], totals["hp5"], f, metric, lifeTap, enginebundle.Options{Buffs: buffs})
+		return enginebundle.Start(c, totals["mp5"], totals["hp5"], f, metric, lifeTap,
+			enginebundle.Options{Spec: setup.Spec, Buffs: buffs})
 	}
 	return setup, nil
 }
@@ -652,6 +666,7 @@ func Class(ch *sv.Table) string {
 // fight), and the guide names the set.
 // FightOpts holds optional encounter modifiers (raid buffs/debuffs, world buffs, movement, pet, group healer, target count).
 type FightOpts struct {
+	Spec         string
 	RaidPreset   string
 	WorldBuffs   bool
 	MovementPct  float64
@@ -708,12 +723,14 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 		return nil, err
 	}
 	opts.Apply(&setup.Fight)
+	setup.Spec = opts.Spec
 	c := setup.C
 	ch := c.Tab("character")
 	classFile := ch.Str("classFile")
+	spec := enginebundle.ResolveSpec(c, opts.Spec)
 
 	// The spec's own metric first; the time-to-OOM metric has no guide of its own.
-	first := enginebundle.DefaultMetric(classFile, enginebundle.SpecOf(c))
+	first := enginebundle.DefaultMetric(classFile, spec)
 	var metrics []string
 	for _, m := range enginebundle.Metrics[classFile] {
 		if _, ok := guides[m]; ok {
@@ -783,7 +800,7 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 		return nil, fmt.Errorf("%s", i18n.T("The combat engine has no rotation guide for this character."))
 	}
 	return pyjson.New("name", Name(ch, char), "level", Level(ch), "class", Class(ch), "classFile", classFile,
-		"spec", enginebundle.SpecOf(c), "guides", out,
+		"spec", spec, "guides", out,
 		"engine", pyjson.New("version", version, "spellbookSource", source),
 		"fight", pyjson.New("seconds", fightSeconds, "targetDelta", setup.Fight.TargetDelta)), nil
 }

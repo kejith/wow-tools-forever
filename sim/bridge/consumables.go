@@ -15,6 +15,7 @@ func consumableSet(a *Args) consumables.Set {
 		Value:  a.Set == "value",
 		Budget: a.Budget,
 		Custom: a.Set == "custom",
+		Spec:   a.Spec,
 	}
 	if len(a.ExcludeConsumables) > 0 {
 		set.Exclude = make(map[int64]bool, len(a.ExcludeConsumables))

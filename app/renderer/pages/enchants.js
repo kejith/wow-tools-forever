@@ -1,11 +1,12 @@
 // Section "Enchants" of the Character page: permanent enchant recommendations per equipped slot,
 // rated by the combat engine as net gain over the currently active enchant, with reagent/item costs
 // from the AH and vendor prices.
-import { api, cached, esc, help, hintAttr, itemIcon, money, moneyText, num, quality, signed, terms, th, tipAttr } from '../core.js';
+import { activeSpec, api, cached, currentCharacter, esc, help, hintAttr, itemIcon, money, moneyText, num, quality, signed, specSelectControl, terms, th, tipAttr } from '../core.js';
 import { t } from '../i18n.js';
 
 export function loadEnchants(char) {
-  return cached(`enchants:${char}`, () => api.bridge('enchants', { char, top: 5 }));
+  const spec = activeSpec(char);
+  return cached(`enchants:${char}:${spec}`, () => api.bridge('enchants', { char, spec, top: 5 }));
 }
 
 
@@ -94,5 +95,6 @@ export function enchantsSection(d) {
       <div>${table}${specials}</div></div>`;
   }).join('');
 
-  return `${summary}${slotsHtml || `<div class="notice section">${esc(t('No enchantable items equipped.'))}</div>`}`;
+  const specCtrl = specSelectControl('ench-spec', currentCharacter()?.classFile, activeSpec());
+  return `${specCtrl ? `<div class="controls">${specCtrl}</div>` : ''}${summary}${slotsHtml || `<div class="notice section">${esc(t('No enchantable items equipped.'))}</div>`}`;
 }

@@ -341,6 +341,10 @@ func casterSchoolWeights(classFile, spec string) ([]Weight, string, string) {
 
 // isPhysicalRole reports whether the character relies on weapon hits (melee/ranged/tank).
 func isPhysicalRole(char *sv.Table) bool {
-	r := enginebundle.RoleForChar(char)
+	return isPhysicalRoleForSpec(char, "")
+}
+
+func isPhysicalRoleForSpec(char *sv.Table, spec string) bool {
+	r := enginebundle.RoleForSpec(char, spec)
 	return r == "melee" || r == "ranged" || r == "tank"
 }

@@ -31,6 +31,25 @@ func Prepare(cat *catalog.Catalog) {
 	cat.PrepareOnce(prepare)
 }
 
+var searingRanks = map[int]struct {
+	bp    float64
+	durMs int
+}{
+	3599:  {10, 30000}, // Rank 1 (bolt 3606)
+	6363:  {15, 35000}, // Rank 2 (bolt 6350)
+	6364:  {22, 40000}, // Rank 3 (bolt 6351)
+	6365:  {30, 45000}, // Rank 4 (bolt 6352)
+	10437: {39, 50000}, // Rank 5 (bolt 10435)
+	10438: {47, 55000}, // Rank 6 (bolt 10436)
+}
+
+var magmaRanks = map[int]float64{
+	8190:  20, // Rank 1 (pulse 8187)
+	10585: 35, // Rank 2 (pulse 10579)
+	10586: 52, // Rank 3 (pulse 10580)
+	10587: 73, // Rank 4 (pulse 10581)
+}
+
 func prepare(cat *catalog.Catalog) {
 	for _, id := range cat.Chains[Stormstrike] {
 		if sp := cat.Spells[id]; sp != nil {
@@ -49,31 +68,34 @@ func prepare(cat *catalog.Catalog) {
 	}
 	for _, id := range cat.Chains[SearingTotem] {
 		if sp := cat.Spells[id]; sp != nil && sp.Periodic == nil {
-			// Searing Totem fires a Fire bolt every 2.2 s for 55 s (level-scaled).
-			lvl := sp.Levels.Spell
-			if lvl <= 0 {
-				lvl = 10
-			}
+			// Searing Totem fires a Fire bolt every 2.0 s (DB2 bolt spells 3606..10436: Coeff 0.017).
 			sp.School = engine.Fire
+			bp := float64(sp.Levels.Spell)*0.75 + 2.5
+			if r, ok := searingRanks[id]; ok {
+				bp = r.bp
+				if sp.DurationMs <= 0 {
+					sp.DurationMs = r.durMs
+				}
+			}
 			if sp.DurationMs <= 0 {
 				sp.DurationMs = 55000
 			}
-			sp.Periodic = &engine.Effect{BP: float64(lvl)*0.95 + 6, PeriodMs: 2200, Coeff: 0.167, Crits: true}
+			sp.Periodic = &engine.Effect{BP: bp, PeriodMs: 2000, Coeff: 0.017, Crits: true}
 		}
 	}
 	for _, id := range cat.Chains[MagmaTotem] {
 		if sp := cat.Spells[id]; sp != nil && sp.Periodic == nil {
-			// Magma Totem pulses AoE Fire damage every 2 s for 20 s.
-			lvl := sp.Levels.Spell
-			if lvl <= 0 {
-				lvl = 26
-			}
+			// Magma Totem pulses AoE Fire damage every 2.0 s for 20 s (DB2 pulse spells 8187..10581: Coeff 0.033).
 			sp.School = engine.Fire
 			sp.Area = true
 			if sp.DurationMs <= 0 {
 				sp.DurationMs = 20000
 			}
-			sp.Periodic = &engine.Effect{BP: float64(lvl)*1.25 + 10, PeriodMs: 2000, Coeff: 0.10, Crits: true}
+			bp := float64(sp.Levels.Spell)*1.25 + 10
+			if v, ok := magmaRanks[id]; ok {
+				bp = v
+			}
+			sp.Periodic = &engine.Effect{BP: bp, PeriodMs: 2000, Coeff: 0.033, Crits: true}
 		}
 	}
 }

@@ -144,6 +144,24 @@ function checkCatalog(name, used, catalog, atLeast) {
     '9264,13512|dps:18254,20749;hps:',
   );
 
+  // Per-character spec override helpers (with cross-class validation).
+  core.state.status = {
+    characters: [
+      { key: 'R-Shaman', classFile: 'SHAMAN' },
+      { key: 'R-Lock', classFile: 'WARLOCK' },
+    ],
+  };
+  core.state.char = 'R-Shaman';
+  assert.strictEqual(core.activeSpec(), '');
+  core.setActiveSpec('enhancement');
+  assert.strictEqual(core.activeSpec(), 'enhancement');
+  assert.strictEqual(core.activeSpec('R-Lock', 'WARLOCK'), '');
+  core.state.specByChar['R-Lock'] = 'enhancement'; // invalid for warlock -> ignored
+  assert.strictEqual(core.activeSpec('R-Lock', 'WARLOCK'), '');
+  assert.ok(core.specSelectControl('test-spec', 'SHAMAN', 'enhancement').includes('value="enhancement" selected'));
+  core.setActiveSpec('');
+  assert.strictEqual(core.activeSpec(), '');
+
   // GoldPerHour dynamic categories & chart rendering (dynamic + legacy sample formats).
   const gphShared = await import('./renderer/pages/gph/shared.js');
   assert.deepStrictEqual(

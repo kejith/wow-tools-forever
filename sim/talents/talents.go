@@ -63,6 +63,7 @@ const (
 	auraModBlockValue      = 274
 	auraModCritAll         = 290
 	auraModMeleeRangedHste = 342
+	auraModAPOfStat        = 598
 	auraModBonusArmor      = 674
 )
 
@@ -239,13 +240,22 @@ func decodeAura(mods *engine.Mods, info *Info, a catalog.Aura, v float64) {
 		}
 		info.set(StatusSheet, "sheet")
 	case auraSpellDamageOfStat:
-		if a.Misc1 == 4 { // spirit
+		if a.Misc1 == 3 { // intellect (e.g. Mental Quickness)
+			mods.SPPerInt += v / 100
+		} else if a.Misc1 == 4 { // spirit (e.g. Spiritual Guidance)
 			mods.SPPerSpirit += v / 100
 		}
 		info.set(StatusSheet, "sheet")
 	case auraSpellHealingOfStat:
-		if a.Misc0 == 4 { // spirit
+		if a.Misc0 == 3 { // intellect
+			mods.HealPerInt += v / 100
+		} else if a.Misc0 == 4 { // spirit
 			mods.HealPerSpirit += v / 100
+		}
+		info.set(StatusSheet, "sheet")
+	case auraModAPOfStat:
+		if a.Misc0 == 3 { // intellect (e.g. Mental Dexterity)
+			mods.APPerInt += v / 100
 		}
 		info.set(StatusSheet, "sheet")
 	case auraModDamageDone, auraModStat, auraModHealth, auraModPower, auraModCrit, auraModSpellHit, auraModHit,

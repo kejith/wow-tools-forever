@@ -1,6 +1,6 @@
 // Page "Character": the character window as in the game (gear left and right, weapons below, stats in the
 // middle), with tabs for Damage, Healing and Consumables so each view stays focused.
-import { $, DASH, ago, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, setTabs, state, tipAttr } from '../core.js';
+import { $, DASH, activeSpec, ago, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, setActiveSpec, setTabs, state, tipAttr } from '../core.js';
 import { mark, t } from '../i18n.js';
 import { consumablesSection, loadConsumables } from './consumables.js';
 import { damageSection } from './damage.js';
@@ -222,6 +222,7 @@ export async function renderCharacter(token = nextRenderToken()) {
   // The heal table, the damage analysis, the enchants and the consumables take a few engine runs each: the page stands,
   // the sections follow.
   const char = state.char;
+  const spec = activeSpec(char, c.classFile);
   const fill = async (selector, load, html) => {
     const r = await load();
     const box = $(selector);
@@ -229,8 +230,30 @@ export async function renderCharacter(token = nextRenderToken()) {
   };
   await Promise.all([
     d.heals ? fill('#c-heal', () => cached(`healing:${char}`, () => api.bridge('healing', { char })), healingSection) : null,
-    d.deals ? fill('#c-dmg', () => cached(`damage:${char}`, () => api.bridge('damage', { char })), damageSection) : null,
+    d.deals ? fill('#c-dmg', () => cached(`damage:${char}:${spec}`, () => api.bridge('damage', { char, spec })), damageSection) : null,
     fill('#c-ench', () => loadEnchants(char), enchantsSection),
     fill('#c-cons', () => loadConsumables(char), consumablesSection),
   ]);
 }
+
+content.addEventListener('change', async (e) => {
+  if (state.page !== 'character') return;
+  if (e.target.id !== 'dmg-spec' && e.target.id !== 'ench-spec') return;
+  const char = state.char;
+  const spec = e.target.value;
+  setActiveSpec(spec, char);
+  const reload = async (selector, msg, load, html) => {
+    const box = $(selector);
+    if (!box) return;
+    box.innerHTML = loading(msg);
+    const r = await load();
+    if (state.char === char && state.page === 'character' && $(selector) === box) {
+      box.innerHTML = r.error ? errorBox(r.error) : html(r);
+    }
+  };
+  await Promise.all([
+    reload('#c-dmg', t('Playing the fights and computing every damage spell …'), () => cached(`damage:${char}:${spec}`, () => api.bridge('damage', { char, spec })), damageSection),
+    reload('#c-ench', t('Rating permanent enchants per slot …'), () => loadEnchants(char), enchantsSection),
+    reload('#c-cons', t('Rating the consumables for a fight …'), () => loadConsumables(char), consumablesSection),
+  ]);
+});

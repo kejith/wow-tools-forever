@@ -206,7 +206,7 @@ func TestActiveWeaponEnchantMarksOilActive(t *testing.T) {
 		madeBy:    map[int64]int64{},
 		profNames: map[int64]any{},
 	}
-	rows := fightCandidates(c, cat, x, 60)
+	rows := fightCandidates(c, cat, x, 60, "")
 	var oil *Row
 	for _, r := range rows {
 		if r.ID == 69 {

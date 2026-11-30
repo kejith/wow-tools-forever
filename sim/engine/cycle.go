@@ -1049,7 +1049,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if petDPS > 0 {
 		m.Breakdown = append(m.Breakdown, Row{Label: "Pet", Kind: "pet", Value: petDPS})
 	}
-	if wandFraction > 0.0005 && !usesRage && !usesEnergy {
+	if wandFraction > 0.0005 && !usesRage && !usesEnergy && (wandDPS > 0 || (autoAtkDPS == 0 && autoShotDPS == 0)) {
 		// The wand is damage: in a healing breakdown the row only says how
 		// much of the fight is left without mana.
 		wandValue := wandDPS * wandFraction

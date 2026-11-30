@@ -14,6 +14,7 @@ func enchantsCmd(a *Args) (*pyjson.Obj, error) {
 		FightSeconds:   a.FightSeconds,
 		TargetDelta:    a.TargetDelta,
 		KillsPerMinute: a.KillsPerMinute,
+		Spec:           a.Spec,
 		Metric:         a.Metric,
 		Profile:        a.Profile,
 	})

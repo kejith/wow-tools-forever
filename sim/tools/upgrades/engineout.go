@@ -45,6 +45,9 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 	rows := []any{}
 	for _, row := range b.Breakdown {
 		note := i18n.T("{share:.1f}% of the fight time", "share", row.SharePct)
+		if row.SharePct == 0 && (row.Kind == "autoattack" || row.Kind == "autoshot" || row.Kind == "pet") {
+			note = i18n.T("runs continuously")
+		}
 		if row.Kind == "lifetap" || row.Kind == "mana" {
 			note = i18n.T("{n:.1f} casts per minute", "n", row.PerMin) + ", " + note
 			if row.ManaGain != 0 {
@@ -69,8 +72,15 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 			name = row.Kind
 		}
 		text := label(row.SpellID, name, row.Rank)
-		if row.Kind == "wand" {
+		switch row.Kind {
+		case "wand":
 			text = i18n.T("Wand")
+		case "autoattack":
+			text = i18n.T("Auto Attack")
+		case "autoshot":
+			text = i18n.T("Auto Shot")
+		case "pet":
+			text = i18n.T("Pet")
 		}
 		rows = append(rows, pyjson.New("label", text, "weight", pyfmt.Round(row.Value, 1), "note", note))
 	}
@@ -132,7 +142,7 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 	out := pyjson.New("version", eng.Version, "metric", metric, "value", value,
 		"ttoomSeconds", floatOrNil(b.TTOOMSec), "spellbookSource", eng.SpellbookSource,
 		"manaSpentPs", b.ManaSpentPS, "manaBudgetPs", b.ManaBudgetPS, "fight", FightObj(fight),
-		"metrics", metrics, "spec", enginebundle.SpecOf(c), "mc", mc, "selfHealPs", zeroNil(b.SelfHealPS),
+		"metrics", metrics, "spec", enginebundle.ResolveSpec(c, o.Spec), "mc", mc, "selfHealPs", zeroNil(b.SelfHealPS),
 		// a talent that needs killing blows: the window then offers "kills per minute"
 		"killBuff", killBuff, "coverage", coverageOut(eng.Coverage, c, unit, label, tracker))
 	if tk := b.Tank; tk != nil {

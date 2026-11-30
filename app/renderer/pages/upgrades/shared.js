@@ -1,5 +1,5 @@
 // Shared helpers, fight controls, excluded-items panel and combat model details for the Upgrades page.
-import { $, consumablePrefsKey, currentCharacter, esc, help, hintAttr, itemIcon, money, num, percent, quality, selectOption, state, terms, th } from '../../core.js';
+import { $, activeSpec, consumablePrefsKey, currentCharacter, esc, help, hintAttr, itemIcon, money, num, percent, quality, selectOption, setActiveSpec, specSelectControl, state, terms, th } from '../../core.js';
 import { mark, t } from '../../i18n.js';
 
 export const slotTerms = (engine, unit) => terms([
@@ -150,9 +150,10 @@ export function renderModelDetails(d, eng) {
 }
 
 export function buildFightControls(o, prefix) {
+  const specCtrl = specSelectControl(`${prefix}-spec`);
   return o.engine === 'off'
-    ? `<label>${esc(t('Scale'))}<select id="${prefix}-profile">${selectOption('', t('automatic'), o.profile)}${selectOption('leveling', t('Leveling'), o.profile)}${selectOption('dungeon', t('Dungeon/raid'), o.profile)}</select></label>`
-    : `<label><span class="label">${esc(t('Fight length (s)'))} ${help(esc(t('The combat model computes DPS over a fight of this length. A longer fight makes mana, regeneration and Life Tap matter more.')))}</span>
+    ? `${specCtrl}<label>${esc(t('Scale'))}<select id="${prefix}-profile">${selectOption('', t('automatic'), o.profile)}${selectOption('leveling', t('Leveling'), o.profile)}${selectOption('dungeon', t('Dungeon/raid'), o.profile)}</select></label>`
+    : `${specCtrl}<label><span class="label">${esc(t('Fight length (s)'))} ${help(esc(t('The combat model computes DPS over a fight of this length. A longer fight makes mana, regeneration and Life Tap matter more.')))}</span>
         <input type="number" id="${prefix}-fight" min="10" max="600" step="10" value="${o.fight}"></label>
       <label>${esc(t('Enemy level'))}<select id="${prefix}-target">${selectOption('', t('automatic (+2/+3)'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
       <label>${esc(t('Targets'))}<select id="${prefix}-targets">${[1, 3, 5, 8].map((n) => selectOption(String(n), String(n), String(o.targets || '1'))).join('')}</select></label>
@@ -171,6 +172,7 @@ export function buildFightControls(o, prefix) {
 
 export function bindFightControls(o, prefix, onChange) {
   const bind = (id, field, parse) => { const el = $(id); if (el) el.addEventListener('change', (e) => { o[field] = parse(e.target.value); onChange(); }); };
+  $(`#${prefix}-spec`)?.addEventListener('change', (e) => { setActiveSpec(e.target.value); onChange(); });
   bind(`#${prefix}-engine`, 'engine', (v) => v);
   bind(`#${prefix}-profile`, 'profile', (v) => v);
   bind(`#${prefix}-fight`, 'fight', (v) => Math.min(600, Math.max(10, Number(v) || 60)));
@@ -198,10 +200,12 @@ export function buildFightParams(o) {
   const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
   const isWarlock = currentCharacter()?.classFile === 'WARLOCK';
   const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
+  const spec = activeSpec();
   const consKey = withConsumables ? consumablePrefsKey(state.consumablePrefs, state.char) : '';
   return {
-    cachePart: `${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${addCount}:${bossProf}:${extraBuffs}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${consKey}`,
+    cachePart: `${spec}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${addCount}:${bossProf}:${extraBuffs}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${consKey}`,
     params: {
+      spec,
       profile: o.profile,
       engine: o.engine === 'mc' ? 'auto' : o.engine,
       method: o.engine === 'mc' ? 'montecarlo' : '',

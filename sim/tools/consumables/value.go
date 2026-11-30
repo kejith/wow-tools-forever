@@ -20,6 +20,7 @@ type Set struct {
 	Custom         bool                      // use Selected item IDs directly instead of optimizing
 	Selected       map[int64]bool            // with Custom: item IDs toggled on by the user
 	CustomByMetric map[string]map[int64]bool // optional per-metric custom selections (overrides optimal for those metrics)
+	Spec           string                    // optional spec slug override ("" = detect from talents)
 }
 
 func (s Set) customFor(metric string) (map[int64]bool, bool) {

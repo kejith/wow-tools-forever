@@ -307,6 +307,7 @@ func (e *Engine) DamageTable() (*run.DamageTable, []run.Situation, error) {
 type Options struct {
 	Method     string
 	Iterations int
+	Spec       string             // optional spec slug override ("" = detect from talents)
 	Buffs      map[string]float64 // a stat delta in the engine's keys that every number is to include
 	CacheDir   string             // default tables.CacheDir()
 }
@@ -337,7 +338,7 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 	opt Options) (*Engine, error) {
 	ch := c.Tab("character")
 	st := ch.Tab("stats")
-	spec := SpecOf(c)
+	spec := ResolveSpec(c, opt.Spec)
 	if metric == "" {
 		metric = DefaultMetric(ch.Str("classFile"), spec)
 	}
@@ -493,7 +494,10 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 	return &Engine{Input: in, Fight: fight, TrinketCat: trinketCat}, nil
 }
 
-var wandSpeedRe = regexp.MustCompile(`(?:Speed|Tempo)\s+([0-9]+[.,][0-9]+)`)
+var (
+	wandSpeedRe   = regexp.MustCompile(`(?:Speed|Tempo)\s+([0-9]+[.,][0-9]+)`)
+	weaponRangeRe = regexp.MustCompile(`([0-9]+)\s*[-–]\s*([0-9]+)\s*(?:Damage|Schaden)`)
+)
 
 func parseWandSpeed(wand *sv.Table) float64 {
 	if wand == nil {
@@ -513,20 +517,72 @@ func parseWandSpeed(wand *sv.Table) float64 {
 	return 0
 }
 
+func parseWeaponRange(wep *sv.Table) (minDmg, maxDmg float64) {
+	if wep == nil {
+		return 0, 0
+	}
+	for _, line := range wep.Tab("tooltip").List() {
+		s, ok := line.(string)
+		if !ok {
+			continue
+		}
+		if m := weaponRangeRe.FindStringSubmatch(s); m != nil {
+			lo, err1 := strconv.ParseFloat(m[1], 64)
+			hi, err2 := strconv.ParseFloat(m[2], 64)
+			if err1 == nil && err2 == nil && hi > 0 {
+				return lo, hi
+			}
+		}
+	}
+	return 0, 0
+}
+
 func weaponFromSlot(c *sv.Table, slotID int64) engine.Weapon {
 	for _, e := range c.Tab("equipment").Tables() {
 		if slot, _ := e.Num("slot"); int64(slot) == slotID {
 			dps, _ := e.Tab("stats").Num("ITEM_MOD_DAMAGE_PER_SECOND_SHORT")
 			spd := parseWandSpeed(e)
-			if dps > 0 {
+			lo, hi := parseWeaponRange(e)
+			if dps > 0 || hi > 0 {
 				if spd <= 0 {
 					spd = 2.4
 				}
-				return engine.Weapon{DPS: dps, Speed: spd, Min: dps * spd * 0.85, Max: dps * spd * 1.15}
+				if hi <= 0 {
+					lo, hi = dps*spd*0.85, dps*spd*1.15
+				}
+				if dps <= 0 {
+					dps = (lo + hi) / 2 / spd
+				}
+				return engine.Weapon{DPS: dps, Speed: spd, Min: lo, Max: hi}
 			}
 		}
 	}
 	return engine.Weapon{}
+}
+
+// fallbackSheetWeapon derives base (unhasted, pre-AP) weapon stats from character sheet
+// UnitDamage / UnitAttackSpeed when the equipped item stats are unavailable.
+func fallbackSheetWeapon(st *sv.Table, spdKey, dmgKey string, ap, hastePct, ohMult float64) engine.Weapon {
+	spd := num(st, spdKey)
+	dmg := st.Tab(dmgKey)
+	if spd <= 0 || dmg == nil || num(dmg, "max") <= 0 {
+		return engine.Weapon{}
+	}
+	haste := 1 + hastePct/100
+	if haste <= 0 {
+		haste = 1
+	}
+	baseSpd := spd * haste
+	apBonus := ap / 14.0 * baseSpd * ohMult
+	lo := num(dmg, "min") - apBonus
+	hi := num(dmg, "max") - apBonus
+	if lo < 1 {
+		lo = 1
+	}
+	if hi < lo {
+		hi = lo
+	}
+	return engine.Weapon{Min: lo, Max: hi, Speed: baseSpd, DPS: (lo + hi) / 2 / baseSpd}
 }
 
 func physicalWeapons(c, ch, st *sv.Table, classFile string) (mh, oh, ranged engine.Weapon, petDPS float64) {
@@ -534,35 +590,19 @@ func physicalWeapons(c, ch, st *sv.Table, classFile string) (mh, oh, ranged engi
 	if classFile == "WARLOCK" || classFile == "PRIEST" || classFile == "MAGE" {
 		return mh, oh, ranged, 0
 	}
+	meleeAP := num(st, "attackPower")
+	meleeHaste := num(st, "meleeHaste")
 	mh = weaponFromSlot(c, 16)
-	if spd := num(st, "meleeSpeed"); spd > 0 {
-		mh.Speed = spd
-	}
-	if dmg := st.Tab("meleeDamage"); dmg != nil && num(dmg, "max") > 0 {
-		mh.Min, mh.Max = num(dmg, "min"), num(dmg, "max")
-		if mh.Speed > 0 {
-			mh.DPS = (mh.Min + mh.Max) / 2 / mh.Speed
-		}
+	if mh.DPS <= 0 {
+		mh = fallbackSheetWeapon(st, "meleeSpeed", "meleeDamage", meleeAP, meleeHaste, 1.0)
 	}
 	oh = weaponFromSlot(c, 17)
-	if spd := num(st, "offhandSpeed"); spd > 0 {
-		oh.Speed = spd
-	}
-	if dmg := st.Tab("offhandDamage"); dmg != nil && num(dmg, "max") > 0 {
-		oh.Min, oh.Max = num(dmg, "min"), num(dmg, "max")
-		if oh.Speed > 0 {
-			oh.DPS = (oh.Min + oh.Max) / 2 / oh.Speed
-		}
+	if oh.DPS <= 0 && num(st, "offhandSpeed") > 0 {
+		oh = fallbackSheetWeapon(st, "offhandSpeed", "offhandDamage", meleeAP, meleeHaste, 0.5)
 	}
 	ranged = weaponFromSlot(c, 18)
-	if spd := num(st, "rangedSpeed"); spd > 0 {
-		ranged.Speed = spd
-	}
-	if dmg := st.Tab("rangedDamage"); dmg != nil && num(dmg, "max") > 0 {
-		ranged.Min, ranged.Max = num(dmg, "min"), num(dmg, "max")
-		if ranged.Speed > 0 {
-			ranged.DPS = (ranged.Min + ranged.Max) / 2 / ranged.Speed
-		}
+	if ranged.DPS <= 0 && classFile == "HUNTER" {
+		ranged = fallbackSheetWeapon(st, "rangedSpeed", "rangedDamage", num(st, "rangedAttackPower"), num(st, "rangedHaste"), 1.0)
 	}
 	if pet := ch.Tab("pet"); pet != nil {
 		spd := num(pet, "speed")

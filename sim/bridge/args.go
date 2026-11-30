@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/kejith/wow-tools-forever/sim/internal/game"
+	"github.com/kejith/wow-tools-forever/sim/tools/enginebundle"
 	"github.com/kejith/wow-tools-forever/sim/tools/upgrades"
 )
 
@@ -110,6 +111,7 @@ type Args struct {
 	Adds              int
 	AddUptime         float64
 	Healer            bool
+	Spec              string
 	Metric            string
 	Method            string
 	Iterations        int
@@ -181,6 +183,7 @@ func ParseArgs(argv []string) (*Args, error) {
 	fs.IntVar(&a.Adds, "adds", 0, "")
 	fs.Float64Var(&a.AddUptime, "add-uptime", 0, "")
 	fs.BoolVar(&a.Healer, "healer", false, "")
+	fs.StringVar(&a.Spec, "spec", "", "")
 	fs.StringVar(&a.Metric, "metric", "", "")
 	fs.StringVar(&a.Method, "method", "", "")
 	fs.IntVar(&a.Iterations, "iterations", 0, "")
@@ -216,6 +219,18 @@ func ParseArgs(argv []string) (*Args, error) {
 		}
 		if !ok {
 			return nil, fmt.Errorf("argument --%s: invalid choice: %q", name, v)
+		}
+	}
+	if a.Spec != "" {
+		ok := false
+		for _, s := range enginebundle.AllSpecs() {
+			if s == a.Spec {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return nil, fmt.Errorf("argument --spec: invalid choice: %q", a.Spec)
 		}
 	}
 	for _, cat := range a.ExcludeCategories {

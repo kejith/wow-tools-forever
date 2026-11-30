@@ -1,6 +1,6 @@
 // Shared parts of the page: state, formatting, item tooltips, item icons and the data every page needs.
 // Plain DOM, no framework; all data comes from window.wow (wails.js).
-import { language, locale, t } from './i18n.js';
+import { language, locale, mark, t } from './i18n.js';
 
 export const api = window.wow;
 
@@ -34,6 +34,7 @@ export const state = {
   rotations: { fight: 60, target: '', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none', adds: '0', bloodlust: false, pi: false, healer: false, consumables: false },
   prices: { query: '', item: null, cls: -1, sort: 'offers', recent: false, range: 0 },
   character: { tab: 'gear' },
+  specByChar: {},
   gph: {
     tab: 'session', open: null, notice: null, more: {},
     range: 'days30', wealthChar: 'account', wealthRange: 30, ahRange: 'days30', ahQuery: '', cashflowRange: 'days30',
@@ -47,7 +48,7 @@ const VIEW_SKIP = { gph: new Set(['open', 'notice', 'more', 'ahQuery']) };
 
 export function saveView() {
   try {
-    const view = { page: state.page, char: state.char };
+    const view = { page: state.page, char: state.char, specByChar: state.specByChar };
     for (const key of VIEW) {
       const skip = VIEW_SKIP[key];
       if (!skip) {
@@ -71,6 +72,12 @@ export function restoreView() {
   if (!view || typeof view !== 'object') return;
   if (typeof view.page === 'string') state.page = view.page;
   if (typeof view.char === 'string') state.char = view.char;
+  if (view.specByChar && typeof view.specByChar === 'object') {
+    state.specByChar = {};
+    for (const [k, v] of Object.entries(view.specByChar)) {
+      if (typeof v === 'string' && v) state.specByChar[k] = v;
+    }
+  }
   for (const key of VIEW) {
     const skip = VIEW_SKIP[key];
     for (const [option, initial] of Object.entries(state[key])) {
@@ -186,6 +193,47 @@ export function isCurrentRender(token) { return token === renderGen; }
 
 export function currentCharacter() {
   return state.status?.characters?.find((c) => c.key === state.char || c.name === state.char) || null;
+}
+
+// Canonical talent trees per class (matching sim/tools/enginebundle/spec.go).
+export const CLASS_SPECS = {
+  WARRIOR: [['arms', mark('Arms')], ['fury', mark('Fury')], ['protection', mark('Protection')]],
+  PALADIN: [['holy', mark('Holy')], ['protection', mark('Protection')], ['retribution', mark('Retribution')]],
+  HUNTER: [['beast_mastery', mark('Beast Mastery')], ['marksmanship', mark('Marksmanship')], ['survival', mark('Survival')]],
+  ROGUE: [['assassination', mark('Assassination')], ['combat', mark('Combat')], ['subtlety', mark('Subtlety')]],
+  PRIEST: [['discipline', mark('Discipline')], ['holy', mark('Holy')], ['shadow', mark('Shadow')]],
+  SHAMAN: [['elemental', mark('Elemental')], ['enhancement', mark('Enhancement')], ['restoration', mark('Restoration')]],
+  MAGE: [['arcane', mark('Arcane')], ['fire', mark('Fire')], ['frost', mark('Frost')]],
+  WARLOCK: [['affliction', mark('Affliction')], ['demonology', mark('Demonology')], ['destruction', mark('Destruction')]],
+  DRUID: [['balance', mark('Balance')], ['feral', mark('Feral')], ['restoration', mark('Restoration')]],
+};
+
+export function specLabel(classFile, spec) {
+  const entry = (CLASS_SPECS[classFile] || []).find(([key]) => key === spec);
+  return entry ? t(entry[1]) : spec || '';
+}
+
+export function activeSpec(char = state.char, classFile = null) {
+  const cls = classFile || state.status?.characters?.find((c) => c.key === char || c.name === char)?.classFile;
+  const saved = (char && state.specByChar?.[char]) || '';
+  if (!saved) return '';
+  const list = CLASS_SPECS[cls] || [];
+  return list.some(([key]) => key === saved) ? saved : '';
+}
+
+export function setActiveSpec(spec, char = state.char) {
+  if (!char) return;
+  if (!state.specByChar) state.specByChar = {};
+  if (spec) state.specByChar[char] = spec;
+  else delete state.specByChar[char];
+  saveView();
+}
+
+export function specSelectControl(id, classFile = currentCharacter()?.classFile, current = activeSpec()) {
+  const specs = CLASS_SPECS[classFile];
+  if (!specs?.length) return '';
+  return `<label><span class="label">${esc(t('Spec'))} ${help(esc(t('Overrides the specialization detected from your talents for DPS, rotation, upgrade and consumable calculations.')))}</span>
+    <select id="${esc(id)}">${selectOption('', t('automatic (talents)'), current)}${specs.map(([key, label]) => selectOption(key, t(label), current)).join('')}</select></label>`;
 }
 
 export function ago(ts) {

@@ -462,6 +462,17 @@ func (st *State) ApplyDelta(delta map[string]float64) *State {
 			for _, sc := range magicSchools {
 				s.Crit[sc] += v * s.CritPerInt
 			}
+			if p := s.Mods.SPPerInt; p > 0 { // Mental Quickness: intellect feeds spell damage
+				for _, sc := range magicSchools {
+					s.SP[sc] += v * p
+				}
+			}
+			if p := s.Mods.HealPerInt; p > 0 {
+				s.Healing += v * p
+			}
+			if p := s.Mods.APPerInt; p > 0 { // Mental Dexterity: intellect feeds attack power
+				s.AttackPower += v * p
+			}
 		case "sta":
 			s.HealthMax += v * (1 + s.Mods.StaminaPct/100) * s.HPPerSta
 		case "spi":

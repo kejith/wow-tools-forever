@@ -179,11 +179,13 @@ type Mods struct {
 	HealingPct      float64 // percent more healing done
 	CastingRegenPct float64 // Meditation: percent of spirit regeneration that continues while casting
 	WandPct         float64 // Wand Specialization: percent more wand damage
-	// Spiritual Guidance: spell damage and healing per point of spirit. The
-	// sheet has them for the spirit the character wears; the engine applies
-	// them to spirit changes from items.
+	// Stat-to-power conversions (Spiritual Guidance, Mental Quickness, Mental Dexterity):
+	// already in the character sheet for worn gear, applied to item stat changes.
 	SPPerSpirit   float64
 	HealPerSpirit float64
+	SPPerInt      float64
+	HealPerInt    float64
+	APPerInt      float64
 	// Percent more of an attribute (aura 137, e.g. Mental Strength): in the
 	// sheet for worn gear, applied to item changes.
 	IntellectPct float64

@@ -30,6 +30,11 @@ var MeleeWeights = []healing.Weight{w("ap", i18n.Mark("Attack power"), 20), w("s
 	w("agi", i18n.Mark("Agility"), 10), w("hit", i18n.Mark("Hit, per 1%"), 1), w("crit", i18n.Mark("Crit, per 1%"), 1),
 	w("weaponDps", i18n.Mark("Weapon DPS"), 5)}
 
+// HybridMeleeWeights adds Spell power and Intellect for mana-using melee specs (Enhancement, Retribution).
+var HybridMeleeWeights = []healing.Weight{w("ap", i18n.Mark("Attack power"), 20), w("str", i18n.Mark("Strength"), 10),
+	w("agi", i18n.Mark("Agility"), 10), w("hit", i18n.Mark("Hit, per 1%"), 1), w("crit", i18n.Mark("Crit, per 1%"), 1),
+	w("weaponDps", i18n.Mark("Weapon DPS"), 5), w("sp", i18n.Mark("Spell power"), 10), w("int", i18n.Mark("Intellect"), 10)}
+
 // RangedWeights are the stat weights evaluated for Hunter ranged DPS specs.
 var RangedWeights = []healing.Weight{w("rap", i18n.Mark("Ranged attack power"), 20), w("agi", i18n.Mark("Agility"), 10),
 	w("hit", i18n.Mark("Hit, per 1%"), 1), w("crit", i18n.Mark("Crit, per 1%"), 1),
@@ -127,6 +132,7 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 		return nil, err
 	}
 	opts.Apply(&setup.Fight)
+	setup.Spec = opts.Spec
 	c := setup.C
 	ch := c.Tab("character")
 	classFile := ch.Str("classFile")
@@ -138,11 +144,16 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 		return nil, fmt.Errorf("%s", i18n.T("The combat engine has no damage spells for this class ({cls}).", "cls", cls))
 	}
 	label := rotations.NewLabeler(c)
-	role := enginebundle.RoleForChar(c)
+	spec := enginebundle.ResolveSpec(c, opts.Spec)
+	role := enginebundle.RoleForSpec(c, spec)
 	weights := Weights
 	switch role {
 	case "melee", "tank":
-		weights = MeleeWeights
+		if classFile == "SHAMAN" || classFile == "PALADIN" {
+			weights = HybridMeleeWeights
+		} else {
+			weights = MeleeWeights
+		}
 	case "ranged":
 		weights = RangedWeights
 	}
@@ -319,7 +330,7 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 			"steps", steps, "skipped", skipped)
 	}
 	return pyjson.New("name", rotations.Name(ch, char), "level", rotations.Level(ch), "class", rotations.Class(ch),
-		"classFile", classFile, "spec", enginebundle.SpecOf(c), "unit", unit,
+		"classFile", classFile, "spec", spec, "unit", unit,
 		"rows", rowList, "stats", stats, "notes", notes, "rotations", outRotations,
 		"groupRotations", groupRotations,
 		// The gear rating's number for the fight asked for: a faster estimate of the same fight.

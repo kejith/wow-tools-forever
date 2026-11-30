@@ -61,6 +61,7 @@ type BiSOptions struct {
 	AddCount       int
 	AddUptimePct   float64
 	HasHealer      bool
+	Spec           string
 	Metric         string
 	Method         string
 	Iterations     int
@@ -300,15 +301,15 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 	tracker := NewSetTracker(c, setCat)
 	totalsWithSets := totals.Copy()
 	totalsWithSets.Add(tracker.BaseScale, 1)
-	scale := BuildScale(c, o.Profile, totalsWithSets["hit"], totalsWithSets["crit"])
+	scale := BuildScaleForSpec(c, o.Profile, totalsWithSets["hit"], totalsWithSets["crit"], o.Spec)
 	base := SetValue(totalsWithSets, scale)
 	twoHanded := equipped[16].Str("equipLoc") == "INVTYPE_2HWEAPON"
 
 	// Start combat engine (same logic as Compute).
 	var eng *enginebundle.Engine
-	spec := enginebundle.SpecOf(c)
+	spec := enginebundle.ResolveSpec(c, o.Spec)
 	dw := canDualWield(classFile, profLevel, spec, ch.Tab("stats"))
-	physical := isPhysicalRole(c)
+	physical := isPhysicalRoleForSpec(c, spec)
 	if o.Engine != "off" {
 		uOpts := Options{
 			Profile: o.Profile, Engine: o.Engine, FightSeconds: o.FightSeconds,
@@ -316,7 +317,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 			Targets: o.Targets, RaidPreset: o.RaidPreset, WorldBuffs: o.WorldBuffs,
 			MovementPct: o.MovementPct, PetKind: o.PetKind, BossProfile: o.BossProfile,
 			CustomBuffs: o.CustomBuffs, AddCount: o.AddCount, AddUptimePct: o.AddUptimePct, HasHealer: o.HasHealer,
-			Metric: o.Metric, Method: o.Method, Iterations: o.Iterations,
+			Spec: o.Spec, Metric: o.Metric, Method: o.Method, Iterations: o.Iterations,
 			Consumables: o.Consumables, FightBuffs: o.FightBuffs,
 		}
 		var consumed *Consumed
@@ -905,7 +906,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 		weightsText, scaleRows, engineOut = engineSection(eng, c, classFile, Options{
 			Profile: o.Profile, Engine: o.Engine, FightSeconds: o.FightSeconds,
 			TargetDelta: o.TargetDelta, KillsPerMinute: o.KillsPerMinute,
-			Metric: o.Metric, Method: o.Method, Iterations: o.Iterations,
+			Spec: o.Spec, Metric: o.Metric, Method: o.Method, Iterations: o.Iterations,
 			Consumables: o.Consumables,
 		}, tracker)
 	}

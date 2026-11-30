@@ -288,7 +288,7 @@ func fightDeltaFor(it *Item, kind string, seconds, hpPerStamina float64, physica
 // get, as a row with its kind, slots and delta. A buff that was on the character when the snapshot was taken
 // holds its slot (onYou); if one item gives that buff, the item is "active" and adds nothing. One that costs
 // more than half of the character's health is "tooCostly" and never part of the set.
-func fightCandidates(c *sv.Table, cat *Catalog, x *ctx, seconds float64) []*Row {
+func fightCandidates(c *sv.Table, cat *Catalog, x *ctx, seconds float64, spec string) []*Row {
 	ch := c.Tab("character")
 	level := 1.0
 	if v := ch.Get("level"); sv.Truthy(v) {
@@ -345,7 +345,7 @@ func fightCandidates(c *sv.Table, cat *Catalog, x *ctx, seconds float64) []*Row 
 			}
 		}
 	}
-	role := enginebundle.RoleForChar(c)
+	role := enginebundle.RoleForSpec(c, spec)
 	physical := role == "melee" || role == "ranged" || role == "tank"
 	rows := []*Row{}
 	for _, key := range cat.Items.Keys {
@@ -968,7 +968,8 @@ func fightPlan(metric string, start starter, candidates []*Row, seconds float64,
 func fightPlans(c *sv.Table, cat *Catalog, x *ctx, start starter, seconds float64, top int,
 	metrics []string, set Set) ([]*plan, error) {
 	classFile := c.Tab("character").Str("classFile")
-	first := enginebundle.DefaultMetric(classFile, enginebundle.SpecOf(c))
+	spec := enginebundle.ResolveSpec(c, set.Spec)
+	first := enginebundle.DefaultMetric(classFile, spec)
 	if len(metrics) == 0 {
 		metrics = nil
 		for _, m := range enginebundle.Metrics[classFile] {
@@ -978,7 +979,7 @@ func fightPlans(c *sv.Table, cat *Catalog, x *ctx, start starter, seconds float6
 		}
 		sort.SliceStable(metrics, func(i, j int) bool { return metrics[i] == first && metrics[j] != first })
 	}
-	rows := fightCandidates(c, cat, x, seconds)
+	rows := fightCandidates(c, cat, x, seconds, spec)
 	var out []*plan
 	for _, m := range metrics {
 		if m == "" {

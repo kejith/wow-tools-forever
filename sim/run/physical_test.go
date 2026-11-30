@@ -148,3 +148,71 @@ func TestPhase3PhysicalClassesAndHybridMelee(t *testing.T) {
 		})
 	}
 }
+
+func TestShamanEnhancementVsElementalSpecAndWeights(t *testing.T) {
+	cache, build := realCacheBuild(t)
+	stats := Stats{
+		Strength: 220, Agility: 140, Intellect: 140, Spirit: 110, AttackPower: 700, MeleeCrit: 18, MeleeHit: 6,
+		SpellDamage: map[string]float64{"nature": 80, "fire": 80, "frost": 80},
+		SpellCrit:   map[string]float64{"nature": 10, "fire": 10, "frost": 10},
+		HealthMax: 3800, ManaMax: 3200,
+		MainHand: engine.Weapon{Min: 165, Max: 255, Speed: 3.4, NormSpeed: 3.3, DPS: 61.8, Skill: 300},
+	}
+	evals := []Evaluation{
+		{Key: "str+10", Delta: map[string]float64{"str": 10}},
+		{Key: "ap+20", Delta: map[string]float64{"ap": 20}},
+		{Key: "sp+10", Delta: map[string]float64{"sp": 10}},
+	}
+	enh := Run(Input{
+		CacheDir: cache, Build: build, Locale: "enUS",
+		Character:  Character{ClassFile: "SHAMAN", Level: 60, SpecOverride: "enhancement", Stats: stats},
+		Fight:      engine.Fight{Seconds: 90, TargetDelta: 2},
+		Metric:     "dps",
+		Situations: true,
+		Evaluations: evals,
+	})
+	if enh.Error != "" {
+		t.Fatalf("enhancement error: %s", enh.Error)
+	}
+	if enh.Results["str+10"].Gain <= enh.Results["sp+10"].Gain {
+		t.Errorf("enhancement should value 10 Str (%.3f) over 10 SP (%.3f)",
+			enh.Results["str+10"].Gain, enh.Results["sp+10"].Gain)
+	}
+	if enh.Results["ap+20"].Gain <= enh.Results["sp+10"].Gain {
+		t.Errorf("enhancement should value 20 AP (%.3f) over 10 SP (%.3f)",
+			enh.Results["ap+20"].Gain, enh.Results["sp+10"].Gain)
+	}
+	// Enhancement rotations must list autoattack and must not emit a bogus 0-DPS wand step.
+	for _, s := range enh.Situations {
+		hasAA, hasWand := false, false
+		for _, st := range s.Steps {
+			if st.Kind == "autoattack" && st.Value > 0 {
+				hasAA = true
+			}
+			if st.Kind == "wand" {
+				hasWand = true
+			}
+		}
+		if !hasAA {
+			t.Errorf("enhancement situation %q missing autoattack step", s.Key)
+		}
+		if hasWand {
+			t.Errorf("enhancement situation %q emitted unexpected wand step", s.Key)
+		}
+	}
+
+	ele := Run(Input{
+		CacheDir: cache, Build: build, Locale: "enUS",
+		Character:   Character{ClassFile: "SHAMAN", Level: 60, SpecOverride: "elemental", Stats: stats},
+		Fight:       engine.Fight{Seconds: 90, TargetDelta: 2},
+		Metric:      "dps",
+		Evaluations: evals,
+	})
+	if ele.Error != "" {
+		t.Fatalf("elemental error: %s", ele.Error)
+	}
+	if ele.Results["sp+10"].Gain <= ele.Results["str+10"].Gain {
+		t.Errorf("elemental should value 10 SP (%.3f) over 10 Str (%.3f)",
+			ele.Results["sp+10"].Gain, ele.Results["str+10"].Gain)
+	}
+}

@@ -165,11 +165,55 @@ func RoleOf(classFile, spec string, formSpellID int) string {
 	}
 }
 
-// RoleForChar returns RoleOf for a full character snapshot.
-func RoleForChar(char *sv.Table) string {
+// ValidSpec reports whether spec is one of the canonical talent trees of classFile.
+func ValidSpec(classFile, spec string) bool {
+	if spec == "" {
+		return false
+	}
+	for _, s := range Trees[classFile] {
+		if s == spec {
+			return true
+		}
+	}
+	return false
+}
+
+// AllSpecs returns every unique canonical spec slug across all classes.
+func AllSpecs() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, list := range Trees {
+		for _, s := range list {
+			if !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// ResolveSpec returns override when it is a valid spec for the character's class,
+// otherwise the detected spec from the character's spent talent points.
+func ResolveSpec(char *sv.Table, override string) string {
+	classFile := char.Tab("character").Str("classFile")
+	if ValidSpec(classFile, override) {
+		return override
+	}
+	return SpecOf(char)
+}
+
+// RoleForSpec returns RoleOf for a character snapshot using the given spec slug
+// (falling back to SpecOf(char) when spec is empty).
+func RoleForSpec(char *sv.Table, spec string) string {
 	ch := char.Tab("character")
 	formID, _ := ch.Tab("stats").Tab("form").Num("spellID")
-	return RoleOf(ch.Str("classFile"), SpecOf(char), int(formID))
+	return RoleOf(ch.Str("classFile"), ResolveSpec(char, spec), int(formID))
+}
+
+// RoleForChar returns RoleOf for a full character snapshot.
+func RoleForChar(char *sv.Table) string {
+	return RoleForSpec(char, "")
 }
 
 // DefaultMetric returns "hps" for healing specs and "dps" for all other specs.

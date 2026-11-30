@@ -1,7 +1,7 @@
 // Page "Rotations": what the selected character casts in which situation, from the combat engine through
 // scripts/rotations.py. A damage dealer gets the best rotation for several kinds of fights, a healer the
 // cheapest spells for several levels of incoming damage.
-import { $, DASH as dash, api, cached, consumablePrefsKey, content, currentCharacter, ensureConsumablePrefs, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, state, terms } from '../core.js';
+import { $, DASH as dash, activeSpec, api, cached, consumablePrefsKey, content, currentCharacter, ensureConsumablePrefs, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, setActiveSpec, specSelectControl, state, terms } from '../core.js';
 import { t } from '../i18n.js';
 
 // A time in a fight: "45 s" or "2:24 min".
@@ -116,7 +116,9 @@ export async function renderRotations(token = nextRenderToken()) {
   if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
   const o = state.rotations;
   const isWarlock = currentCharacter()?.classFile === 'WARLOCK';
+  const spec = activeSpec();
   content.innerHTML = `<div class="controls">
+      ${specSelectControl('r-spec')}
       <label><span class="label">${esc(t('Normal fight (s)'))} ${help(esc(t('Length of the fight called “Normal fight”: the same fight your gear is rated for on the upgrades page. The other fights have fixed lengths.')))}</span>
         <input type="number" id="r-fight" min="10" max="600" step="10" value="${o.fight}"></label>
       <label>${esc(t('Enemy level'))}<select id="r-target">${selectOption('', t('automatic'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
@@ -132,6 +134,7 @@ export async function renderRotations(token = nextRenderToken()) {
       <label class="check"><input type="checkbox" id="r-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Plays every fight with the best set of consumables for the normal fight active (the page “Consumables” shows it). What a potion gives per second is that of the normal fight in every fight.')))}</span></label>
       <span class="spacer"></span><div class="page-meta"><span id="r-meta"></span></div>
     </div><div id="r-body">${loading(t('Playing the fights with every rotation you could cast …'))}</div>`;
+  $('#r-spec')?.addEventListener('change', (e) => { setActiveSpec(e.target.value); renderRotations(); });
   $('#r-fight').addEventListener('change', (e) => { o.fight = Math.min(600, Math.max(10, Number(e.target.value) || 60)); renderRotations(); });
   $('#r-target').addEventListener('change', (e) => { o.target = e.target.value; renderRotations(); });
   $('#r-raid').addEventListener('change', (e) => { o.raidBuffs = e.target.value; renderRotations(); });
@@ -151,8 +154,8 @@ export async function renderRotations(token = nextRenderToken()) {
     if (!isCurrentRender(token)) return;
   }
   const consKey = o.consumables ? consumablePrefsKey(state.consumablePrefs, state.char) : '';
-  const d = await cached(`rotations:${state.char}:${o.fight}:${o.target}:${o.raidBuffs}:${o.worldBuffs}:${o.movement}:${addCount}:${extraBuffs}:${petOpt}:${o.healer}:${o.consumables}:${consKey}`, () => api.bridge('rotations', {
-    char: state.char, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
+  const d = await cached(`rotations:${state.char}:${spec}:${o.fight}:${o.target}:${o.raidBuffs}:${o.worldBuffs}:${o.movement}:${addCount}:${extraBuffs}:${petOpt}:${o.healer}:${o.consumables}:${consKey}`, () => api.bridge('rotations', {
+    char: state.char, spec, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
     raidBuffs: o.raidBuffs === 'none' ? '' : o.raidBuffs, worldBuffs: o.worldBuffs,
     movement: Number(o.movement) || 0, adds: addCount, addUptime: addCount > 0 ? 30 : 0,
     buffs: extraBuffs, pet: petOpt, healer: o.healer, consumables: o.consumables,

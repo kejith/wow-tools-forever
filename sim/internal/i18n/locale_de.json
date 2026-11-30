@@ -664,6 +664,13 @@
     "Combat model: {ehp:.0f} EHP against +{target} levels": "Kampfmodell: {ehp:.0f} EHP gegen +{target} Stufen",
     "Combat model: {tps:.1f} TPS against +{target} levels, {seconds:g}s fight": "Kampfmodell: {tps:.1f} TPS gegen +{target} Stufen, {seconds:g} s Kampf",
     "Expertise": "Waffenkunde",
-    "Spell pen": "Zauberdurchschlag"
+    "Spell pen": "Zauberdurchschlag",
+    "Auto Attack": "Automatischer Angriff",
+    "Auto Shot": "Automatischer Schuss",
+    "Pet": "Begleiter",
+    "swings continuously between abilities": "schlägt zwischen den Fähigkeiten durchgehend zu",
+    "fires continuously between abilities": "schießt zwischen den Fähigkeiten durchgehend",
+    "attacks continuously alongside you": "greift durchgehend neben dir an",
+    "runs continuously": "läuft durchgehend mit"
   }
 }

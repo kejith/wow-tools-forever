@@ -48,3 +48,24 @@ func TestApplyDeltaEnchantKeys(t *testing.T) {
 		t.Fatalf("warrior MeleeHit = %.1f, want 0", w.MeleeHit)
 	}
 }
+
+func TestApplyDeltaIntConversions(t *testing.T) {
+	base := &State{
+		ClassFile: "SHAMAN",
+		Spec:      "enhancement",
+		Level:     20,
+		Mods: Mods{
+			IntellectPct: 10,
+			APPerInt:     1.0,  // Mental Dexterity 3/3
+			SPPerInt:     0.30, // Mental Quickness 2/2
+			HealPerInt:   0.30,
+		},
+	}
+	got := base.ApplyDelta(map[string]float64{"int": 10})
+	if math.Abs(got.AttackPower-11.0) > 1e-9 {
+		t.Fatalf("AttackPower = %.3f, want 11.0", got.AttackPower)
+	}
+	if math.Abs(got.SP[Nature]-3.3) > 1e-9 || math.Abs(got.Healing-3.3) > 1e-9 {
+		t.Fatalf("SP[Nature]/Healing = %.3f/%.3f, want 3.3/3.3", got.SP[Nature], got.Healing)
+	}
+}

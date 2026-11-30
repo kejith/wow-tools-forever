@@ -82,3 +82,61 @@ func TestSpecOfGroupsAndRoles(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveSpecAndRoleForSpec(t *testing.T) {
+	shaman := makeCharWithGroups("SHAMAN", [][2]any{
+		{"Elemental", int64(31)}, {"Enhancement", int64(0)}, {"Restoration", int64(0)},
+	}, 0)
+	if got := ResolveSpec(shaman, ""); got != "elemental" {
+		t.Fatalf("ResolveSpec empty = %q, want elemental", got)
+	}
+	if got := ResolveSpec(shaman, "enhancement"); got != "enhancement" {
+		t.Fatalf("ResolveSpec enhancement = %q, want enhancement", got)
+	}
+	if got := RoleForSpec(shaman, "enhancement"); got != "melee" {
+		t.Fatalf("RoleForSpec enhancement = %q, want melee", got)
+	}
+	if got := RoleForSpec(shaman, "restoration"); got != "healer" {
+		t.Fatalf("RoleForSpec restoration = %q, want healer", got)
+	}
+	// Cross-class spec must be ignored and fall back to talent spec.
+	if got := ResolveSpec(shaman, "arms"); got != "elemental" {
+		t.Fatalf("ResolveSpec invalid cross-class = %q, want elemental", got)
+	}
+}
+
+func TestPhysicalWeaponsNoDoubleCount(t *testing.T) {
+	c := sv.NewTable()
+	ch := sv.NewTable()
+	ch.Set("classFile", "SHAMAN")
+	st := sv.NewTable()
+	st.Set("attackPower", 290.0)
+	st.Set("meleeHaste", 15.0)
+	st.Set("meleeSpeed", 2.261)
+	dmg := sv.NewTable()
+	dmg.Set("min", 92.0)
+	dmg.Set("max", 111.0)
+	st.Set("meleeDamage", dmg)
+	ch.Set("stats", st)
+	c.Set("character", ch)
+
+	itemStats := sv.NewTable()
+	itemStats.Set("ITEM_MOD_DAMAGE_PER_SECOND_SHORT", 18.27)
+	tip := sv.NewTable()
+	tip.Set(int64(1), "38 - 57 Damage | Speed 2.60")
+	wep := sv.NewTable()
+	wep.Set("slot", int64(16))
+	wep.Set("stats", itemStats)
+	wep.Set("tooltip", tip)
+	eq := sv.NewTable()
+	eq.Set(int64(1), wep)
+	c.Set("equipment", eq)
+
+	mh, _, _, _ := physicalWeapons(c, ch, st, "SHAMAN")
+	if mh.Min != 38 || mh.Max != 57 || mh.Speed != 2.60 {
+		t.Fatalf("mh = %+v, want Min=38 Max=57 Speed=2.60 (unhasted base weapon)", mh)
+	}
+	if mh.DPS < 18.2 || mh.DPS > 18.35 {
+		t.Fatalf("mh.DPS = %.2f, want ~18.27 (not AP-inflated sheet DPS)", mh.DPS)
+	}
+}

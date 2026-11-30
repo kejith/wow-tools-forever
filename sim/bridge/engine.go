@@ -17,7 +17,7 @@ func rotationsCmd(a *Args) (*pyjson.Obj, error) {
 		buffs = fightBuffs(a)
 	}
 	return rotations.ComputeWithOpts(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute, buffs,
-		rotations.FightOpts{RaidPreset: a.RaidBuffs, WorldBuffs: a.WorldBuffs, MovementPct: a.Movement,
+		rotations.FightOpts{Spec: a.Spec, RaidPreset: a.RaidBuffs, WorldBuffs: a.WorldBuffs, MovementPct: a.Movement,
 			PetKind: petOf(a.Pet), BossProfile: a.BossProfile, CustomBuffs: a.CustomBuffs,
 			AddCount: a.Adds, AddUptimePct: a.AddUptime, HasHealer: a.Healer, Targets: a.Targets})
 }
@@ -39,7 +39,7 @@ func healingCmd(a *Args) (*pyjson.Obj, error) {
 // stat weights.
 func damageCmd(a *Args) (*pyjson.Obj, error) {
 	return damage.ComputeWithOpts(a.Wow, a.Char, a.FightSeconds, a.TargetDelta, a.KillsPerMinute,
-		rotations.FightOpts{RaidPreset: a.RaidBuffs, WorldBuffs: a.WorldBuffs, MovementPct: a.Movement,
+		rotations.FightOpts{Spec: a.Spec, RaidPreset: a.RaidBuffs, WorldBuffs: a.WorldBuffs, MovementPct: a.Movement,
 			PetKind: petOf(a.Pet), BossProfile: a.BossProfile, CustomBuffs: a.CustomBuffs,
 			AddCount: a.Adds, AddUptimePct: a.AddUptime, HasHealer: a.Healer, Targets: a.Targets})
 }

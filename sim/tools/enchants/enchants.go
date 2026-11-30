@@ -56,6 +56,7 @@ type Options struct {
 	FightSeconds   float64 // default 60
 	TargetDelta    int     // -1 = automatic (+2/+3)
 	KillsPerMinute float64 // -1 = automatic
+	Spec           string  // "" = detect from talents
 	Metric         string  // "" = spec default
 	Profile        string  // weight-scale fallback profile
 	Catalog        *enchants.Catalog
@@ -119,15 +120,16 @@ func Compute(wow, char string, o Options) (*pyjson.Obj, error) {
 
 	eqStats, totals := upgrades.EquippedStats(c, nil)
 	_ = eqStats
-	scale := upgrades.BuildScale(c, o.Profile, totals["hit"], totals["crit"])
-	physical := isPhysical(c)
-	topSchool := topSchoolOf(c)
+	spec := enginebundle.ResolveSpec(c, o.Spec)
+	scale := upgrades.BuildScaleForSpec(c, o.Profile, totals["hit"], totals["crit"], spec)
+	physical := isPhysicalForSpec(c, spec)
+	topSchool := topSchoolForSpec(c, spec)
 
 	// Start combat engine when requested.
 	var eng *enginebundle.Engine
 	metric := o.Metric
 	if metric == "" {
-		metric = enginebundle.DefaultMetric(classFile, enginebundle.SpecOf(c))
+		metric = enginebundle.DefaultMetric(classFile, spec)
 	}
 	if o.Engine != "off" && enginebundle.Supported(classFile) {
 		st := ch.Tab("stats")
@@ -143,7 +145,7 @@ func Compute(wow, char string, o Options) (*pyjson.Obj, error) {
 			fight.KillsPerMinute = o.KillsPerMinute
 		}
 		var errEng error
-		eng, errEng = enginebundle.Start(c, totals["mp5"], totals["hp5"], fight, metric, lifeTap, enginebundle.Options{})
+		eng, errEng = enginebundle.Start(c, totals["mp5"], totals["hp5"], fight, metric, lifeTap, enginebundle.Options{Spec: spec})
 		if errEng != nil {
 			if o.Engine == "on" {
 				return nil, errEng
@@ -708,23 +710,23 @@ func ownedCounts(c *sv.Table) map[int64]int64 {
 	return out
 }
 
-func isPhysical(c *sv.Table) bool {
-	role := enginebundle.RoleForChar(c)
+func isPhysicalForSpec(c *sv.Table, spec string) bool {
+	role := enginebundle.RoleForSpec(c, spec)
 	return role == "melee" || role == "ranged" || role == "tank"
 }
 
-func topSchoolOf(c *sv.Table) string {
+func topSchoolForSpec(c *sv.Table, spec string) string {
 	ch := c.Tab("character")
 	switch ch.Str("classFile") {
 	case "WARLOCK", "PRIEST":
-		if enginebundle.RoleForChar(c) == "healer" {
+		if enginebundle.RoleForSpec(c, spec) == "healer" {
 			return "holy"
 		}
 		return "shadow"
 	case "MAGE":
-		switch enginebundle.SpecOf(c) {
+		switch spec {
 		case "fire", "frost", "arcane":
-			return enginebundle.SpecOf(c)
+			return spec
 		}
 		return "frost"
 	case "DRUID", "SHAMAN":

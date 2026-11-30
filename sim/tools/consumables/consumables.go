@@ -766,7 +766,8 @@ func evaluate(c *sv.Table, cat *Catalog, recipeCat *recipes.Catalog, prices, ven
 	for _, k := range categories {
 		cats = append(cats, group(k[0], k[1], now[k[0]], later[k[0]]))
 	}
-	rel := relevantFor(x.classFile, enginebundle.SpecOf(c), enginebundle.RoleForChar(c))
+	spec := enginebundle.ResolveSpec(c, set.Spec)
+	rel := relevantFor(x.classFile, spec, enginebundle.RoleForSpec(c, spec))
 	buffs := []any{}
 	for _, s := range stats {
 		key := s[0]
@@ -860,6 +861,7 @@ func compute(wow, char string, top int, allBuffs bool, engine string, fightSecon
 			}
 			note = err.Error()
 		} else {
+			setup.Spec = set.Spec
 			start = func(metric string) (*enginebundle.Engine, error) { return setup.Start(metric, 0, nil) }
 		}
 	}

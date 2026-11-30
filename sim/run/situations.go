@@ -288,7 +288,7 @@ func playDamageFight(cat *catalog.Catalog, st *engine.State, tapSpell *engine.Sp
 	}
 	s := Situation{Key: df.key, Fight: fight, Metric: "dps", Value: pb.Value, OOMSec: oom, Candidates: len(rots),
 		FreeMana: df.freeMana}
-	s.Steps = steps(cat, rots[best], pb, fight, tapSpell)
+	s.Steps = steps(cat, rots[best], pb, st, fight, tapSpell)
 	tgt := engine.NewTarget(st.Level, fight.TargetDelta)
 	for i := range s.Steps {
 		step := &s.Steps[i]
@@ -315,7 +315,7 @@ func playDamageFight(cat *catalog.Catalog, st *engine.State, tapSpell *engine.Sp
 			step.Targets = float64(engine.KeptOn(fight.Enemies(), engine.DebuffSec(sp, st), sh.CooldownSec))
 		}
 	}
-	s.Timeline, s.More = timeline(pb, st)
+	s.Timeline, s.More = timeline(pb, st, rots[best])
 	if n := len(pb.Events); n > 0 {
 		// The state before the last action is the closest the record has.
 		s.EndManaPct, s.EndHPPct = pct(pb.Events[n-1].Mana, st.ManaMax), pct(pb.Events[n-1].Health, st.HealthMax)
@@ -429,7 +429,7 @@ func pct(part, whole float64) float64 {
 // filler, then what keeps it going: the conversion, the spell that returns
 // health when the conversion is blocked, the wand. A line that was never
 // cast in this fight is left out.
-func steps(cat *catalog.Catalog, actions []engine.Action, pb engine.Playback, fight engine.Fight, tapSpell *engine.Spell) []Step {
+func steps(cat *catalog.Catalog, actions []engine.Action, pb engine.Playback, st *engine.State, fight engine.Fight, tapSpell *engine.Spell) []Step {
 	type key struct {
 		kind string
 		id   int
@@ -492,15 +492,56 @@ func steps(cat *catalog.Catalog, actions []engine.Action, pb engine.Playback, fi
 	byKind("debuff", "dot", "hot", "cooldown", "burn", "proc_cast", "filler", "heal")
 	add("lifetap", tapSpell, 0)
 	byKind("mana", "recover")
-	add("wand", nil, 0)
+	hasAutoAttack, hasAutoShot, hasPet := false, false, false
+	for _, a := range actions {
+		switch a.Kind {
+		case "autoattack":
+			hasAutoAttack = true
+		case "autoshot":
+			hasAutoShot = true
+		case "pet":
+			hasPet = true
+		}
+	}
+	tgt := engine.NewTargetForFight(st.Level, fight)
+	if hasAutoAttack {
+		if dps := engine.MeleeWhiteDPS(st, tgt); dps > 0 {
+			out = append(out, Step{Kind: "autoattack", Value: dps})
+		}
+	}
+	if hasAutoShot {
+		if dps := engine.RangedAutoShotDPS(st, tgt); dps > 0 {
+			out = append(out, Step{Kind: "autoshot", Value: dps})
+		}
+	}
+	if hasPet {
+		if dps := engine.PetDPSForKind(st, tgt, engine.PetKind(fight.PetKind)); dps > 0 {
+			out = append(out, Step{Kind: "pet", Value: dps})
+		}
+	}
+	if (!hasAutoAttack && !hasAutoShot) || st.Wand.DPS > 0 {
+		add("wand", nil, 0)
+	}
 	return out
 }
 
 // timeline is the start of the played fight, repeats folded into one entry.
-func timeline(pb engine.Playback, st *engine.State) ([]TimelineEntry, int) {
+func timeline(pb engine.Playback, st *engine.State, actions []engine.Action) ([]TimelineEntry, int) {
+	skipWand := false
+	if st.Wand.DPS <= 0 {
+		for _, a := range actions {
+			if a.Kind == "autoattack" || a.Kind == "autoshot" {
+				skipWand = true
+				break
+			}
+		}
+	}
 	var out []TimelineEntry
 	more := 0
 	for _, e := range pb.Events {
+		if skipWand && e.Kind == "wand" {
+			continue
+		}
 		if n := len(out); n > 0 && out[n-1].Kind == e.Kind && out[n-1].SpellID == e.SpellID && more == 0 {
 			out[n-1].N++
 			continue

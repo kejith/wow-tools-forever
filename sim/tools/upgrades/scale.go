@@ -353,6 +353,11 @@ func talentRanks(char *sv.Table) map[int64]int64 {
 // BuildScale is upgrades.build_scale: the weights for this character. Warlock keeps its
 // Shadow spell power + Life Tap derivation; all other classes use role/spec scales.
 func BuildScale(char *sv.Table, profile string, gearHit, gearCrit float64) *Scale {
+	return BuildScaleForSpec(char, profile, gearHit, gearCrit, "")
+}
+
+// BuildScaleForSpec builds the weight scale using an optional spec slug override.
+func BuildScaleForSpec(char *sv.Table, profile string, gearHit, gearCrit float64, specOverride string) *Scale {
 	ch := char.Tab("character")
 	st := ch.Tab("stats")
 	level := orNum(ch, "level", 60)
@@ -364,8 +369,8 @@ func BuildScale(char *sv.Table, profile string, gearHit, gearCrit float64) *Scal
 	}
 	classFile := ch.Str("classFile")
 	if classFile != "" && classFile != "WARLOCK" {
-		spec := enginebundle.SpecOf(char)
-		role := enginebundle.RoleForChar(char)
+		spec := enginebundle.ResolveSpec(char, specOverride)
+		role := enginebundle.RoleForSpec(char, spec)
 		return buildClassScale(char, classFile, spec, role, profile, gearHit, gearCrit)
 	}
 	p := Profiles[profile]

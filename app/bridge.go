@@ -183,6 +183,9 @@ func bridgeArgs(command string, opts map[string]any, wowDir, lang string, captur
 	if oneOf(opts["metric"], "dps", "hps", "ttoom", "ehp", "tps") {
 		args = append(args, "--metric", opts["metric"].(string))
 	}
+	if s, ok := opts["spec"].(string); ok && s != "" {
+		args = append(args, "--spec", s)
+	}
 	if oneOf(opts["raidBuffs"], "none", "dungeon", "raid") {
 		args = append(args, "--raid-buffs", opts["raidBuffs"].(string))
 	}

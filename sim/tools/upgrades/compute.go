@@ -50,6 +50,7 @@ type Options struct {
 	AddCount       int
 	AddUptimePct   float64
 	HasHealer      bool
+	Spec           string
 	Metric         string
 	Method         string
 	Iterations     int
@@ -376,7 +377,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	tracker := NewSetTracker(c, setCat)
 	totalsWithSets := totals.Copy()
 	totalsWithSets.Add(tracker.BaseScale, 1)
-	scale := BuildScale(c, o.Profile, totalsWithSets["hit"], totalsWithSets["crit"])
+	scale := BuildScaleForSpec(c, o.Profile, totalsWithSets["hit"], totalsWithSets["crit"], o.Spec)
 	base := SetValue(totalsWithSets, scale)
 	twoHanded := equipped[16].Str("equipLoc") == "INVTYPE_2HWEAPON"
 	// The class line of a tooltip names the classes in the client's language, like the character's class.
@@ -388,9 +389,9 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	// The combat engine, when asked for: "on" must work, "auto" falls back to the weight scale.
 	var eng *enginebundle.Engine
 	classFile := ch.Str("classFile")
-	spec := enginebundle.SpecOf(c)
+	spec := enginebundle.ResolveSpec(c, o.Spec)
 	dw := canDualWield(classFile, level, spec, ch.Tab("stats"))
-	physical := isPhysicalRole(c)
+	physical := isPhysicalRoleForSpec(c, spec)
 	if o.Engine != "off" {
 		var consumed *Consumed
 		eng, consumed, err = startEngine(c, classFile, totals, scale, o)
@@ -1331,6 +1332,6 @@ func startEngine(c *sv.Table, classFile string, totals Stats, scale *Scale, o Op
 		buffs = consumed.Delta
 	}
 	eng, err := enginebundle.Start(c, totals["mp5"], totals["hp5"], fight, o.Metric, lifeTap,
-		enginebundle.Options{Method: o.Method, Iterations: o.Iterations, Buffs: buffs})
+		enginebundle.Options{Method: o.Method, Iterations: o.Iterations, Spec: o.Spec, Buffs: buffs})
 	return eng, consumed, err
 }

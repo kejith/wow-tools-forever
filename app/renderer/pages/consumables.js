@@ -5,9 +5,9 @@
 // individually on and off. Consumables can also be excluded from the optimal setup. Calculated by wowtools
 // consumables. The Character page shows the same data as its section "Consumables" (consumablesSection).
 import {
-  $, api, cached, consumablePrefsKey, content, emptyConsumablePrefs, ensureConsumablePrefs,
+  $, activeSpec, api, cached, consumablePrefsKey, content, emptyConsumablePrefs, ensureConsumablePrefs,
   errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money,
-  nextRenderToken, num, percent, quality, saveView, selectOption, setTabs, signed, state, terms,
+  nextRenderToken, num, percent, quality, saveView, selectOption, setActiveSpec, setTabs, signed, specSelectControl, state, terms,
 } from '../core.js';
 import { t } from '../i18n.js';
 
@@ -48,9 +48,10 @@ export async function loadConsumables(char) {
   const o = state.consumables;
   const byValue = o.set === 'value';
   const budget = byValue && Number(o.budget) > 0 ? Number(o.budget) : 0;
+  const spec = activeSpec(char);
   const pKey = consumablePrefsKey(prefs, char);
-  const d = await cached(`consumables:${char}:${o.top}:${o.fight}:${o.target}:${byValue}:${budget}:${pKey}`, () => api.bridge('consumables', {
-    char, top: o.top, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
+  const d = await cached(`consumables:${char}:${spec}:${o.top}:${o.fight}:${o.target}:${byValue}:${budget}:${pKey}`, () => api.bridge('consumables', {
+    char, spec, top: o.top, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
     set: byValue ? 'value' : 'best', budget,
   }));
   rememberPlans(char, d);
@@ -367,6 +368,7 @@ export async function renderConsumables(token = nextRenderToken(), opts = {}) {
   const currentSet = hasCustom ? 'custom' : o.set;
   const savedScroll = opts.preserveScroll ? content.scrollTop : null;
   content.innerHTML = `<div class="controls">
+      ${specSelectControl('c-spec')}
       <label><span class="label">${esc(t('Set'))} ${help(esc(t('Which consumables the set for a fight holds. The strongest: whatever adds the most, at any price. Best value: in the order of what an item adds per gold, so you see where more gold stops paying.')))}</span>
         <select id="c-set">${selectOption('best', t('the strongest'), currentSet)}${selectOption('value', t('best value per gold'), currentSet)}${selectOption('custom', t('custom selection'), currentSet)}</select></label>
       ${!hasCustom && o.set === 'value' ? `<label><span class="label">${esc(t('Budget (gold per hour)'))} ${help(esc(t('The most an hour of fighting may cost with the set. Empty: no limit, the list then runs on to the strongest set.')))}</span>
@@ -378,6 +380,7 @@ export async function renderConsumables(token = nextRenderToken(), opts = {}) {
       <label class="check"><input type="checkbox" id="c-available" ${o.onlyAvailable ? 'checked' : ''}> ${esc(t('only what you can get now'))}</label>
       <span class="spacer"></span><div class="page-meta"><span id="c-meta"></span>${help(pageTerms())}</div>
     </div><div id="c-body">${loading(t('Looking for consumables for your level …'))}</div>`;
+  $('#c-spec')?.addEventListener('change', (e) => { setActiveSpec(e.target.value); renderConsumables(); });
   $('#c-top').addEventListener('change', (e) => { o.top = Math.min(20, Math.max(1, Number(e.target.value) || 5)); renderConsumables(); });
   $('#c-fight').addEventListener('change', (e) => { o.fight = Math.min(600, Math.max(10, Number(e.target.value) || 60)); renderConsumables(); });
   $('#c-target').addEventListener('change', (e) => { o.target = e.target.value; renderConsumables(); });

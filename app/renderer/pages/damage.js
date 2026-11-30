@@ -2,7 +2,7 @@
 // fight, every damage spell the character knows with what one cast does and costs, the rotations of the other
 // fights and what a point of each stat adds. From the combat engine through scripts/damage.py; only asked for
 // when the combat engine has a damage metric for the class.
-import { DASH as dash, esc, help, hintAttr, num, percent, terms, th } from '../core.js';
+import { DASH as dash, activeSpec, esc, help, hintAttr, num, percent, specLabel, specSelectControl, terms, th } from '../core.js';
 import { t } from '../i18n.js';
 import { clock, groupRotationsCard, skippedChips, stepsTable } from './rotations.js';
 
@@ -152,12 +152,17 @@ export function damageSection(d) {
   ], t('Every fight is played cast by cast with each rotation you could cast; the best one is shown. The page “Rotations” has the same fights with their start cast by cast.'));
   const weightTerms = terms([
     ['DPS', t('Damage per second a point of the stat adds to the fight your gear is rated for.')],
-    [t('= spell power'), t('How many points of spell power add the same.')],
+    d.stats.physical
+      ? [t('= attack power'), t('How many points of attack power add the same.')]
+      : [t('= spell power'), t('How many points of spell power add the same.')],
   ], t('Hit counts only until no spell misses any more. A stat that gives mana or health counts only where the mana runs out.'));
   const fightHelp = `${esc(t('The best rotation for the other fights of the rotation guide. Against several enemies the damage is that on all of them together.'))}
       <p>${esc(t('Your gear is rated by a faster estimate of the normal fight: {value} {unit} over {seconds} s. It leaves out the start of the fight, in which the spells over time go up one after the other.', { value: num(d.rated.value, 1), unit: d.unit, seconds: num(d.rated.seconds) }))}</p>`;
-  return `<h2 class="heading">${esc(t('Damage'))} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}
-      <span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span></h2>
+  const activeBadge = d.spec ? `<span class="badge">${esc(specLabel(d.classFile, d.spec))}</span>` : '';
+  const specCtrl = specSelectControl('dmg-spec', d.classFile, activeSpec());
+  return `${specCtrl ? `<div class="controls">${specCtrl}<span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span></div>` : ''}
+    <h2 class="heading">${esc(t('Damage'))} ${activeBadge} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}
+      ${specCtrl ? '' : `<span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span>`}</h2>
     ${d.engine.spellbookSource === 'assumed' ? `<div class="notice small">${t('No spellbook in the export: every trainer rank up to your level is assumed. Update the WoW Tools Forever addon and type <code>/reload</code>, then the page knows your spells.')}</div>` : ''}
     ${statTiles(d)}
     <h3 class="dmg-sub">${esc(t('Which rotation'))} ${help(rotationTerms)}</h3>
