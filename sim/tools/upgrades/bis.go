@@ -409,18 +409,14 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 	}
 
 	// Load BiS catalog (bundled + live ForeverMyBis + live AtlasLoot + DB2).
+	fallbackLoc := "enUS"
+	if lang == "de" {
+		fallbackLoc = "deDE"
+	}
+	clientBuild, clientLocale := ClientBuildLocale(c, fallbackLoc)
 	cat := o.Catalog
 	if cat == nil {
-		build := c.Tab("client").Str("build")
-		clientLocale := c.Tab("client").Str("locale")
-		if clientLocale == "" {
-			if lang == "de" {
-				clientLocale = "deDE"
-			} else {
-				clientLocale = "enUS"
-			}
-		}
-		cat = LoadBiSCatalog(wow, build, clientLocale)
+		cat = LoadBiSCatalog(wow, clientBuild, clientLocale)
 	}
 
 	usableWep := usableWeaponsFor(classFile)
@@ -429,7 +425,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 	if o.Filter != nil && o.Filter.ExcludesCategory(CategoryPvP) {
 		pvpCls = o.PvPClassifier
 		if pvpCls == nil {
-			pvpCls = LoadPvPClassifier(wow, c.Tab("client").Str("build"), c.Tab("client").Str("locale"))
+			pvpCls = LoadPvPClassifier(wow, clientBuild, clientLocale)
 		}
 	}
 

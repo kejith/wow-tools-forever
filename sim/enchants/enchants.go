@@ -17,17 +17,18 @@ import (
 	"github.com/kejith/wow-tools-forever/sim/db2"
 	"github.com/kejith/wow-tools-forever/sim/internal/sv"
 	"github.com/kejith/wow-tools-forever/sim/internal/tables"
+	"github.com/kejith/wow-tools-forever/sim/internal/wowdb"
 )
 
 const (
-	hitRatingPerPct  = 10.0
-	critRatingPerPct = 14.0
+	hitRatingPerPct  = wowdb.HitRatingPerPct
+	critRatingPerPct = wowdb.CritRatingPerPct
 
-	skillEnchanting = 333
+	skillEnchanting = wowdb.SkillEnchanting
 
-	effApplyAura          = 6
-	effApplyAreaAuraParty = 35
-	effEnchantItem        = 53
+	effApplyAura          = wowdb.EffApplyAura
+	effApplyAreaAuraParty = wowdb.EffApplyAreaAuraParty
+	effEnchantItem        = wowdb.EffEnchantItem
 
 	// SpellItemEnchantment.Effect_* values.
 	enchTypeCombatSpell = 1
@@ -36,50 +37,6 @@ const (
 	enchTypeResistance  = 4
 	enchTypeStat        = 5
 	enchTypeUseSpell    = 7
-
-	// SpellEffect.EffectAura IDs relevant to enchant equip spells.
-	auraModDamageDone      = 13
-	auraModResistance      = 22
-	auraModStat            = 29
-	auraModSkill           = 30
-	auraModHealth          = 34
-	auraModPower           = 35
-	auraProcTriggerSpell   = 42
-	auraProcTriggerDamage  = 43
-	auraModParry           = 47
-	auraModDodge           = 49
-	auraModBlock           = 51
-	auraModCrit            = 52
-	auraModHit             = 54
-	auraModSpellHit        = 55
-	auraModSpellCrit       = 57
-	auraModCastSpeed       = 65
-	auraModSpellCritSchool = 71
-	auraModCostSchoolPct   = 72
-	auraModDamagePctDone   = 79
-	auraModPowerRegen      = 85
-	auraModAttackPower     = 99
-	auraAddFlatModifier    = 107
-	auraAddPctModifier     = 108
-	auraModRangedAP        = 124
-	auraModManaRegenCast   = 134
-	auraModHealingDone     = 135
-	auraModHealthRegen     = 161
-	auraModRating          = 189
-	auraModBlockValue      = 274
-	auraModCritAll         = 290
-	auraModMeleeRangedHste = 342
-	auraModBonusArmor      = 674
-
-	skillDefense = 95
-
-	// Rating bitmasks for Aura 189 (MOD_RATING).
-	crHitMelee   = 1 << 5
-	crHitRanged  = 1 << 6
-	crHitSpell   = 1 << 7
-	crCritMelee  = 1 << 8
-	crCritRanged = 1 << 9
-	crCritSpell  = 1 << 10
 
 	// Weapon subclass bitmasks (Item.ClassID == 2).
 	subMask1H     uint32 = (1 << 0) | (1 << 4) | (1 << 7) | (1 << 13) | (1 << 15)
@@ -1017,166 +974,11 @@ func decodeItemMod(stats map[string]float64, mod int, pts float64) {
 }
 
 func decodeAura(stats map[string]float64, isProc, hasNonSheet, hasUnmodeled *bool, aura int, bp float64, m0 int) {
-	switch aura {
-	case auraModDamageDone:
-		if m0 == 126 {
-			stats["spDamage"] += bp
-		} else {
-			if m0&(1<<1) != 0 {
-				stats["spHoly"] += bp
-			}
-			if m0&(1<<2) != 0 {
-				stats["spFire"] += bp
-			}
-			if m0&(1<<3) != 0 {
-				stats["spNature"] += bp
-			}
-			if m0&(1<<4) != 0 {
-				stats["spFrost"] += bp
-			}
-			if m0&(1<<5) != 0 {
-				stats["spShadow"] += bp
-			}
-			if m0&(1<<6) != 0 {
-				stats["spArcane"] += bp
-			}
-		}
-	case auraModHealingDone:
-		stats["healing"] += bp
-	case auraModStat:
-		switch m0 {
-		case 0:
-			stats["str"] += bp
-		case 1:
-			stats["agi"] += bp
-		case 2:
-			stats["sta"] += bp
-		case 3:
-			stats["int"] += bp
-		case 4:
-			stats["spi"] += bp
-		case -1:
-			stats["str"] += bp
-			stats["agi"] += bp
-			stats["sta"] += bp
-			stats["int"] += bp
-			stats["spi"] += bp
-		}
-	case auraModHealth:
-		stats["health"] += bp
-	case auraModPower:
-		if m0 == 0 {
-			stats["mana"] += bp
-		}
-	case auraModAttackPower:
-		stats["meleeAp"] += bp
-	case auraModRangedAP:
-		stats["rap"] += bp
-	case auraModHit:
-		stats["meleeHit"] += bp
-	case auraModSpellHit:
-		stats["spellHit"] += bp
-	case auraModCrit:
-		stats["meleeCrit"] += bp
-	case auraModSpellCrit, auraModSpellCritSchool:
-		if m0 == 0 || m0 == 126 {
-			stats["spellCrit"] += bp
-		} else {
-			if m0&(1<<1) != 0 {
-				stats["spellCritHoly"] += bp
-			}
-			if m0&(1<<2) != 0 {
-				stats["spellCritFire"] += bp
-			}
-			if m0&(1<<3) != 0 {
-				stats["spellCritNature"] += bp
-			}
-			if m0&(1<<4) != 0 {
-				stats["spellCritFrost"] += bp
-			}
-			if m0&(1<<5) != 0 {
-				stats["spellCritShadow"] += bp
-			}
-			if m0&(1<<6) != 0 {
-				stats["spellCritArcane"] += bp
-			}
-		}
-	case auraModCritAll:
-		stats["crit"] += bp
-	case auraModRating:
-		handled := false
-		if m0&(crHitMelee|crHitRanged) != 0 {
-			stats["meleeHit"] += bp / hitRatingPerPct
-			handled = true
-		}
-		if m0&crHitSpell != 0 {
-			stats["spellHit"] += bp / hitRatingPerPct
-			handled = true
-		}
-		if m0&(crCritMelee|crCritRanged) != 0 {
-			stats["meleeCrit"] += bp / critRatingPerPct
-			handled = true
-		}
-		if m0&crCritSpell != 0 {
-			stats["spellCrit"] += bp / critRatingPerPct
-			handled = true
-		}
-		if !handled {
-			*hasUnmodeled = true
-		}
-	case auraModCastSpeed:
-		stats["haste"] += bp
-	case auraModMeleeRangedHste:
-		stats["meleeHaste"] += bp
-	case auraModPowerRegen:
-		if m0 == 0 {
-			stats["mp5"] += bp
-		}
-	case auraModHealthRegen:
-		stats["hp5"] += bp
-	case auraModBonusArmor:
-		stats["armor"] += bp
-	case auraModResistance:
-		if m0 == 1 {
-			stats["armor"] += bp
-		}
-	case auraModSkill:
-		if m0 == skillDefense {
-			stats["defense"] += bp
-		}
-	case auraModDodge:
-		stats["dodge"] += bp
-	case auraModParry:
-		stats["parry"] += bp
-	case auraModBlock:
-		stats["block"] += bp
-	case auraModBlockValue:
-		stats["blockValue"] += bp
-	case auraProcTriggerSpell, auraProcTriggerDamage:
-		*isProc = true
-	case auraModCostSchoolPct, auraModDamagePctDone, auraAddFlatModifier, auraAddPctModifier, auraModManaRegenCast:
-		*hasNonSheet = true
-	default:
-		switch aura {
-		case 4, 10, 14, 15, 31, 58, 77, 123, 129, 130, 154, 232:
-			// utility (speed, mount speed, threat, stealth, disarm immunity, resistances)
-		default:
-			*hasUnmodeled = true
-		}
-	}
+	wowdb.DecodeStatAura(stats, isProc, hasNonSheet, hasUnmodeled, aura, bp, m0)
 }
 
 func cleanStats(m map[string]float64) map[string]float64 {
-	out := map[string]float64{}
-	for k, v := range m {
-		if v != 0 {
-			out[k] = v
-		}
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
+	return wowdb.CleanStats(m)
 }
 
 // ScaleStats converts canonical engine enchant stat keys into weight-scale stat keys.
@@ -1185,125 +987,6 @@ func ScaleStats(stats map[string]float64, physical bool, topSchool string) map[s
 		return nil
 	}
 	out := map[string]float64{}
-	for k, v := range stats {
-		switch k {
-		case "sp":
-			out["sp"] += v
-			out["sp_all"] += v
-			out["healing"] += v
-			out["sp_holy"] += v
-			out["sp_fire"] += v
-			out["sp_nature"] += v
-			out["sp_frost"] += v
-			out["sp_shadow"] += v
-			out["sp_arcane"] += v
-		case "spDamage":
-			out["sp"] += v
-			out["sp_all"] += v
-			out["sp_holy"] += v
-			out["sp_fire"] += v
-			out["sp_nature"] += v
-			out["sp_frost"] += v
-			out["sp_shadow"] += v
-			out["sp_arcane"] += v
-		case "healing":
-			out["healing"] += v
-		case "spHoly":
-			out["sp_holy"] += v
-		case "spFire":
-			out["sp_fire"] += v
-		case "spNature":
-			out["sp_nature"] += v
-		case "spFrost":
-			out["sp_frost"] += v
-		case "spShadow":
-			out["sp"] += v
-			out["sp_shadow"] += v
-		case "spArcane":
-			out["sp_arcane"] += v
-		case "str":
-			out["strength"] += v
-		case "agi":
-			out["agility"] += v
-		case "sta":
-			out["stamina"] += v
-		case "int":
-			out["intellect"] += v
-		case "spi":
-			out["spirit"] += v
-		case "ap", "meleeAp":
-			out["ap"] += v
-		case "rap":
-			out["rap"] += v
-		case "mp5":
-			out["mp5"] += v
-		case "hp5":
-			out["hp5"] += v
-		case "health":
-			out["stamina"] += v / 10.0
-		case "mana":
-			out["intellect"] += v / 15.0
-		case "armor":
-			out["armor"] += v
-		case "defense":
-			out["defense"] += v
-		case "dodge":
-			out["dodge"] += v
-		case "parry":
-			out["parry"] += v
-		case "block":
-			out["block"] += v
-		case "blockValue":
-			out["block_value"] += v
-		case "weaponDmg":
-			out["weapon_dps"] += v / 2.5
-		case "rangedDmg":
-			out["ranged_dps"] += v / 2.8
-		case "hit":
-			out["hit"] += v
-		case "meleeHit", "rangedHit":
-			if physical {
-				out["hit"] += v
-			}
-		case "spellHit":
-			if !physical {
-				out["hit"] += v
-			}
-		case "crit":
-			out["crit"] += v
-		case "meleeCrit", "rangedCrit":
-			if physical {
-				out["crit"] += v
-			}
-		case "spellCrit":
-			if !physical {
-				out["crit"] += v
-			}
-		case "spellCritHoly":
-			if !physical && topSchool == "holy" {
-				out["crit"] += v
-			}
-		case "spellCritFire":
-			if !physical && topSchool == "fire" {
-				out["crit"] += v
-			}
-		case "spellCritNature":
-			if !physical && topSchool == "nature" {
-				out["crit"] += v
-			}
-		case "spellCritFrost":
-			if !physical && topSchool == "frost" {
-				out["crit"] += v
-			}
-		case "spellCritShadow":
-			if !physical && topSchool == "shadow" {
-				out["crit"] += v
-			}
-		case "spellCritArcane":
-			if !physical && topSchool == "arcane" {
-				out["crit"] += v
-			}
-		}
-	}
-	return cleanStats(out)
+	wowdb.AddScaleStats(out, stats, physical, topSchool, false)
+	return wowdb.CleanStats(out)
 }

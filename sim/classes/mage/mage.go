@@ -30,8 +30,6 @@ const (
 )
 
 const (
-	auraPeriodicTrigger  = 23
-	auraPeriodicDummy    = 226
 	auraModManaRegenCast = 134
 )
 
@@ -43,31 +41,11 @@ func Prepare(cat *catalog.Catalog) {
 
 func prepare(cat *catalog.Catalog) {
 	// Arcane Missiles: aura 23 triggers the missile damage spell every tick.
-	for _, id := range cat.Chains[ArcaneMissiles] {
-		sp := cat.Spells[id]
-		if sp == nil || sp.Periodic != nil {
-			continue
-		}
-		for _, a := range cat.Auras[id] {
-			pulse := cat.Spells[a.Trigger]
-			if a.Aura != auraPeriodicTrigger || pulse == nil || pulse.Direct == nil {
-				continue
-			}
-			raw := cat.RawEffects[id][a.Index]
-			period := 1000
-			if raw != nil && raw.PeriodMs > 0 {
-				period = raw.PeriodMs
-			}
-			tick := *pulse.Direct
-			tick.PeriodMs, tick.Crits = period, true
-			sp.Periodic = &tick
-			break
-		}
-	}
+	cat.LinkPeriodicTrigger(ArcaneMissiles, false, false, false)
 	// Blizzard: dummy aura 226 pulses every 1 s; damage spell shares name, class mask, and spell level.
-	linkAreaPulse(cat, Blizzard, false)
+	cat.LinkAreaDummyPulse(Blizzard, false, true, true)
 	// Flamestrike: direct hit + ground DoT ticks from matching pulse spell (overlapping class mask).
-	linkAreaPulse(cat, Flamestrike, true)
+	cat.LinkAreaDummyPulse(Flamestrike, true, true, true)
 
 	for _, base := range []int{ArcaneExplosion, Flamestrike, ConeOfCold, BlastWave} {
 		for _, id := range cat.Chains[base] {
@@ -75,46 +53,6 @@ func prepare(cat *catalog.Catalog) {
 				sp.Area = true
 			}
 		}
-	}
-}
-
-func masksOverlap(a, b [4]uint32) bool {
-	for i := range a {
-		if a[i]&b[i] != 0 {
-			return true
-		}
-	}
-	return false
-}
-
-func linkAreaPulse(cat *catalog.Catalog, base int, allowDirect bool) {
-	for _, id := range cat.Chains[base] {
-		sp := cat.Spells[id]
-		if sp == nil || sp.Periodic != nil || (!allowDirect && sp.Direct != nil) || sp.DurationMs <= 0 || cat.Name(id) == "" {
-			continue
-		}
-		period := 0
-		for _, a := range cat.Auras[id] {
-			if raw := cat.RawEffects[id][a.Index]; a.Aura == auraPeriodicDummy && raw != nil {
-				period = raw.PeriodMs
-			}
-		}
-		var pulse *engine.Spell
-		for otherID, other := range cat.Spells {
-			if otherID == id || other.Direct == nil || !masksOverlap(other.ClassMask, sp.ClassMask) ||
-				other.Levels.Spell != sp.Levels.Spell || cat.Name(otherID) != cat.Name(id) {
-				continue
-			}
-			if pulse == nil || otherID < pulse.ID {
-				pulse = other
-			}
-		}
-		if pulse == nil || period <= 0 {
-			continue
-		}
-		tick := *pulse.Direct
-		tick.PeriodMs, tick.Crits = period, true
-		sp.Periodic, sp.Area = &tick, true
 	}
 }
 

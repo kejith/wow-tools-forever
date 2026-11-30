@@ -100,7 +100,6 @@ type Publisher struct {
 	blobDir         string
 	snapshotMaxDays int // rebuild snapshot when un-snapshotted days exceed this
 	snapshotEvery   time.Duration
-	lastSnapshot    map[int]time.Time
 }
 
 // New creates a Publisher writing into blobDir.
@@ -110,7 +109,6 @@ func New(store Store, blobDir string) *Publisher {
 		blobDir:         blobDir,
 		snapshotMaxDays: 14,
 		snapshotEvery:   6 * time.Hour,
-		lastSnapshot:    map[int]time.Time{},
 	}
 }
 
@@ -173,7 +171,6 @@ func (p *Publisher) processMarket(ctx context.Context, m db.Market) error {
 		if err := p.publishSnapshot(ctx, *fresh, now); err != nil {
 			return fmt.Errorf("snapshot: %w", err)
 		}
-		p.lastSnapshot[fresh.ID] = now
 		fresh, err = p.store.GetMarket(ctx, m.Region, m.Realm, m.Faction)
 		if err != nil || fresh == nil {
 			return err

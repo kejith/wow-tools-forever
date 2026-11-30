@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -25,7 +27,7 @@ func envOr(key, fallback string) string {
 
 func envInt(key string, fallback int) int {
 	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			return n
 		}
 	}
@@ -62,8 +64,12 @@ func main() {
 		}
 	}
 
+	var bg sync.WaitGroup
+
 	// Background publisher loop: debounced 5s on upload wake + periodic safety sweep.
+	bg.Add(1)
 	go func() {
+		defer bg.Done()
 		if err := pub.RunOnce(ctx); err != nil {
 			log.Printf("initial publish: %v", err)
 		}
@@ -92,7 +98,9 @@ func main() {
 	}()
 
 	// Daily retention job: prune raw observations > 30d and old blob revisions > 48h.
+	bg.Add(1)
 	go func() {
+		defer bg.Done()
 		tick := time.NewTicker(12 * time.Hour)
 		defer tick.Stop()
 		for {
@@ -113,6 +121,10 @@ func main() {
 	}()
 
 	srv := api.New(store, blobDir, cooldownSec, notify)
+	srv.SetRetentionDays(obsRetentionDays)
+	if raw := strings.TrimSpace(os.Getenv("ALLOWED_REALMS")); raw != "" {
+		srv.SetAllowedRealms(strings.Split(raw, ","))
+	}
 	httpSrv := &http.Server{
 		Addr:              addr,
 		Handler:           srv.Handler(),
@@ -131,6 +143,10 @@ func main() {
 
 	log.Printf("ahsync listening on %s (blobs=%s)", addr, blobDir)
 	if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		stop()
+		bg.Wait()
 		log.Fatalf("http server: %v", err)
 	}
+	stop()
+	bg.Wait()
 }

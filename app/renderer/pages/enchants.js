@@ -1,14 +1,13 @@
 // Section "Enchants" of the Character page: permanent enchant recommendations per equipped slot,
 // rated by the combat engine as net gain over the currently active enchant, with reagent/item costs
 // from the AH and vendor prices.
-import { api, cached, esc, help, hintAttr, itemIcon, money, num, quality, terms, th, tipAttr } from '../core.js';
+import { api, cached, esc, help, hintAttr, itemIcon, money, moneyText, num, quality, signed, terms, th, tipAttr } from '../core.js';
 import { t } from '../i18n.js';
 
 export function loadEnchants(char) {
   return cached(`enchants:${char}`, () => api.bridge('enchants', { char, top: 5 }));
 }
 
-const signed = (n) => `${n < 0 ? '−' : '+'}${num(Math.abs(n), 1)}`;
 
 const enchantTerms = (unit) => terms([
   [t('Gain'), t('Net {unit} change over the enchant currently on this item, evaluated by the combat model.', { unit })],
@@ -20,7 +19,7 @@ const enchantTerms = (unit) => terms([
 function reagentHint(r) {
   if (!r.reagents?.length) return '';
   return r.reagents.map((rg) => {
-    const p = rg.missing ? t('no AH price') : money(rg.totalPrice);
+    const p = rg.missing ? t('no AH price') : moneyText(rg.totalPrice);
     return `${rg.count}× ${rg.name}: ${p}`;
   }).join('\n');
 }

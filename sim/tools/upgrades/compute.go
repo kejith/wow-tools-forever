@@ -488,7 +488,8 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	if o.Filter != nil && o.Filter.ExcludesCategory(CategoryPvP) {
 		pvpCls = o.PvPClassifier
 		if pvpCls == nil {
-			pvpCls = LoadPvPClassifier(wow, c.Tab("client").Str("build"), c.Tab("client").Str("locale"))
+			clientBuild, clientLocale := ClientBuildLocale(c, "")
+			pvpCls = LoadPvPClassifier(wow, clientBuild, clientLocale)
 		}
 	}
 	var pool []*cand

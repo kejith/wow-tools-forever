@@ -120,7 +120,6 @@ type player struct {
 	hasStackProcs   bool
 	hasCritDebuffs  bool
 	hasInstantProcs bool
-	procs           *procRuntime
 
 	conv        *converter
 	netHealth   bool
@@ -162,7 +161,6 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 		hasStackProcs:   metric == "dps" && len(st.Mods.StackProcs) > 0,
 		hasCritDebuffs:  metric == "dps" && len(st.Mods.CritDebuffs) > 0,
 		hasInstantProcs: metric == "dps" && len(st.Mods.InstantProcs) > 0,
-		procs:           newProcRuntime(st.Mods),
 	}
 	if metric == "dps" {
 		p.enemies = fight.Enemies()
@@ -391,6 +389,7 @@ type playScratch struct {
 	isbEnd     []float64
 	nfEnd      []float64 // [instantProcIdx]
 	nfAcc      []float64 // deterministic fractional proc accumulator
+	procs      *procRuntime
 }
 
 func (p *player) newScratch() playScratch {
@@ -399,6 +398,7 @@ func (p *player) newScratch() playScratch {
 		dotCnt:   make([]int, len(p.dots)),
 		dotReady: make([]float64, len(p.dots)),
 		cdReady:  make([]float64, len(p.cooldowns)),
+		procs:    newProcRuntime(p.st.Mods),
 	}
 	total := 0
 	for d := range p.dots {
@@ -445,6 +445,7 @@ func (sc *playScratch) reset() {
 	clear(sc.isbEnd)
 	clear(sc.nfEnd)
 	clear(sc.nfAcc)
+	sc.procs.reset()
 }
 
 // play runs one fight and returns the damage or healing per second and when
@@ -456,7 +457,7 @@ func (p *player) play(rng *rand.Rand, rec *record) (perSec, oom float64) {
 
 func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec, oom float64) {
 	sc.reset()
-	p.procs.reset()
+	procs := sc.procs
 	st, fight, conv := p.st, p.fight, p.conv
 	dots, cooldowns, filler := p.dots, p.cooldowns, p.filler
 	var total float64 // damage or healing, by the metric
@@ -735,8 +736,8 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 						mult := liveMult(dots[d].act.Spell, sh.School, k, tickT, true) * snap
 						gain(dots[d].act.Spell, sh.TickValue*dotOn[idx]*mult, sh.TickLeech)
 					}
-					if p.procs != nil {
-						if bonus := p.procs.onEvent(TriggerPeriodicTick, sh.School, tickT, dotOn[idx], rng); bonus > 0 {
+					if procs != nil {
+						if bonus := procs.onEvent(TriggerPeriodicTick, sh.School, tickT, dotOn[idx], rng); bonus > 0 {
 							total += bonus
 						}
 					}
@@ -750,7 +751,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			d := math.Min(convLeft, math.Min(to, fight.Seconds)-from)
 			if d > 0 {
 				part := d / conv.duration
-				mana = math.Min(st.ManaMax, mana+conv.mana*part)
+				mana = math.Min(p.resourceMax, mana+conv.mana*part)
 				if p.netHealth {
 					total -= conv.health * part
 				} else {
@@ -765,14 +766,14 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		}
 		if p.usesEnergy {
 			for nextEnergyTick <= to+1e-9 && nextEnergyTick <= fight.Seconds+1e-9 {
-				tickGain := 20.0 * p.procs.liveEnergyRegenMult(nextEnergyTick)
+				tickGain := 20.0 * procs.liveEnergyRegenMult(nextEnergyTick)
 				mana = math.Min(p.resourceMax, mana+tickGain)
 				nextEnergyTick += 2.0
 			}
 		}
 		if p.discreteSwings {
 			for nextMH <= to+1e-9 && nextMH <= fight.Seconds+1e-9 {
-				mult := p.procs.liveDamageMult(nextMH, Physical, st)
+				mult := procs.liveDamageMult(nextMH, Physical, st)
 				if p.onSwing != nil && mana >= p.onSwing.shape.ManaCost+15 {
 					// On-next-swing ability (Heroic Strike / Cleave) replaces white MH swing without GCD.
 					sh := &p.onSwing.shape
@@ -785,11 +786,11 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					if rec != nil {
 						rec.bySpell[p.onSwing.act.Spell.ID] += bonus
 					}
-					if p.procs != nil {
-						if b := p.procs.onEvent(TriggerMeleeHit, Physical, nextMH, sh.HitChance, rng); b > 0 {
+					if procs != nil {
+						if b := procs.onEvent(TriggerMeleeHit, Physical, nextMH, sh.HitChance, rng); b > 0 {
 							total += b
 						}
-						if b := p.procs.onEvent(TriggerMeleeCrit, Physical, nextMH, sh.HitChance*sh.CritPct/100, rng); b > 0 {
+						if b := procs.onEvent(TriggerMeleeCrit, Physical, nextMH, sh.HitChance*sh.CritPct/100, rng); b > 0 {
 							total += b
 						}
 					}
@@ -799,16 +800,16 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					if p.rageConv > 0 {
 						mana = math.Min(p.resourceMax, mana+dmg*7.5/p.rageConv)
 					}
-					if p.procs != nil {
-						if b := p.procs.onEvent(TriggerMeleeHit, Physical, nextMH, 0.85, rng); b > 0 {
+					if procs != nil {
+						if b := procs.onEvent(TriggerMeleeHit, Physical, nextMH, 0.85, rng); b > 0 {
 							total += b
 						}
-						if b := p.procs.onEvent(TriggerMeleeCrit, Physical, nextMH, 0.85*st.MeleeCrit/100, rng); b > 0 {
+						if b := procs.onEvent(TriggerMeleeCrit, Physical, nextMH, 0.85*st.MeleeCrit/100, rng); b > 0 {
 							total += b
 						}
 					}
 				}
-				haste := 1 + p.procs.liveMeleeHastePct(nextMH)/100
+				haste := 1 + procs.liveMeleeHastePct(nextMH)/100
 				if haste <= 0 {
 					haste = 1
 				}
@@ -816,17 +817,17 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			}
 			if p.ohSec > 0 {
 				for nextOH <= to+1e-9 && nextOH <= fight.Seconds+1e-9 {
-					dmg := p.ohDmg * p.procs.liveDamageMult(nextOH, Physical, st)
+					dmg := p.ohDmg * procs.liveDamageMult(nextOH, Physical, st)
 					total += dmg
 					if p.rageConv > 0 {
 						mana = math.Min(p.resourceMax, mana+dmg*7.5/p.rageConv)
 					}
-					if p.procs != nil {
-						if b := p.procs.onEvent(TriggerMeleeHit, Physical, nextOH, 0.70, rng); b > 0 {
+					if procs != nil {
+						if b := procs.onEvent(TriggerMeleeHit, Physical, nextOH, 0.70, rng); b > 0 {
 							total += b
 						}
 					}
-					haste := 1 + p.procs.liveMeleeHastePct(nextOH)/100
+					haste := 1 + procs.liveMeleeHastePct(nextOH)/100
 					if haste <= 0 {
 						haste = 1
 					}
@@ -843,9 +844,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 						break
 					}
 				}
-				dmg := p.autoShotDmg * p.procs.liveDamageMult(nextAutoShot, Physical, st)
+				dmg := p.autoShotDmg * procs.liveDamageMult(nextAutoShot, Physical, st)
 				total += dmg
-				haste := 1 + p.procs.liveMeleeHastePct(nextAutoShot)/100
+				haste := 1 + procs.liveMeleeHastePct(nextAutoShot)/100
 				if haste <= 0 {
 					haste = 1
 				}
@@ -857,8 +858,8 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	spend := func(cost, dur float64, hasted bool) { // a cast: pay, regenerate, advance
 		mana -= cost
 		mana += p.regenCast * dur
-		if mana > st.ManaMax {
-			mana = st.ManaMax
+		if mana > p.resourceMax {
+			mana = p.resourceMax
 		}
 		lastCast = t + dur
 		advance(dur, hasted)
@@ -869,7 +870,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		if sh.DirectAvg == 0 {
 			return
 		}
-		procMult := p.procs.liveDamageMult(now, sh.School, st)
+		procMult := procs.liveDamageMult(now, sh.School, st)
 		if rng != nil {
 			if rng.Float64() >= sh.HitChance {
 				return
@@ -886,16 +887,16 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			mult := liveMult(sp, sh.School, target, now, true) * scale * procMult
 			gain(sp, val*mult, sh.DirectLeech)
 			onSpellLand(sh.School, target, now, 1)
-			if p.procs != nil {
+			if procs != nil {
 				hitTrig, critTrig := TriggerSpellHit, TriggerSpellCrit
 				if sp.IsPhysical {
 					hitTrig, critTrig = TriggerMeleeHit, TriggerMeleeCrit
 				}
-				if b := p.procs.onEvent(hitTrig, sh.School, now, 1, rng); b > 0 {
+				if b := procs.onEvent(hitTrig, sh.School, now, 1, rng); b > 0 {
 					total += b
 				}
 				if crit {
-					if b := p.procs.onEvent(critTrig, sh.School, now, 1, rng); b > 0 {
+					if b := procs.onEvent(critTrig, sh.School, now, 1, rng); b > 0 {
 						total += b
 					}
 				}
@@ -909,15 +910,15 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		val := sh.DirectAvg * (1 + sh.CritPct/100*sh.CritBonus) * sh.HitChance * mult
 		gain(sp, val, sh.DirectLeech)
 		onSpellLand(sh.School, target, now, sh.HitChance)
-		if p.procs != nil {
+		if procs != nil {
 			hitTrig, critTrig := TriggerSpellHit, TriggerSpellCrit
 			if sp.IsPhysical {
 				hitTrig, critTrig = TriggerMeleeHit, TriggerMeleeCrit
 			}
-			if b := p.procs.onEvent(hitTrig, sh.School, now, sh.HitChance, nil); b > 0 {
+			if b := procs.onEvent(hitTrig, sh.School, now, sh.HitChance, nil); b > 0 {
 				total += b
 			}
-			if b := p.procs.onEvent(critTrig, sh.School, now, sh.HitChance*sh.CritPct/100, nil); b > 0 {
+			if b := procs.onEvent(critTrig, sh.School, now, sh.HitChance*sh.CritPct/100, nil); b > 0 {
 				total += b
 			}
 		}
@@ -967,12 +968,12 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				if t+step > fight.Seconds+1e-9 {
 					// Partial last tick does not land; advance remaining fight time so active DoTs finish.
 					rem := fight.Seconds - t
-					mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
+					mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
 					lastCast = fight.Seconds
 					advance(rem, hasted)
 					return
 				}
-				mana = math.Min(st.ManaMax, mana+p.regenCast*step)
+				mana = math.Min(p.resourceMax, mana+p.regenCast*step)
 				lastCast = t + step
 				advance(step, hasted)
 				elapsed += step
@@ -988,7 +989,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				}
 			}
 			if rem := sh.ExecuteSec - elapsed; rem > 1e-9 {
-				mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
+				mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
 				lastCast = t + rem
 				advance(rem, false)
 			}
@@ -1006,7 +1007,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			// Cast does not finish before the fight ends: 0 damage from this cast,
 			// active DoTs still tick out the remaining seconds.
 			rem := fight.Seconds - t
-			mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
+			mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
 			advance(rem, false)
 			return
 		}
@@ -1016,7 +1017,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			mana = math.Min(p.resourceMax, mana+p.regenCast*castTime)
 			advance(castTime, false)
 		}
-		mana -= sh.ManaCost * p.procs.liveCostMult(t, true)
+		mana -= sh.ManaCost * procs.liveCostMult(t, true)
 		if mana < 0 {
 			mana = 0
 		}
@@ -1069,12 +1070,12 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			step := sh.PeriodSec
 			if t+step > fight.Seconds+1e-9 {
 				rem := fight.Seconds - t
-				mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
+				mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
 				lastCast = fight.Seconds
 				advance(rem, false)
 				return
 			}
-			mana = math.Min(st.ManaMax, mana+p.regenCast*step)
+			mana = math.Min(p.resourceMax, mana+p.regenCast*step)
 			lastCast = t + step
 			advance(step, false)
 			elapsed += step
@@ -1092,7 +1093,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			}
 		}
 		if rem := sh.GCDSec - elapsed; rem > 1e-9 {
-			mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
+			mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
 			lastCast = t + rem
 			advance(rem, false)
 		}
@@ -1113,7 +1114,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	}
 
 	for t < fight.Seconds-1e-9 {
-		p.procs.activateReadyFor(t, fight.Seconds, fight.ExecuteShare)
+		procs.activateReadyFor(t, fight.Seconds, fight.ExecuteShare)
 		moving, movRem := isMoving(t)
 		acted := false
 		ready := conv != nil && t >= convReady
@@ -1209,7 +1210,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					// Monte-Carlo: cast time passes before DoT/direct lands; a miss simply
 					// leaves dotEnd untouched so the next GCD retries naturally.
 					if sh.CastSec > 0 {
-						mana = math.Min(st.ManaMax, mana+p.regenCast*sh.CastSec)
+						mana = math.Min(p.resourceMax, mana+p.regenCast*sh.CastSec)
 						advance(sh.CastSec, false)
 					}
 					mana -= sh.ManaCost
@@ -1224,17 +1225,17 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 								landDirect(dots[d].act.Spell, sh, e, t, sh.TargetMult(e))
 							}
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, p.procs.liveDamageMult(t, sh.School, st)
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, procs.liveDamageMult(t, sh.School, st)
 					} else if rng.Float64() < sh.HitChance {
 						if sh.DirectAvg > 0 {
-							val := sh.SampleLanded(rng) * liveMult(dots[d].act.Spell, sh.School, k, t, true) * p.procs.liveDamageMult(t, sh.School, st)
+							val := sh.SampleLanded(rng) * liveMult(dots[d].act.Spell, sh.School, k, t, true) * procs.liveDamageMult(t, sh.School, st)
 							gain(dots[d].act.Spell, val, sh.DirectLeech)
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, p.procs.liveDamageMult(t, sh.School, st)
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, procs.liveDamageMult(t, sh.School, st)
 						onSpellLand(sh.School, k, t, 1)
 					}
 					if rem := sh.ExecuteSec - sh.CastSec; rem > 1e-9 {
-						mana = math.Min(st.ManaMax, mana+p.regenCast*rem)
+						mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
 						lastCast = t + rem
 						advance(rem, false)
 					}
@@ -1243,7 +1244,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 						// Ground AoE DoT (Flamestrike, Consecration): cast once on the ground,
 						// hits every enemy independently at sh.HitChance.
 						if sh.CastSec > 0 {
-							mana = math.Min(st.ManaMax, mana+p.regenCast*sh.CastSec)
+							mana = math.Min(p.resourceMax, mana+p.regenCast*sh.CastSec)
 							advance(sh.CastSec, false)
 						}
 						hits := sh.AreaHits(p.enemies)
@@ -1252,13 +1253,13 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 								landDirect(dots[d].act.Spell, sh, e, t, sh.TargetMult(e))
 							}
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, p.procs.liveDamageMult(t, sh.School, st)
-						mana -= sh.ManaCost * p.procs.liveCostMult(t, true)
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, procs.liveDamageMult(t, sh.School, st)
+						mana -= sh.ManaCost * procs.liveCostMult(t, true)
 						if mana < 0 {
 							mana = 0
 						}
 						if remDur := sh.ExecuteSec - sh.CastSec; remDur > 1e-9 {
-							mana = math.Min(st.ManaMax, mana+p.regenCast*remDur)
+							mana = math.Min(p.resourceMax, mana+p.regenCast*remDur)
 							lastCast = t + remDur
 							advance(remDur, false)
 						} else {
@@ -1286,23 +1287,23 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 							}
 						}
 						if sh.CastSec > 0 {
-							mana = math.Min(st.ManaMax, mana+p.regenCast*sh.CastSec)
+							mana = math.Min(p.resourceMax, mana+p.regenCast*sh.CastSec)
 							advance(sh.CastSec, false)
 						}
 						if sh.DirectAvg > 0 {
-							val := sh.SampleLanded(nil) * dotWeight * liveMult(dots[d].act.Spell, sh.School, k, t, true) * p.procs.liveDamageMult(t, sh.School, st)
+							val := sh.SampleLanded(nil) * dotWeight * liveMult(dots[d].act.Spell, sh.School, k, t, true) * procs.liveDamageMult(t, sh.School, st)
 							gain(dots[d].act.Spell, val, sh.DirectLeech)
 						}
-						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, dotWeight, p.procs.liveDamageMult(t, sh.School, st)
+						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, dotWeight, procs.liveDamageMult(t, sh.School, st)
 						onSpellLand(sh.School, k, t, dotWeight)
-						totalCost := sh.ManaCost * tries * p.procs.liveCostMult(t, true)
+						totalCost := sh.ManaCost * tries * procs.liveCostMult(t, true)
 						remDur := sh.ExecuteSec*tries - sh.CastSec
 						mana -= totalCost
 						if mana < 0 {
 							mana = 0
 						}
 						if remDur > 1e-9 {
-							mana = math.Min(st.ManaMax, mana+p.regenCast*remDur)
+							mana = math.Min(p.resourceMax, mana+p.regenCast*remDur)
 							lastCast = t + remDur
 							advance(remDur, false)
 						} else {
@@ -1406,7 +1407,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			convert()
 			continue
 		}
-		if filler != nil && mana >= filler.shape.ManaCost*p.procs.liveCostMult(t, false) {
+		if filler != nil && mana >= filler.shape.ManaCost*procs.liveCostMult(t, false) {
 			instant := consumeInstant(filler.act.Spell.BaseID, t)
 			if !moving || instant || (filler.shape.CastSec == 0 && !filler.act.Spell.Channeled) {
 				cast(filler, instant)
@@ -1484,8 +1485,8 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		} else {
 			mana += p.regenCast * swing
 		}
-		if mana > st.ManaMax {
-			mana = st.ManaMax
+		if mana > p.resourceMax {
+			mana = p.resourceMax
 		}
 		advance(swing, false)
 	}

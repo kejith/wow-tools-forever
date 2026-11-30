@@ -116,7 +116,7 @@ func TestPythonJSONNumbers(t *testing.T) {
 	tab.Set("i", int64(3))
 	tab.Set("w", 3.0)
 	tab.Set("inf", math.Inf(1))
-	if got := asJSON(t, tab); got != `{"f": 1795289733.114016, "i": 3, "w": 3.0, "inf": Infinity}` {
+	if got := asJSON(t, tab); got != `{"f": 1795289733.114016, "i": 3, "w": 3.0, "inf": null}` {
 		t.Errorf("got %s", got)
 	}
 }

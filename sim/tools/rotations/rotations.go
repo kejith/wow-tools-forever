@@ -664,6 +664,38 @@ type FightOpts struct {
 	Targets      int
 }
 
+// Apply copies all active encounter modifiers onto f.
+func (opts FightOpts) Apply(f *engine.Fight) {
+	if opts.RaidPreset != "" {
+		f.RaidPreset = opts.RaidPreset
+	}
+	if opts.WorldBuffs {
+		f.WorldBuffs = true
+	}
+	if opts.MovementPct > 0 {
+		f.MovementPct = opts.MovementPct
+	}
+	if opts.PetKind != "" {
+		f.PetKind = opts.PetKind
+	}
+	if opts.BossProfile != "" {
+		f.BossProfile = opts.BossProfile
+	}
+	if len(opts.CustomBuffs) > 0 {
+		f.CustomBuffs = strings.Join(opts.CustomBuffs, ",")
+	}
+	if opts.AddCount > 0 && opts.AddUptimePct > 0 {
+		f.AddCount = opts.AddCount
+		f.AddUptimePct = opts.AddUptimePct
+	}
+	if opts.HasHealer {
+		f.HasHealer = true
+	}
+	if opts.Targets > 0 {
+		f.Targets = opts.Targets
+	}
+}
+
 func Compute(wow, char string, fightSeconds float64, targetDelta int, killsPerMinute float64,
 	fightBuffs upgrades.FightBuffsFunc) (*pyjson.Obj, error) {
 	return ComputeWithOpts(wow, char, fightSeconds, targetDelta, killsPerMinute, fightBuffs, FightOpts{})
@@ -675,34 +707,7 @@ func ComputeWithOpts(wow, char string, fightSeconds float64, targetDelta int, ki
 	if err != nil {
 		return nil, err
 	}
-	if opts.RaidPreset != "" {
-		setup.Fight.RaidPreset = opts.RaidPreset
-	}
-	if opts.WorldBuffs {
-		setup.Fight.WorldBuffs = true
-	}
-	if opts.MovementPct > 0 {
-		setup.Fight.MovementPct = opts.MovementPct
-	}
-	if opts.PetKind != "" {
-		setup.Fight.PetKind = opts.PetKind
-	}
-	if opts.BossProfile != "" {
-		setup.Fight.BossProfile = opts.BossProfile
-	}
-	if len(opts.CustomBuffs) > 0 {
-		setup.Fight.CustomBuffs = strings.Join(opts.CustomBuffs, ",")
-	}
-	if opts.AddCount > 0 && opts.AddUptimePct > 0 {
-		setup.Fight.AddCount = opts.AddCount
-		setup.Fight.AddUptimePct = opts.AddUptimePct
-	}
-	if opts.HasHealer {
-		setup.Fight.HasHealer = true
-	}
-	if opts.Targets > 0 {
-		setup.Fight.Targets = opts.Targets
-	}
+	opts.Apply(&setup.Fight)
 	c := setup.C
 	ch := c.Tab("character")
 	classFile := ch.Str("classFile")

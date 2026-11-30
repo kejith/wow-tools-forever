@@ -530,6 +530,17 @@ func (s *Store) SaveDayConsensus(ctx context.Context, marketID, day int, rows []
 	}
 
 	for _, id := range anomalousInstalls {
+		tag, err := tx.Exec(ctx, `
+			INSERT INTO install_anomalies (market_id, day, install_id)
+			VALUES ($1, $2, $3::uuid)
+			ON CONFLICT (market_id, day, install_id) DO NOTHING
+		`, marketID, day, id)
+		if err != nil {
+			return 0, err
+		}
+		if tag.RowsAffected() == 0 {
+			continue
+		}
 		_, err = tx.Exec(ctx, `
 			UPDATE installs
 			SET anomaly_runs = anomaly_runs + 1,

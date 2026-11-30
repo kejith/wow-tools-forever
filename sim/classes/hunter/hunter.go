@@ -18,7 +18,6 @@ const (
 	Volley       = 1510
 )
 
-const auraPeriodicDummy = 226
 
 // Prepare flags Hunter shots as ranged physical/magic attacks with proper cooldowns
 // and links Volley with its periodic AoE pulse spell.
@@ -58,34 +57,7 @@ func prepare(cat *catalog.Catalog) {
 			sp.APCoeff = 0.10
 		}
 	}
-	for _, id := range cat.Chains[Volley] {
-		sp := cat.Spells[id]
-		if sp == nil || sp.Direct != nil || sp.Periodic != nil || sp.DurationMs <= 0 || cat.Name(id) == "" {
-			continue
-		}
-		period := 0
-		for _, a := range cat.Auras[id] {
-			if raw := cat.RawEffects[id][a.Index]; a.Aura == auraPeriodicDummy && raw != nil {
-				period = raw.PeriodMs
-			}
-		}
-		var pulse *engine.Spell
-		for otherID, other := range cat.Spells {
-			if otherID == id || other.Direct == nil || other.ClassMask != sp.ClassMask ||
-				other.Levels.Spell != sp.Levels.Spell || cat.Name(otherID) != cat.Name(id) {
-				continue
-			}
-			if pulse == nil || otherID < pulse.ID {
-				pulse = other
-			}
-		}
-		if pulse == nil || period <= 0 {
-			continue
-		}
-		tick := *pulse.Direct
-		tick.PeriodMs, tick.Crits = period, true
-		sp.Periodic, sp.Area = &tick, true
-	}
+	cat.LinkAreaDummyPulse(Volley, false, false, true)
 }
 
 // AreaSpells returns Hunter multi-target abilities.

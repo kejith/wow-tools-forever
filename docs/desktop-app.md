@@ -1,0 +1,40 @@
+# Desktop App (`app/`)
+
+The desktop app is a single Windows executable built with Go and [Wails](https://wails.io) (WebView2), embedding the plain-JS ES module UI (`app/renderer/`) and the full `sim/` bridge directly into the binary.
+
+## Architecture
+
+- **Single binary (`app/main.go`, `app/bridge.go`):** When invoked as `"WoW Tools Forever.exe" bridge <cmd>`, the binary executes `sim/bridge` in-process and exits. The GUI invokes itself via `runBridge` with a concurrency semaphore (`maxConcurrentBridges = 4`) and context cancellation on shutdown.
+- **File watcher (`app/watcher.go`):** Watches `WTF\Account` for WoW SavedVariables writes (`/reload` or logout) with quiet-window debouncing, tracks `Auctionator.lua` changes across multi-file saves, pushes live reload events to the frontend, triggers in-game `AppData.lua` regeneration, and schedules community market sync uploads.
+- **Addon management (`app/addon.go`, `app/releases.go`):** Installs and updates `kejith/WoWToolsForever` and `kejith/GoldPerHour` from GitHub releases (or local checkouts via `addonSources` / `WOWTOOLSFOREVER_ADDON_DIR` / `GOLDPERHOUR_ADDON_DIR`). Requests are written atomically to `AppRequest.lua` and executed by the addon on `/reload`.
+- **Self-updater (`app/update.go`, `app/installer/installer.nsi`):** Checks GitHub `releases/latest` on startup and every 6 hours, downloads the NSIS installer verified against `SHA256SUMS.txt` (and GitHub asset digest when present), and applies silent per-user updates on quit or restart.
+- **Community market sync (`app/marketsync.go`):** Opt-in background sync with `https://ah.sane.run` (manifest fetch, snapshot/day gzip download, local day pruning, and debounced Auctionator scan uploads).
+- **Item filters (`app/filters.go`):** Persists excluded item IDs and categories (e.g. `pvp`) in `settings.json` and passes them to `upgrades`, `bis`, and `ingame` bridge calls.
+- **Atomic writes (`writeFileAtomic` in `app/app.go`):** Settings, caches, metadata, verified downloads, and addon Lua payloads are written via temp file + rename to avoid half-written files on crash.
+
+## Renderer (`app/renderer/`)
+
+Zero-dependency ES modules using native DOM APIs and CSS custom properties:
+
+- **`core.js`:** Shared state, view persistence (`localStorage`), monotonic render-cancellation tokens (`nextRenderToken` / `isCurrentRender`), formatting (`money`, `moneyText`, `signed`, `signedMoney`, `versionLt`), tooltip registry (`tipAttr`, `resetTips`), and automatic icon hydration (`MutationObserver`).
+- **`i18n.js` & `locales/de.js`:** Gettext-style translations (`t`, `mark`, `data-i18n*`).
+- **`wails.js`:** Thin wrapper around `window.go.main.App.*` bindings.
+- **`pages/`:**
+  - `connection.js`, `character.js`, `writs.js`, `recipes.js`, `enchants.js`, `consumables.js`, `rotations.js`, `damage.js`, `healing.js`, `combatlog.js`, `pricehistory.js`.
+  - `goldperhour.js` + `pages/gph/{shared.js,tabs.js,settings.js}`.
+  - `upgrades.js` + `pages/upgrades/{shared.js,ah.js,bis.js}`.
+
+## Build, Capture & Verification
+
+```bash
+# Cross-compile Windows exe from Linux/WSL (no cgo required)
+cd app && ./build.sh --source
+
+# Go tests & vet (including i18n AST parity and race detector)
+cd app && go vet ./... && go test -race -count=1 ./...
+
+# Renderer syntax check + i18n/binding/helper tests (Node, zero npm packages)
+cd app && find renderer -name '*.js' -print0 | xargs -0 -n1 node --check && node --test renderer.test.js
+```
+
+For headless visual regression checks on Windows, launch the built `.exe` with `--capture=<dir> --wow=<fixture> --lang=en` to render pages to PNG screenshots.

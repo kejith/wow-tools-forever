@@ -61,6 +61,7 @@ func (a *App) startWatcher() {
 	go func() {
 		known := stamps(dir)
 		var changed string
+		var auctionatorChanged bool
 		var since time.Time
 		tick := time.NewTicker(watchEvery)
 		defer tick.Stop()
@@ -74,6 +75,9 @@ func (a *App) startWatcher() {
 			for p, s := range now {
 				if known[p] != s {
 					changed, since = p, time.Now()
+					if strings.EqualFold(filepath.Base(p), "Auctionator.lua") {
+						auctionatorChanged = true
+					}
 				}
 			}
 			known = now
@@ -81,9 +85,13 @@ func (a *App) startWatcher() {
 				continue
 			}
 			file, _ := filepath.Rel(dir, changed)
+			triggerSync := auctionatorChanged
 			changed = ""
-			if strings.EqualFold(filepath.Base(file), "Auctionator.lua") && a.syncer != nil {
-				a.syncer.onAuctionatorChanged()
+			auctionatorChanged = false
+			if triggerSync {
+				if s := a.currentSyncer(); s != nil {
+					s.onAuctionatorChanged()
+				}
 			}
 			a.syncGameData(a.sendsToGame()) // new scan or snapshot: new lists for the game
 			if a.ctx != nil {

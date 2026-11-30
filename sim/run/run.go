@@ -12,15 +12,7 @@ import (
 	"sync"
 
 	"github.com/kejith/wow-tools-forever/sim/catalog"
-	"github.com/kejith/wow-tools-forever/sim/classes/druid"
-	"github.com/kejith/wow-tools-forever/sim/classes/hunter"
-	"github.com/kejith/wow-tools-forever/sim/classes/mage"
-	"github.com/kejith/wow-tools-forever/sim/classes/paladin"
-	"github.com/kejith/wow-tools-forever/sim/classes/priest"
-	"github.com/kejith/wow-tools-forever/sim/classes/rogue"
-	"github.com/kejith/wow-tools-forever/sim/classes/shaman"
 	"github.com/kejith/wow-tools-forever/sim/classes/warlock"
-	"github.com/kejith/wow-tools-forever/sim/classes/warrior"
 	"github.com/kejith/wow-tools-forever/sim/engine"
 	"github.com/kejith/wow-tools-forever/sim/talents"
 )
@@ -328,19 +320,8 @@ func Supported(classFile string) bool {
 
 // DefaultMetric is the metric a class and spec optimize for by default.
 func DefaultMetric(classFile, spec string) string {
-	switch classFile {
-	case "PRIEST":
-		if spec != "shadow" {
-			return "hps"
-		}
-	case "DRUID", "SHAMAN":
-		if spec == "restoration" {
-			return "hps"
-		}
-	case "PALADIN":
-		if spec == "holy" {
-			return "hps"
-		}
+	if h, ok := classRegistry[classFile]; ok && h.defaultMetric != nil {
+		return h.defaultMetric(spec)
 	}
 	return "dps"
 }
@@ -356,82 +337,28 @@ func metricAllowed(classFile, metric string) bool {
 
 // rotations returns the rotation candidates of a class for a spec and metric.
 func rotations(classFile, spec, metric string, cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action {
-	switch classFile {
-	case "WARLOCK":
-		return warlock.Rotations(cat, known, level)
-	case "PRIEST":
-		return priest.Rotations(metric, cat, known, level)
-	case "MAGE":
-		return mage.Rotations(cat, known, level)
-	case "DRUID":
-		return druid.RotationsForSpec(spec, metric, cat, known, level)
-	case "SHAMAN":
-		return shaman.RotationsForSpec(spec, metric, cat, known, level)
-	case "PALADIN":
-		return paladin.RotationsForSpec(spec, metric, cat, known, level)
-	case "WARRIOR":
-		return warrior.RotationsForSpec(spec, metric, cat, known, level)
-	case "ROGUE":
-		return rogue.Rotations(cat, known, level)
-	case "HUNTER":
-		return hunter.Rotations(cat, known, level)
+	if h, ok := classRegistry[classFile]; ok && h.rotations != nil {
+		return h.rotations(spec, metric, cat, known, level)
 	}
 	return nil
 }
 
 func prepareClass(classFile string, cat *catalog.Catalog) {
-	switch classFile {
-	case "WARLOCK":
-		warlock.Prepare(cat)
-	case "PRIEST":
-		priest.Prepare(cat)
-	case "MAGE":
-		mage.Prepare(cat)
-	case "DRUID":
-		druid.Prepare(cat)
-	case "SHAMAN":
-		shaman.Prepare(cat)
-	case "PALADIN":
-		paladin.Prepare(cat)
-	case "WARRIOR":
-		warrior.Prepare(cat)
-	case "ROGUE":
-		rogue.Prepare(cat)
-	case "HUNTER":
-		hunter.Prepare(cat)
+	if h, ok := classRegistry[classFile]; ok && h.prepare != nil {
+		h.prepare(cat)
 	}
 }
 
 func classHealSources(classFile string, cat *catalog.Catalog, known map[int]bool, level, targets int) ([]engine.HealSource, *engine.Action) {
-	switch classFile {
-	case "PRIEST":
-		return priest.HealSources(cat, known, level, targets)
-	case "DRUID":
-		return druid.HealSources(cat, known, level, targets)
-	case "SHAMAN":
-		return shaman.HealSources(cat, known, level, targets)
-	case "PALADIN":
-		return paladin.HealSources(cat, known, level, targets)
+	if h, ok := classRegistry[classFile]; ok && h.healSources != nil {
+		return h.healSources(cat, known, level, targets)
 	}
 	return nil, nil
 }
 
 func classAreaSpells(classFile string, cat *catalog.Catalog, known map[int]bool, level int) []*engine.Spell {
-	switch classFile {
-	case "WARLOCK":
-		return warlock.AreaSpells(cat, known, level)
-	case "PRIEST":
-		return priest.AreaSpells(cat, known, level)
-	case "MAGE":
-		return mage.AreaSpells(cat, known, level)
-	case "DRUID":
-		return druid.AreaSpells(cat, known, level)
-	case "PALADIN":
-		return paladin.AreaSpells(cat, known, level)
-	case "WARRIOR":
-		return warrior.AreaSpells(cat, known, level)
-	case "HUNTER":
-		return hunter.AreaSpells(cat, known, level)
+	if h, ok := classRegistry[classFile]; ok && h.areaSpells != nil {
+		return h.areaSpells(cat, known, level)
 	}
 	return nil
 }
@@ -534,65 +461,20 @@ func Prepare(in Input) (*Session, Output) {
 		out.Buffs = in.Buffs
 	}
 
-	// Self buffs the model takes as active: Warlock Demon Armor HP5, Mage Armor casting regen.
+	// Self buffs and active class DPS cooldowns registered per class.
 	support := map[int]string{} // spell id -> coverage reason
-	switch in.Character.ClassFile {
-	case "WARLOCK":
-		hp5, armor := warlock.ArmorRegen(cat, known, in.Character.Level)
-		st.HP5 += hp5
-		if armor != nil && hp5 > 0 {
-			support[armor.ID] = "buff"
+	if h, ok := classRegistry[in.Character.ClassFile]; ok {
+		if h.selfBuffs != nil {
+			h.selfBuffs(cat, known, in.Character.Level, st, &talentMods, support)
 		}
-		if tap := cat.BestRank(warlock.LifeTap, known, in.Character.Level); tap != nil && st.LifeTap.ManaPerCast > 0 {
-			support[tap.ID] = "regen"
+		for _, eff := range h.cooldowns {
+			if !known[eff.SpellID] {
+				continue
+			}
+			st.Mods.OnUse = append(st.Mods.OnUse, eff)
+			talentMods.OnUse = append(talentMods.OnUse, eff)
+			support[eff.SpellID] = "buff"
 		}
-	case "MAGE":
-		regenPct, armor := mage.ArmorRegen(cat, known, in.Character.Level)
-		if armor != nil && regenPct > 0 {
-			st.Mods.CastingRegenPct += regenPct
-			talentMods.CastingRegenPct += regenPct
-			support[armor.ID] = "buff"
-		}
-	case "ROGUE":
-		hastePct, snd := rogue.SliceAndDiceHaste(cat, known, in.Character.Level)
-		if snd != nil && hastePct > 0 {
-			st.MeleeHastePct += hastePct
-			support[snd.ID] = "buff"
-		}
-		if poison := rogue.InstantPoisonProc(in.Character.Level); poison != nil {
-			st.Mods.Procs = append(st.Mods.Procs, *poison)
-			talentMods.Procs = append(talentMods.Procs, *poison)
-		}
-	case "PALADIN":
-		if seal, sp := paladin.SealProc(cat, known, in.Character.Level, st.MainHand, st.SP[engine.Holy]); seal != nil {
-			st.Mods.Procs = append(st.Mods.Procs, *seal)
-			talentMods.Procs = append(talentMods.Procs, *seal)
-			support[sp.ID] = "buff"
-		}
-	}
-	// Active class DPS cooldowns when known in the spellbook / talents.
-	addClassCD := func(spellID int, name string, cd, dur, dmgPct, costPct, hastePct float64) {
-		if !known[spellID] {
-			return
-		}
-		eff := engine.OnUseEffect{Name: name, SpellID: spellID, CooldownSec: cd, DurationSec: dur,
-			DamagePct: dmgPct, CostPct: costPct, HastePct: hastePct}
-		st.Mods.OnUse = append(st.Mods.OnUse, eff)
-		talentMods.OnUse = append(talentMods.OnUse, eff)
-		support[spellID] = "buff"
-	}
-	switch in.Character.ClassFile {
-	case "MAGE":
-		addClassCD(12042, "Arcane Power", 180, 15, 30, 30, 0)
-	case "WARRIOR":
-		addClassCD(12328, "Death Wish", 180, 30, 20, 0, 0)
-	case "ROGUE":
-		addClassCD(13877, "Blade Flurry", 120, 15, 0, 0, 20)
-		addClassCD(13750, "Adrenaline Rush", 300, 15, 0, 0, 0)
-	case "HUNTER":
-		addClassCD(3045, "Rapid Fire", 300, 15, 0, 0, 40)
-	case "PALADIN":
-		addClassCD(407788, "Avenging Wrath", 180, 20, 30, 0, 0)
 	}
 
 	if in.HealTable {

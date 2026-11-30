@@ -7,15 +7,6 @@ import (
 	"sync"
 
 	"github.com/kejith/wow-tools-forever/sim/catalog"
-	"github.com/kejith/wow-tools-forever/sim/classes/druid"
-	"github.com/kejith/wow-tools-forever/sim/classes/hunter"
-	"github.com/kejith/wow-tools-forever/sim/classes/mage"
-	"github.com/kejith/wow-tools-forever/sim/classes/paladin"
-	"github.com/kejith/wow-tools-forever/sim/classes/priest"
-	"github.com/kejith/wow-tools-forever/sim/classes/rogue"
-	"github.com/kejith/wow-tools-forever/sim/classes/shaman"
-	"github.com/kejith/wow-tools-forever/sim/classes/warlock"
-	"github.com/kejith/wow-tools-forever/sim/classes/warrior"
 	"github.com/kejith/wow-tools-forever/sim/engine"
 )
 
@@ -213,25 +204,8 @@ func resolveKills(fight engine.Fight, metric string) engine.Fight {
 }
 
 func choices(classFile, spec string, cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices {
-	switch classFile {
-	case "WARLOCK":
-		return warlock.Choices(cat, known, level, enemies)
-	case "PRIEST":
-		return priest.Choices(cat, known, level, enemies)
-	case "MAGE":
-		return mage.Choices(cat, known, level, enemies)
-	case "DRUID":
-		return druid.ChoicesForSpec(spec, cat, known, level, enemies)
-	case "SHAMAN":
-		return shaman.ChoicesForSpec(spec, cat, known, level, enemies)
-	case "PALADIN":
-		return paladin.ChoicesForSpec(spec, cat, known, level, enemies)
-	case "WARRIOR":
-		return warrior.Choices(cat, known, level, enemies)
-	case "ROGUE":
-		return rogue.Choices(cat, known, level, enemies)
-	case "HUNTER":
-		return hunter.Choices(cat, known, level, enemies)
+	if h, ok := classRegistry[classFile]; ok && h.choices != nil {
+		return h.choices(spec, cat, known, level, enemies)
 	}
 	return engine.Choices{}
 }
@@ -245,25 +219,13 @@ const groupFightSeconds = 30
 func groupFights(standard engine.Fight) []damageFight {
 	out := make([]damageFight, 0, 9)
 	for n := 1; n <= 9; n++ {
+		f := standard
+		f.Seconds = groupFightSeconds
+		f.KillsPerMinute = -1
+		f.Targets = n
 		out = append(out, damageFight{
-			key: fmt.Sprintf("targets-%d", n),
-			fight: engine.Fight{
-				Seconds:              groupFightSeconds,
-				TargetDelta:          standard.TargetDelta,
-				KillsPerMinute:       -1,
-				Targets:              n,
-				TargetArmor:          standard.TargetArmor,
-				TargetArmorReduction: standard.TargetArmorReduction,
-				TargetResistance:     standard.TargetResistance,
-				FromFront:            standard.FromFront,
-				HasHealer:            standard.HasHealer,
-				RaidPreset:           standard.RaidPreset,
-				WorldBuffs:           standard.WorldBuffs,
-				MovementPct:          standard.MovementPct,
-				PetKind:              standard.PetKind,
-				BossProfile:          standard.BossProfile,
-				CustomBuffs:          standard.CustomBuffs,
-			},
+			key:   fmt.Sprintf("targets-%d", n),
+			fight: f,
 		})
 	}
 	return out

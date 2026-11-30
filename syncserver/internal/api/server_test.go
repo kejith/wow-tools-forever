@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/kejith/wow-tools-forever/syncserver/internal/db"
 )
@@ -51,17 +52,18 @@ func TestUploadValidationAndAccept(t *testing.T) {
 	srv := New(st, t.TempDir(), 600, func() { notified = true })
 	h := srv.Handler()
 
+	today := currentScanDay(time.Now().UTC())
 	// Valid gzipped upload (including one invalid row that should be skipped, and duplicate item-day merged)
 	body := gzipJSON(t, UploadPayload{
 		Schema:       1,
 		InstallID:    "550e8400-e29b-41d4-a716-446655440000",
 		AppVersion:   "2.4.0",
 		RealmDisplay: "PvP",
-		FullScanDays: []int{2519},
+		FullScanDays: []int{today},
 		Entries: [][]int64{
-			{2770, 2519, 200, 220, 100, 200},
-			{2770, 2519, 190, 250, 120, 195}, // merges with above
-			{2770, 2519, -5, 10, 1, 0},       // invalid, dropped
+			{2770, int64(today), 200, 220, 100, 200},
+			{2770, int64(today), 190, 250, 120, 195}, // merges with above
+			{2770, int64(today), -5, 10, 1, 0},       // invalid, dropped
 		},
 	})
 	req := httptest.NewRequest(http.MethodPost, "/v1/markets/eu/pvp/horde/uploads", bytes.NewReader(body))
@@ -128,5 +130,62 @@ func TestManifestAndBlobCachingHeaders(t *testing.T) {
 	h.ServeHTTP(recDay, httptest.NewRequest(http.MethodGet, "/v1/markets/eu/pvp/horde/days/2519/1.json.gz", nil))
 	if recDay.Code != http.StatusOK || recDay.Header().Get("Cache-Control") != "public, max-age=86400, immutable" {
 		t.Fatalf("unexpected day blob response: %d %q", recDay.Code, recDay.Header().Get("Cache-Control"))
+	}
+}
+
+func TestUploadHardeningGuards(t *testing.T) {
+	st := &fakeStore{}
+	srv := New(st, t.TempDir(), 600, nil)
+	srv.SetRetentionDays(30)
+	srv.SetAllowedRealms([]string{"pvp"})
+	h := srv.Handler()
+
+	today := currentScanDay(time.Now().UTC())
+
+	// 1. Disallowed realm is rejected with 400.
+	body := gzipJSON(t, UploadPayload{
+		Schema:    1,
+		InstallID: "550e8400-e29b-41d4-a716-446655440000",
+		Entries:   [][]int64{{2770, int64(today), 100, 120, 5, 100}},
+	})
+	reqBadRealm := httptest.NewRequest(http.MethodPost, "/v1/markets/eu/fake-realm/horde/uploads", bytes.NewReader(body))
+	reqBadRealm.Header.Set("Content-Encoding", "gzip")
+	recBadRealm := httptest.NewRecorder()
+	h.ServeHTTP(recBadRealm, reqBadRealm)
+	if recBadRealm.Code != http.StatusBadRequest {
+		t.Fatalf("disallowed realm status = %d, want 400", recBadRealm.Code)
+	}
+
+	// 2. Historical day older than retention window (30d) is dropped -> 400 no valid entries.
+	oldBody := gzipJSON(t, UploadPayload{
+		Schema:    1,
+		InstallID: "550e8400-e29b-41d4-a716-446655440000",
+		Entries:   [][]int64{{2770, int64(today - 45), 100, 120, 5, 100}},
+	})
+	reqOld := httptest.NewRequest(http.MethodPost, "/v1/markets/eu/pvp/horde/uploads", bytes.NewReader(oldBody))
+	reqOld.Header.Set("Content-Encoding", "gzip")
+	recOld := httptest.NewRecorder()
+	h.ServeHTTP(recOld, reqOld)
+	if recOld.Code != http.StatusBadRequest {
+		t.Fatalf("out-of-retention day status = %d, want 400", recOld.Code)
+	}
+
+	// 3. Compressed body exceeding maxCompressedBytes returns 413 (not 400 unexpected EOF).
+	huge := make([]byte, maxCompressedBytes+64)
+	reqHuge := httptest.NewRequest(http.MethodPost, "/v1/markets/eu/pvp/horde/uploads", bytes.NewReader(huge))
+	reqHuge.Header.Set("Content-Encoding", "gzip")
+	recHuge := httptest.NewRecorder()
+	h.ServeHTTP(recHuge, reqHuge)
+	if recHuge.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized gzip status = %d, want 413", recHuge.Code)
+	}
+
+	// 4. RemoteAddr fallback strips ephemeral TCP port so same IP hashes identically.
+	r1 := httptest.NewRequest(http.MethodPost, "/", nil)
+	r1.RemoteAddr = "198.51.100.7:54321"
+	r2 := httptest.NewRequest(http.MethodPost, "/", nil)
+	r2.RemoteAddr = "198.51.100.7:54322"
+	if !bytes.Equal(srv.hashClientIP(r1), srv.hashClientIP(r2)) {
+		t.Fatal("hashClientIP included ephemeral TCP port from RemoteAddr")
 	}
 }

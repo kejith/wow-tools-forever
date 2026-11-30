@@ -28,14 +28,33 @@ jobs:
         with:
           go-version: stable
           cache-dependency-path: app/go.sum # sim/ has no dependencies; the app has Wails
-      - name: Page tests (translations, window.wow)
-        run: node app/renderer.test.js
+      - name: Page tests (syntax, translations, window.wow, core helpers)
+        shell: bash
+        run: |
+          find app/renderer -name '*.js' -print0 | xargs -0 -n1 node --check
+          node app/renderer.test.js
       - name: App tests (addon install, releases, update, translations)
         # Without the Wails build tags the app compiles on any system; the tests need no window.
         working-directory: app
+        shell: bash
         run: |
           go vet ./...
-          go test ./...
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            go test -race ./...
+          else
+            go test ./...
+          fi
+      - name: Syncserver tests (syncserver/)
+        working-directory: syncserver
+        shell: bash
+        run: |
+          go vet ./...
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            go test -race ./...
+          else
+            go test ./...
+          fi
+          go build ./cmd/ahsync
       - name: Game tables for the Go tests
         # The bridge's golden test and the tool packages read the DB2 tables of the test folder's client build;
         # the first run downloads them from wago.tools (about 100 MB), later runs take them from the cache.
@@ -48,11 +67,16 @@ jobs:
           restore-keys: db2-${{ hashFiles('scripts/fixtures/forever/WTF/Account/*/93/*/SavedVariables/WoWToolsForever.lua') }}-
       - name: Go tests (sim/)
         # Includes the bridge's golden test: every command on the test folder against the answers the Python
-        # bridge gave before it was removed (notes/go-migration.md).
+        # bridge gave before it was removed (docs/archive/go-migration.md).
         working-directory: sim
+        shell: bash
         run: |
           go vet ./...
-          go test ./...
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            go test -race ./...
+          else
+            go test ./...
+          fi
       - name: MCP server tests
         shell: bash
         run: |
@@ -93,7 +117,6 @@ jobs:
           $setup = Start-Process -FilePath "app/build/bin/WoW-Tools-Forever-Setup-$version.exe" -ArgumentList '/S', '--updated', "/D=$dir" -PassThru -Wait
           if ($setup.ExitCode -ne 0) { throw "the installer failed with exit code $($setup.ExitCode)" }
           $exe = Join-Path $dir 'WoW Tools Forever.exe'
-          if (-not (Test-Path (Join-Path $dir 'scripts/data/item_names.json'))) { throw 'the installer left out scripts/data' }
           $app = Start-Process -FilePath $exe -ArgumentList '--capture=smoke', '--lang=en', '--require=connection,goldperhour' -WorkingDirectory app -PassThru -Wait
           Get-Content app/smoke/report.json -ErrorAction SilentlyContinue
           if ($app.ExitCode -ne 0) { throw "the installed app failed its smoke test (exit code $($app.ExitCode))" }

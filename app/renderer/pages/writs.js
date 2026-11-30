@@ -1,6 +1,6 @@
 // Page "Writs": the best craftsman's writ per tier by net silver per reputation, and the trade crates by
 // silver per Merchant's Favor. Real tabs separate Writs from Trade Crates.
-import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, hintAttr, itemIcon, loadStatus, loading, money, num, saveView, setTabs, state, terms, th } from '../core.js';
+import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, saveView, setTabs, state, terms, th } from '../core.js';
 import { t } from '../i18n.js';
 
 // Net cost: negative means the coin pouch pays more than the writ and item cost.
@@ -38,8 +38,9 @@ function activateWritTab(key) {
   saveView();
 }
 
-export async function renderWrits() {
+export async function renderWrits(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
+  if (!isCurrentRender(token)) return;
   const o = state.writs;
   const activeTab = o.tab === 'crates' ? 'crates' : 'writs';
   if (state.page === 'writs') {
@@ -58,6 +59,7 @@ export async function renderWrits() {
   $('#w-own').addEventListener('change', (e) => { o.ownedAtAhPrice = e.target.checked; renderWrits(); });
   const key = `writs:${state.char}:${o.top}:${o.ownedAtAhPrice}`;
   const d = await cached(key, () => api.bridge('writs', { char: state.char, top: o.top, ownedAtAhPrice: o.ownedAtAhPrice }));
+  if (!isCurrentRender(token)) return;
   const body = $('#w-body');
   if (!body) return;
   if (d.error) { body.innerHTML = errorBox(d.error); return; }

@@ -18,8 +18,8 @@ import (
 	"github.com/kejith/wow-tools-forever/sim/internal/i18n"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyfmt"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyjson"
+	"github.com/kejith/wow-tools-forever/sim/internal/snapshot"
 	"github.com/kejith/wow-tools-forever/sim/internal/sv"
-	"github.com/kejith/wow-tools-forever/sim/internal/tables"
 	"github.com/kejith/wow-tools-forever/sim/tools/enginebundle"
 	"github.com/kejith/wow-tools-forever/sim/tools/recipes"
 	"github.com/kejith/wow-tools-forever/sim/tools/rotations"
@@ -833,34 +833,11 @@ func compute(wow, char string, top int, allBuffs bool, engine string, fightSecon
 	if err != nil || prices == nil {
 		prices = sv.NewTable() // without an AH scan the page still shows vendor food, bags and recipes
 	}
-	vendor := sv.NewTable()
-	for _, path := range game.AccountFiles(wow, "WoWToolsForever.lua") {
-		acct, err := sv.LoadTable(path, "WoWToolsForever_Account")
-		if err != nil {
-			return nil, nil, err
-		}
-		if v, ok := acct.Get("vendor").(*sv.Table); ok {
-			for i, k := range v.Keys() {
-				vendor.Set(k, v.Values()[i])
-			}
-		}
+	vendor, err := snapshot.LoadVendor(wow, true)
+	if err != nil {
+		return nil, nil, err
 	}
-	build := ""
-	cl := c.Tab("client")
-	if sv.Truthy(cl.Get("version")) && sv.Truthy(cl.Get("build")) {
-		if n, ok := buildNumber(cl.Get("build")); ok {
-			build = pyfmt.Str(cl.Get("version")) + "." + strconv.FormatInt(n, 10)
-		}
-	} else {
-		build = tables.ClientBuild(wow)
-	}
-	// Names in the catalog are in the client's language, like everything else that comes from the game.
-	locale := tables.DefaultLocale
-	if v := cl.Get("locale"); sv.Truthy(v) {
-		locale = pyfmt.Str(v)
-	} else if l := i18n.ClientLocale(wow); l != "" {
-		locale = l
-	}
+	build, locale := snapshot.ClientBuildLocale(c, wow, "")
 	cat, err := LoadCatalog(build, locale)
 	if err != nil {
 		return nil, nil, err

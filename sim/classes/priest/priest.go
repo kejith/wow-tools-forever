@@ -32,34 +32,13 @@ const (
 	MindSear        = 413259  // Forever: channeled Shadow AoE
 )
 
-const auraPeriodicTrigger = 23
-
 // Prepare links Mind Sear with its periodic AoE trigger spell and flags Holy Nova as AoE.
 func Prepare(cat *catalog.Catalog) {
 	cat.PrepareOnce(prepare)
 }
 
 func prepare(cat *catalog.Catalog) {
-	for _, id := range cat.Chains[MindSear] {
-		sp := cat.Spells[id]
-		if sp == nil || sp.Periodic != nil {
-			continue
-		}
-		for _, a := range cat.Auras[id] {
-			pulse := cat.Spells[a.Trigger]
-			if a.Aura != auraPeriodicTrigger || pulse == nil || pulse.Direct == nil {
-				continue
-			}
-			period := 1000
-			if raw := cat.RawEffects[id][a.Index]; raw != nil && raw.PeriodMs > 0 {
-				period = raw.PeriodMs
-			}
-			tick := *pulse.Direct
-			tick.PeriodMs, tick.Crits = period, true
-			sp.Periodic, sp.Area, sp.Channeled = &tick, true, true
-			break
-		}
-	}
+	cat.LinkPeriodicTrigger(MindSear, true, true, false)
 	for _, id := range cat.Chains[HolyNova] {
 		if sp := cat.Spells[id]; sp != nil && sp.Direct != nil {
 			sp.Area = true

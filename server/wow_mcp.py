@@ -116,7 +116,9 @@ class Store:
         if not self.account_dir.is_dir():
             raise ToolError(f"WoW account folder not found: {self.account_dir}. Set WOW_FOREVER_DIR to the _forever_ folder.")
         found: list[Character] = []
-        for path in self.account_dir.glob(f"**/SavedVariables/{SV_FILE}"):
+        # Match character-level SavedVariables only (<account>/<realm>/<char>/SavedVariables/<SV_FILE>)
+        # so the multi-MB account-level WoWToolsForever.lua (AH items export) is not re-parsed on every call.
+        for path in self.account_dir.glob(f"*/*/*/SavedVariables/{SV_FILE}"):
             try:
                 mtime = path.stat().st_mtime
             except OSError:

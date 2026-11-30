@@ -216,11 +216,31 @@ func bridgeArgs(command string, opts map[string]any, wowDir, lang string, captur
 
 func errorAnswer(msg string) map[string]any { return map[string]any{"error": msg} }
 
+const maxConcurrentBridges = 4
+
+func (a *App) bridgeSlot() chan struct{} {
+	a.bridgeOnce.Do(func() {
+		a.bridgeSem = make(chan struct{}, maxConcurrentBridges)
+	})
+	return a.bridgeSem
+}
+
 // runBridge answers one command of a page: the bridge's JSON, or {"error": "…"}.
 func (a *App) runBridge(command string, opts map[string]any) any {
 	exe, err := os.Executable()
 	if err != nil {
 		return errorAnswer(t("The bridge could not be started ({reason})", "reason", err.Error()))
+	}
+	parentCtx := a.ctx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	sem := a.bridgeSlot()
+	select {
+	case sem <- struct{}{}:
+		defer func() { <-sem }()
+	case <-parentCtx.Done():
+		return errorAnswer(t("The bridge could not be started ({reason})", "reason", parentCtx.Err().Error()))
 	}
 	if !a.capture && (command == "upgrades" || command == "bis" || command == "ingame") {
 		merged := map[string]any{}
@@ -239,7 +259,7 @@ func (a *App) runBridge(command string, opts map[string]any) any {
 		}
 		opts = merged
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), bridgeTimeout)
+	ctx, cancel := context.WithTimeout(parentCtx, bridgeTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, bridgeArgs(command, opts, a.wowDir(), language(), a.capture)...)
 	cmd.Dir = a.root

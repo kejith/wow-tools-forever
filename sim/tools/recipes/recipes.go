@@ -22,8 +22,8 @@ import (
 	"github.com/kejith/wow-tools-forever/sim/tools/marketsync"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyfmt"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyjson"
+	"github.com/kejith/wow-tools-forever/sim/internal/snapshot"
 	"github.com/kejith/wow-tools-forever/sim/internal/sv"
-	"github.com/kejith/wow-tools-forever/sim/internal/tables"
 	"github.com/kejith/wow-tools-forever/sim/tools/upgrades"
 )
 
@@ -552,37 +552,11 @@ func Compute(wow, char, profession string, top int, prices *sv.Table) (*pyjson.O
 			return nil, err
 		}
 	}
-	vendor := sv.NewTable()
-	for _, path := range game.AccountFiles(wow, "WoWToolsForever.lua") {
-		acct, err := sv.LoadTable(path, "WoWToolsForever_Account")
-		if err != nil {
-			return nil, err
-		}
-		if v, ok := acct.Get("vendor").(*sv.Table); ok {
-			for i, k := range v.Keys() {
-				vendor.Set(k, v.Values()[i])
-			}
-		}
+	vendor, err := snapshot.LoadVendor(wow, true)
+	if err != nil {
+		return nil, err
 	}
-	build := ""
-	cl := c.Tab("client")
-	if sv.Truthy(cl.Get("version")) && sv.Truthy(cl.Get("build")) {
-		if n, ok := keyInt(cl.Get("build")); ok {
-			build = pyfmt.Str(cl.Get("version")) + "." + strconv.FormatInt(n, 10)
-		}
-	}
-	// Names in the catalog are in the client's language, like everything else that comes from the game.
-	locale := ""
-	if v := cl.Get("locale"); sv.Truthy(v) {
-		locale = pyfmt.Str(v)
-	} else if l := i18n.ClientLocale(wow); l != "" {
-		locale = l
-	} else {
-		locale = tables.DefaultLocale
-	}
-	if build == "" {
-		build = tables.ClientBuild(wow)
-	}
+	build, locale := snapshot.ClientBuildLocale(c, wow, "")
 	cat, err := LoadCatalog(build, locale)
 	if err != nil {
 		return nil, err

@@ -94,3 +94,13 @@ CREATE TABLE IF NOT EXISTS day_revisions (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (market_id, day)
 );
+
+-- Deduplicates anomaly counts per (market_id, day, install_id) so re-publishing the same day
+-- does not quarantine an install on a single bad day.
+CREATE TABLE IF NOT EXISTS install_anomalies (
+    market_id   INT NOT NULL REFERENCES markets(id),
+    day         INT NOT NULL,
+    install_id  UUID NOT NULL REFERENCES installs(id),
+    detected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (market_id, day, install_id)
+);

@@ -29,7 +29,6 @@ const (
 	Swipe         = 779
 )
 
-const auraPeriodicDummy = 226
 
 var healChains = []int{HealingTouch, Regrowth}
 
@@ -39,34 +38,7 @@ func Prepare(cat *catalog.Catalog) {
 }
 
 func prepare(cat *catalog.Catalog) {
-	for _, id := range cat.Chains[Hurricane] {
-		sp := cat.Spells[id]
-		if sp == nil || sp.Direct != nil || sp.Periodic != nil || sp.DurationMs <= 0 || cat.Name(id) == "" {
-			continue
-		}
-		period := 0
-		for _, a := range cat.Auras[id] {
-			if raw := cat.RawEffects[id][a.Index]; a.Aura == auraPeriodicDummy && raw != nil {
-				period = raw.PeriodMs
-			}
-		}
-		var pulse *engine.Spell
-		for otherID, other := range cat.Spells {
-			if otherID == id || other.Direct == nil || other.ClassMask != sp.ClassMask ||
-				other.Levels.Spell != sp.Levels.Spell || cat.Name(otherID) != cat.Name(id) {
-				continue
-			}
-			if pulse == nil || otherID < pulse.ID {
-				pulse = other
-			}
-		}
-		if pulse == nil || period <= 0 {
-			continue
-		}
-		tick := *pulse.Direct
-		tick.PeriodMs, tick.Crits = period, true
-		sp.Periodic, sp.Area = &tick, true
-	}
+	cat.LinkAreaDummyPulse(Hurricane, false, false, true)
 	// Feral Cat abilities: 1.0s GCD, physical scaling, and 5-CP finishers.
 	for _, base := range []int{Claw, Shred, Rake} {
 		for _, id := range cat.Chains[base] {

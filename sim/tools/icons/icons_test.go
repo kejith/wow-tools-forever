@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -91,9 +92,14 @@ func TestResolve(t *testing.T) {
 		os.WriteFile(filepath.Join(cache, name+"-1.0.0.1.csv"), []byte(text), 0o644)
 	}
 	blp := blpOf(t)
-	var asked []string
+	var (
+		askedMu sync.Mutex
+		asked   []string
+	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		askedMu.Lock()
 		asked = append(asked, r.URL.Path)
+		askedMu.Unlock()
 		if r.URL.Path == "/api/casc/600" {
 			w.Write([]byte("<html>"))
 			return
@@ -128,10 +134,15 @@ func TestResolve(t *testing.T) {
 		t.Fatal("the PNG", err)
 	}
 	// A second call asks nothing: the PNGs are there.
+	askedMu.Lock()
 	n := len(asked)
+	askedMu.Unlock()
 	Resolve(t.TempDir(), []int64{1})
-	if len(asked) != n {
-		t.Error("downloaded again", asked[n:])
+	askedMu.Lock()
+	after := append([]string(nil), asked...)
+	askedMu.Unlock()
+	if len(after) != n {
+		t.Error("downloaded again", after[n:])
 	}
 }
 

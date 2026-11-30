@@ -1,6 +1,6 @@
 // WoW Tools Forever, the desktop app: the page. This file wires the pages to the navigation, the character
 // selection and the language; core.js holds what the pages share, pages/*.js one page each.
-import { $, api, clearTabs, content, errorBox, esc, hydrateIcons, hydrateNavIcons, loadStatus, loading, pages, resetTips, restoreView, saveView, showUnit, state, updateLiveState } from './core.js';
+import { $, api, clearTabs, content, errorBox, esc, hydrateIcons, hydrateNavIcons, isCurrentRender, loadStatus, loading, nextRenderToken, pages, resetTips, restoreView, saveView, showUnit, state, updateLiveState } from './core.js';
 import { mark, setLanguage, t } from './i18n.js';
 import { renderConnection, showMarketSync, showUpdate } from './pages/connection.js';
 import { renderCharacter } from './pages/character.js';
@@ -54,6 +54,7 @@ $('#lang-select').addEventListener('change', async (e) => {
 // ---------- Navigation ----------
 
 async function showPage(page) {
+  const token = nextRenderToken();
   window.__idle = false;
   state.page = page;
   resetTips();
@@ -66,12 +67,14 @@ async function showPage(page) {
   content.scrollTop = 0;
   saveView();
   try {
-    await pages[page].render();
+    await pages[page].render(token);
+    if (!isCurrentRender(token)) return;
     await hydrateIcons();
   } catch (err) {
+    if (!isCurrentRender(token)) return;
     content.innerHTML = errorBox(err.message || String(err));
   }
-  window.__idle = true;
+  if (isCurrentRender(token)) window.__idle = true;
 }
 window.__showPage = showPage;
 

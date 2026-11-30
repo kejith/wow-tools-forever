@@ -67,6 +67,9 @@ func (a *App) evalJS(expr string) (json.RawMessage, error) {
 		}
 		return r.value, nil
 	case <-time.After(30 * time.Second):
+		a.replies.mu.Lock()
+		delete(a.replies.wait, id)
+		a.replies.mu.Unlock()
 		return nil, fmt.Errorf("no answer from the page to %s", truncate(expr, 80))
 	}
 }

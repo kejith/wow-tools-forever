@@ -1,7 +1,7 @@
 // Page "Rotations": what the selected character casts in which situation, from the combat engine through
 // scripts/rotations.py. A damage dealer gets the best rotation for several kinds of fights, a healer the
 // cheapest spells for several levels of incoming damage.
-import { $, DASH as dash, api, cached, content, errorBox, esc, help, hintAttr, loadStatus, loading, num, percent, selectOption, state, terms } from '../core.js';
+import { $, DASH as dash, api, cached, content, currentCharacter, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, state, terms } from '../core.js';
 import { t } from '../i18n.js';
 
 // A time in a fight: "45 s" or "2:24 min".
@@ -110,11 +110,12 @@ export function groupRotationsCard(groups, unit, id = '') {
         <tbody>${rows}</tbody></table></div>`;
 }
 
-export async function renderRotations() {
+export async function renderRotations(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
+  if (!isCurrentRender(token)) return;
   if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
   const o = state.rotations;
-  const isWarlock = state.status?.characters?.find((c) => c.name === state.char)?.classFile === 'WARLOCK';
+  const isWarlock = currentCharacter()?.classFile === 'WARLOCK';
   content.innerHTML = `<div class="controls">
       <label><span class="label">${esc(t('Normal fight (s)'))} ${help(esc(t('Length of the fight called “Normal fight”: the same fight your gear is rated for on the upgrades page. The other fights have fixed lengths.')))}</span>
         <input type="number" id="r-fight" min="10" max="600" step="10" value="${o.fight}"></label>
@@ -151,6 +152,7 @@ export async function renderRotations() {
     movement: Number(o.movement) || 0, adds: addCount, addUptime: addCount > 0 ? 30 : 0,
     buffs: extraBuffs, pet: petOpt, healer: o.healer, consumables: o.consumables,
   }));
+  if (!isCurrentRender(token)) return;
   const body = $('#r-body');
   if (!body) return;
   if (d.error) { body.innerHTML = errorBox(d.error); return; }

@@ -1,0 +1,41 @@
+# Tools, Data & Companion Integrations
+
+## `wowtools` CLI (`sim/cmd/wowtools`, `sim/cli`, `sim/tools/*`)
+
+All desktop app calculations are exposed as both JSON bridge commands (`wowtools bridge <cmd>`) and human-readable CLI reports (`wowtools <cmd>`). Every command accepts `--wow <folder>`, `--lang auto|en|de`, and `--json`.
+
+| Package | Purpose |
+| --- | --- |
+| `sim/tools/upgrades` | AH + owned gear upgrade scoring, knapsack shopping list optimizer, and multi-source BiS catalog/ranking (`bis_catalog.go`, `bis_addons.go`, `bis_db2.go`). |
+| `sim/tools/writs` | Crafting writs (net silver per reputation) and trade crates (silver per Merchant's Favor). Embedded item names live in `sim/data/item_names.json`. |
+| `sim/tools/recipes` | Crafting profit for known and missing profession recipes, with vendor/drop sources and AH material costs. |
+| `sim/tools/enchants` | Combat-engine-backed enchant recommendations per equipped slot, comparing cost per DPS/HPS gain. |
+| `sim/tools/consumables` | Optimal fight consumable loadout (flasks, elixirs, food, oils, scrolls, potions, runes) plus level-appropriate recovery items. |
+| `sim/tools/rotations` | Situation-based rotation guides (quick, standard, max/free-mana, boss, endurance, multi-target, healer demand ladder). |
+| `sim/tools/damage` & `sim/tools/healing` | Per-rank spell tables (DPS/DPM, HPS/HPM, effective coefficients, outgrown bonus loss) and stat weights. |
+| `sim/tools/combatlog` | Parses `WoWCombatLog*.txt` (`parse.go`), aggregates casts/uptimes/DPS (`aggregate.go`), and compares actual fights against the combat engine. |
+| `sim/tools/goldperhour` | Parses `GoldPerHourDB` (`goldperhour.go`, `wealth.go`, `activity.go`): live sessions, wealth history, always-on loot/zones, dungeon runs, top drops, AH sales, and cashflow ledger. |
+| `sim/tools/pricehistory` & `sim/tools/marketsync` | Auctionator local price history merged with optional community sync snapshots (`ah.sane.run`). |
+| `sim/tools/ingame` | Generates `Interface\AddOns\WoWToolsForever\AppData.lua` with per-character in-game lists, tooltips, Auctionator shopping lists, and vendor alerts. |
+| `sim/tools/icons` | Resolves and caches WoW item/spell icons from DB2/wago.tools. |
+
+## Shared Foundations (`sim/internal/`)
+
+- **`sim/internal/game`:** Locates `_forever_`, account folders, SavedVariables (`WoWToolsForever.lua`, `Auctionator.lua`, `GoldPerHour.lua`), and parses `Config.wtf`.
+- **`sim/internal/sv`:** Zero-dependency Lua SavedVariables parser.
+- **`sim/internal/snapshot`:** Shared character snapshot helpers (`ClassAllowed`, `LoadVendor`, `ClientBuildLocale`).
+- **`sim/internal/i18n`:** Concurrency-safe (`sync.RWMutex`) gettext-style English/German localization (`locale_de.json` embedded).
+- **`sim/internal/pyjson` & `sim/internal/pyfmt`:** Deterministic ordered-object JSON serialization (emitting RFC-8259 `null` for `NaN`/`±Inf`) and Python-style named formatting.
+
+## MCP Server (`server/wow_mcp.py`)
+
+Exposes character SavedVariables (`WoWToolsForever.lua`) to MCP clients via `uv run server/wow_mcp.py`. Reads only per-character SavedVariables (`*/*/*/SavedVariables/WoWToolsForever.lua`) to avoid parsing multi-MB account files on every request.
+
+Tools: `list_characters`, `get_character`, `get_equipment`, `get_inventory`, `find_item`, `get_quests`, `check_completed_quests`, `get_reputation`, `get_skills`, `get_talents`.
+
+Tests: `uv run server/test_wow_mcp.py`.
+
+## Companion Addons (Separate Repositories)
+
+- **`kejith/WoWToolsForever`:** Exports character snapshots, spellbooks, gear, bags/bank, quests, reputation, professions, talents, and AH item stats; renders in-game lists and tooltips from `AppData.lua`.
+- **`kejith/GoldPerHour`:** Tracks gold/hour sessions, wealth snapshots, always-on loot/zones, dungeon runs, AH sales, and cashflow.

@@ -39,8 +39,8 @@ const (
 	auraModDodge           = 49
 	auraModBlock           = 51
 	auraModCrit            = 52
-	auraModSpellHit        = 54
-	auraModHit             = 55
+	auraModHit             = 54
+	auraModSpellHit        = 55
 	auraModSpellCrit       = 57
 	auraModCastSpeed       = 65
 	auraModSpellCritSchool = 71

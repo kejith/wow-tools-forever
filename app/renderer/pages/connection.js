@@ -1,6 +1,6 @@
 // Page "Connection": is the game running, the two addons the app installs, the Auctionator scan, the item
 // export, the lists the app sends into the game, the character snapshots and requests to the WoW Tools Forever addon.
-import { $, ago, api, content, daysOld, errorBox, esc, help, hintAttr, loadStatus, loading, money, num, percent, rerender, selectChar, selectOption, state, th, when } from '../core.js';
+import { $, ago, api, content, daysOld, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, money, nextRenderToken, num, percent, rerender, selectChar, selectOption, state, th, when } from '../core.js';
 import { mark, t } from '../i18n.js';
 
 // Where an install takes its files from: the latest GitHub release, or a local checkout from the settings.
@@ -383,11 +383,12 @@ function readyCheck() {
       <span class="ready-text"><b>${esc(title)}</b><span>${esc(sub)}</span></span></button>`).join('')}</div>`;
 }
 
-export async function renderConnection() {
+export async function renderConnection(token = nextRenderToken()) {
   if (!state.status) {
     content.innerHTML = loading(t('Connecting to WoW Forever …'));
     await loadStatus();
   }
+  if (!isCurrentRender(token)) return;
   if (state.status.error) {
     content.innerHTML = errorBox(state.status.error);
     return;
@@ -406,7 +407,15 @@ export async function renderConnection() {
     <div class="section"><h2>${esc(t('Characters'))}</h2>${charactersTable()}</div>`;
 }
 
-// Buttons of the addon cards (also shown on the GoldPerHour page) and of the request card.
+function showInlineError(msg) {
+  let box = $('#conn-error');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'conn-error';
+    content.prepend(box);
+  }
+  box.innerHTML = errorBox(msg);
+}
 content.addEventListener('click', async (e) => {
   const jump = e.target.closest('[data-ready-jump]');
   if (jump) {
@@ -440,7 +449,7 @@ content.addEventListener('click', async (e) => {
   button.disabled = true;
   if (action === 'install') {
     const result = await api.installAddon(key);
-    if (result.error) { alert(result.error); button.disabled = false; return; }
+    if (result.error) { showInlineError(result.error); button.disabled = false; return; }
     state[slot] = { ...result, lastInstall: result };
   } else if (action === 'check-addon') {
     // Asks GitHub now; otherwise the app keeps the last answer for a quarter of an hour.
@@ -452,7 +461,7 @@ content.addEventListener('click', async (e) => {
     state.ingame = await api.sendGameData();
   } else if (action.startsWith('request-')) {
     const result = await api.createRequest(action === 'request-sync' ? 'sync' : 'items', { full: action === 'request-items-full' });
-    if (result.error) { alert(result.error); button.disabled = false; return; }
+    if (result.error) { showInlineError(result.error); button.disabled = false; return; }
     state.addon = await api.addonInfo('wowtoolsforever');
   }
   if (state.page === 'connection' || state.page === 'goldperhour') rerender();

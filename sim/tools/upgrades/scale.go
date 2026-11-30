@@ -54,7 +54,6 @@ const (
 	MinMiss           = 0.0
 	BasePerLevel      = 13
 	CritBonus         = 0.5
-	NewID             = 200000
 )
 
 // SpellMiss is the chance of spells to miss enemies 0 to 3 levels above (upgrades.SPELL_MISS).

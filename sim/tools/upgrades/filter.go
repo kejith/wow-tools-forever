@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/kejith/wow-tools-forever/sim/db2"
+	"github.com/kejith/wow-tools-forever/sim/internal/snapshot"
 	"github.com/kejith/wow-tools-forever/sim/internal/sv"
 	"github.com/kejith/wow-tools-forever/sim/internal/tables"
 )
@@ -288,19 +289,39 @@ func (c *PvPClassifier) IsPvPExtendedCostID(costID int64) bool {
 	return c != nil && c.pvpExtCosts[costID]
 }
 
+// ClientBuildLocale extracts the full WoW client build ("version.build", e.g. "1.60.1.70938")
+// and locale from a character snapshot, falling back to fallbackLocale (or "enUS").
+func ClientBuildLocale(c *sv.Table, fallbackLocale string) (build, locale string) {
+	return snapshot.ClientBuildLocale(c, "", fallbackLocale)
+}
+
+type pvpClsEntry struct {
+	mtime int64
+	cls   *PvPClassifier
+}
+
 var pvpClsCache struct {
 	mu    sync.Mutex
-	byKey map[string]*PvPClassifier
+	byKey map[string]pvpClsEntry
 }
 
 // LoadPvPClassifier builds (or returns a cached) PvPClassifier for the given game folder and client build.
 func LoadPvPClassifier(wow, build, locale string) *PvPClassifier {
-	key := wow + "|" + build + "|" + locale
+	return LoadPvPClassifierWithCache(wow, build, locale, "")
+}
+
+// LoadPvPClassifierWithCache builds (or returns a cached) PvPClassifier using the specified DB2 cache directory.
+func LoadPvPClassifierWithCache(wow, build, locale, cache string) *PvPClassifier {
+	if cache == "" {
+		cache = tables.CacheDir()
+	}
+	mtime := addonMtime(wow)
+	key := wow + "|" + build + "|" + locale + "|" + cache
 	pvpClsCache.mu.Lock()
 	if pvpClsCache.byKey != nil {
-		if cls, ok := pvpClsCache.byKey[key]; ok {
+		if entry, ok := pvpClsCache.byKey[key]; ok && entry.mtime == mtime {
 			pvpClsCache.mu.Unlock()
-			return cls
+			return entry.cls
 		}
 	}
 	pvpClsCache.mu.Unlock()
@@ -340,7 +361,6 @@ func LoadPvPClassifier(wow, build, locale string) *PvPClassifier {
 	}
 
 	// 3. DB2 tables (Faction, ItemExtendedCost, ItemSparse).
-	cache := tables.CacheDir()
 	if build != "" {
 		tables.Ensure(cache, "Faction", build, "")
 		tables.Ensure(cache, "ItemExtendedCost", build, "")
@@ -349,9 +369,9 @@ func LoadPvPClassifier(wow, build, locale string) *PvPClassifier {
 
 	pvpClsCache.mu.Lock()
 	if pvpClsCache.byKey == nil {
-		pvpClsCache.byKey = map[string]*PvPClassifier{}
+		pvpClsCache.byKey = map[string]pvpClsEntry{}
 	}
-	pvpClsCache.byKey[key] = cls
+	pvpClsCache.byKey[key] = pvpClsEntry{mtime: mtime, cls: cls}
 	pvpClsCache.mu.Unlock()
 	return cls
 }

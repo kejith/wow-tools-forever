@@ -271,9 +271,8 @@ func checkRelease(dir, current string, s updateSource, force bool) checkResult {
 		return checkResult{latest: known, available: newer(known), checkedAt: lastCheck, err: reason}
 	}
 	now := time.Now().UnixMilli()
-	if err := os.MkdirAll(dir, 0o755); err == nil {
-		data, _ := json.MarshalIndent(updateFile{Repo: s.repo, CheckedAt: now, Latest: latest}, "", "  ")
-		os.WriteFile(filepath.Join(dir, "update.json"), data, 0o644)
+	if data, err := json.MarshalIndent(updateFile{Repo: s.repo, CheckedAt: now, Latest: latest}, "", "  "); err == nil {
+		_ = writeFileAtomic(filepath.Join(dir, "update.json"), data, 0o644)
 	}
 	return checkResult{latest: latest, available: newer(latest), checkedAt: &now}
 }

@@ -1,0 +1,345 @@
+// Tab renderers for the Gold per hour page: Session, Wealth, History & spots, Auction House, Cashflow.
+import { CLASS_COLORS, DASH, ago, esc, help, itemIcon, money, num, percent, quality, selectOption, state, th, when } from '../../core.js';
+import { mark, t } from '../../i18n.js';
+import {
+  ACTIONS, CAT_LABEL, EXPENSE_LABELS, GPH_CATS, INCOME_LABELS, WEALTH_RANGES,
+  cashflowTable, dailyNetChart, duration, gphChart, gphItemsTable, gphRequestState,
+  gphSignedMoney, periodButtons, rate, shareBar, wealthChart,
+} from './shared.js';
+
+function gphHistoryTable(d) {
+  if (!d.history.length) {
+    return `<p class="muted small">${esc(t('No finished session yet. Resetting (in the game or here) moves the session into the history, at most 100.'))}</p>`;
+  }
+  const best = d.summary.best;
+  const rows = d.history.map((h) => {
+    const id = h.started || h.archived;
+    const open = state.gph.open === id;
+    const zones = h.zones.slice(0, 2).map((z) => esc(z.zone)).join(', ') + (h.zones.length > 2 ? ` <span class="muted">+${h.zones.length - 2}</span>` : '');
+    const gatherGold = (h.categories.herb?.gold || 0) + (h.categories.mining?.gold || 0)
+      + (h.categories.skinning?.gold || 0) + (h.categories.fishing?.gold || 0);
+    const lootGold = (h.categories.loot?.gold || 0) + (h.categories.dungeon?.gold || 0);
+    const row = `<tr class="clickable${open ? ' open' : ''}" data-gph-open="${esc(id)}">
+      <td class="nowrap">${when(h.started || h.archived)}</td><td class="nowrap">${duration(h.elapsed)}</td>
+      <td>${esc(h.chars.join(', ')) || DASH}</td><td>${zones || DASH}</td>
+      <td class="num">${money(gatherGold)}</td><td class="num">${money(lootGold)}</td>
+      <td class="num"><b>${money(h.total)}</b></td>
+      <td class="num">${rate(h.perHour)}${id === best ? ` <span class="badge new">${esc(t('best'))}</span>` : ''}</td>
+      <td>${gphChart(h.samples, { width: 110, height: 26, small: true })}</td></tr>`;
+    if (!open) return row;
+    const activeCats = GPH_CATS.filter(([k]) => (h.categories[k]?.gold || 0) > 0 || (h.categories[k]?.items?.length || 0) > 0);
+    const showCats = activeCats.length ? activeCats : [['herb', CAT_LABEL.herb], ['loot', CAT_LABEL.loot]];
+    return `${row}<tr class="detail"><td colspan="9"><div class="gph-detail">
+      <div>${showCats.map(([k, lbl]) => gphItemsTable(h.categories[k], t(lbl), 8)).join('<div style="height:10px"></div>')}</div>
+      <div>${gphChart(h.samples)}</div></div></td></tr>`;
+  }).join('');
+  return `<table><thead><tr>${th([t('Started')], [t('Duration')], [t('Character')], [t('Zones')], [t('Gathering'), 'num'], [t('Loot'), 'num'],
+    [t('Total'), 'num'], [t('per hour'), 'num'], [t('Curve')])}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+export function renderSessionTab(d, a) {
+  const c = d.current;
+  const runBadge = c.runningAtSave ? `<span class="badge ok">${esc(t('was running when saved'))}</span>`
+    : c.elapsed ? `<span class="badge">${esc(t('paused'))}</span>` : `<span class="badge">${esc(t('not started'))}</span>`;
+  const disabled = a.installed ? '' : 'disabled';
+  const activeCats = GPH_CATS.filter(([k]) => (c.categories[k]?.gold || 0) > 0 || (c.categories[k]?.items?.length || 0) > 0);
+  const shownCats = activeCats.length ? activeCats : [['herb', CAT_LABEL.herb], ['loot', CAT_LABEL.loot]];
+
+  const w = d.wealth || {};
+  const today = d.periods?.today || {};
+  const ah7 = d.auctionHouse?.summary?.days7 || {};
+  const kpiStrip = `<div class="gph-kpi-strip">
+    <div class="card gph-kpi"><span class="muted small">${esc(t('Account wealth'))}</span><div class="big">${money(w.total || 0)}</div>
+      <div class="small muted">${esc(t('24h'))}: ${gphSignedMoney(w.deltas?.day)}</div></div>
+    <div class="card gph-kpi"><span class="muted small">${esc(t('Today (loot / net)'))}</span><div class="big">${money(today.lootTotal || 0)}</div>
+      <div class="small muted">${esc(t('Net cashflow'))}: ${gphSignedMoney(today.net || 0)}</div></div>
+    <div class="card gph-kpi"><span class="muted small">${esc(t('Auction House (7 days)'))}</span><div class="big">${money(ah7.net || 0)}</div>
+      <div class="small muted">${esc(t('{n} sales', { n: num(ah7.sales || 0) }))}</div></div>
+  </div>`;
+
+  const catCard = ([key, label]) => {
+    const cat = c.categories[key] || { gold: 0, coin: 0, items: [], itemCount: 0 };
+    return `<div class="card"><h2>${esc(t(label))}</h2><div class="big">${money(cat.gold)}</div>
+      <dl class="kv small"><dt>${esc(t('per hour'))}</dt><dd>${rate(cat.perHour)}</dd>
+        <dt>${esc(t('Items'))}</dt><dd>${esc(t('{n} ({kinds} kinds)', { n: num(cat.itemCount), kinds: cat.items.length }))}</dd>
+        ${cat.coin ? `<dt>${esc(t('Coins'))}</dt><dd>${money(cat.coin)}</dd>` : ''}</dl></div>`;
+  };
+  const sum = d.summary;
+  const zoneRows = c.zones.map((z) => `<tr><td>${esc(z.zone)}</td><td class="num">${money(z.value)}</td>
+    <td class="num muted">${percent(c.total ? Math.round((z.value / c.total) * 100) : 0)}</td></tr>`).join('');
+  const sessionHelp = help(t('Takes effect at the next <code>/reload</code>. In the game it is immediate: <code>/gph start</code>, <code>/gph stop</code>, the reset button in the window.'));
+  const sessionBtns = `<div class="row" style="flex-wrap:nowrap">
+      <button class="primary" data-action="gph-start" ${disabled}>${esc(t(ACTIONS.start))}</button>
+      <button class="ghost" data-action="gph-stop" ${disabled}>${esc(t(ACTIONS.stop))}</button>
+      <button class="ghost" data-action="gph-reset" ${disabled}>${esc(t(ACTIONS.reset))}</button>
+    </div>`;
+  const emptySession = !c.elapsed && !c.total;
+  const sessionBody = emptySession
+    ? `<div class="card"><h2>${esc(t('Current session'))} ${sessionHelp}</h2>
+        <div class="gph-empty-bar">
+          <div><div class="row">${runBadge}<span class="muted small">${esc(t('No active session yet. Start one here or in the game with /gph start.'))}</span></div></div>
+          <span class="spacer"></span>${sessionBtns}
+        </div>${gphRequestState(d)}</div>`
+    : `<div class="grid">
+      <div class="card"><h2>${esc(t('Current session'))} ${sessionHelp}</h2><div class="big">${money(c.total)}</div>
+        <h3 style="margin-top:4px">${rate(c.perHour)} <span class="muted small">${esc(t('per hour'))}</span></h3>
+        <dl class="kv small"><dt>${esc(t('Duration'))}</dt><dd>${duration(c.elapsed)} ${runBadge}</dd>
+          ${c.vendorTotal ? `<dt>${esc(t('Vendor value'))}</dt><dd>${money(c.vendorTotal)}</dd>` : ''}
+          ${c.started ? `<dt>${esc(t('Started at'))}</dt><dd>${when(c.started)}</dd>` : ''}
+          ${c.chars.length ? `<dt>${esc(t('Character'))}</dt><dd>${esc(c.chars.join(', '))}</dd>` : ''}</dl>
+        <div style="margin-top:12px">${sessionBtns}</div>
+        ${gphRequestState(d)}</div>
+      ${shownCats.map(catCard).join('')}
+    </div>
+    <div class="section"><h2>${esc(t('Gold over the session'))}</h2><div class="card">${gphChart(c.samples)}</div></div>
+    <div class="section gph-two">
+      <div class="card"><h2>${esc(t('Items of the session'))}</h2>${shownCats.map(([k, lbl]) => gphItemsTable(c.categories[k], t(lbl), 10, k)).join('<div style="height:12px"></div>')}</div>
+      <div class="card"><h2>${esc(t('Zones'))}</h2>${c.zones.length ? `<table class="compact"><thead><tr>${th([t('Zone')], [t('Gold'), 'num'], [t('Share'), 'num'])}</tr></thead><tbody>
+        ${zoneRows}</tbody></table>`
+        : `<p class="muted small">${esc(d.legacy ? t('The addon records zones from version 0.3 on.') : t('Nothing looted yet.'))}</p>`}</div>
+    </div>`;
+
+  return `${kpiStrip}${sessionBody}
+    <div class="section"><h2>${esc(t('History'))}</h2>
+      ${sum.sessions ? `<p class="small muted" style="margin-top:0">${t(sum.sessions === 1 ? mark('1 session, {duration} and {money} in total, {rate} per hour on average.')
+        : mark('{n} sessions, {duration} and {money} in total, {rate} per hour on average.'),
+      { n: sum.sessions, duration: duration(sum.elapsed), money: money(sum.total), rate: rate(sum.perHour) })}</p>` : ''}
+      <div class="card">${gphHistoryTable(d)}</div></div>`;
+}
+
+export function renderWealthTab(d) {
+  const w = d.wealth || { total: 0, charsTotal: 0, accountBank: 0, transitTotal: 0, chars: [], transit: [], accountHistory: [], deltas: {} };
+  const chars = w.chars || [];
+  const selectedChar = chars.find((c) => c.key === state.gph.wealthChar);
+  const isAccount = !selectedChar;
+  const rawSeries = isAccount ? (w.accountHistory || []) : (selectedChar.history || []);
+  const valKey = isAccount ? 'total' : 'money';
+
+  let series = rawSeries;
+  const rangeDays = state.gph.wealthRange;
+  if (rangeDays > 0 && rawSeries.length > 0) {
+    const refTs = rawSeries[rawSeries.length - 1].t;
+    const cutoff = refTs - rangeDays * 86400;
+    const filtered = rawSeries.filter((p) => p.t >= cutoff);
+    if (filtered.length >= 2) series = filtered;
+  }
+
+  const deltas = isAccount ? (w.deltas || {}) : (selectedChar.deltas || {});
+  const headingVal = isAccount ? w.total : selectedChar.money;
+
+  const charOptions = `<option value="account"${isAccount ? ' selected' : ''}>${esc(t('Whole account'))}</option>`
+    + chars.map((c) => selectOption(c.key, `${c.name}${c.realm ? ` - ${c.realm}` : ''}`, state.gph.wealthChar)).join('');
+  const rangeBtns = WEALTH_RANGES.map(([days, lbl]) => `<button type="button" class="pill${days === rangeDays ? ' active' : ''}" data-gph-wrange="${days}">${esc(t(lbl))}</button>`).join('');
+
+  const charRows = chars.map((c) => {
+    const col = CLASS_COLORS[c.class] || 'inherit';
+    return `<tr class="clickable" data-gph-wchar="${esc(c.key)}">
+      <td><b style="color:${col}">${esc(c.name)}</b>${c.realm ? ` <span class="muted small">${esc(c.realm)}</span>` : ''}</td>
+      <td class="num">${money(c.money)}</td>
+      <td>${shareBar(c.share)}</td>
+      <td class="num">${gphSignedMoney(c.deltas?.day)}</td>
+      <td class="num">${gphSignedMoney(c.deltas?.week)}</td>
+      <td class="muted small nowrap">${c.updated ? ago(c.updated) : DASH}</td>
+    </tr>`;
+  }).join('');
+
+  const transitRows = (w.transit || []).map((tr) => `<tr>
+    <td>${esc(tr.from)}</td><td>${esc(tr.to)}</td><td class="num">${money(tr.amount)}</td>
+    <td class="muted small nowrap">${tr.sentAt ? when(tr.sentAt) : DASH}</td></tr>`).join('');
+
+  return `<div class="gph-kpi-strip">
+      <div class="card gph-kpi"><span class="muted small">${esc(isAccount ? t('Account wealth') : selectedChar.name)}</span>
+        <div class="big">${money(headingVal || 0)}</div>
+        <div class="small muted">${w.accountBank ? `${esc(t('Account bank'))}: ${money(w.accountBank)}` : esc(t('{n} characters', { n: chars.length }))}
+          ${w.transitTotal ? ` · ${esc(t('In transit'))}: ${money(w.transitTotal)}` : ''}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Change (24h)'))}</span><div class="big">${gphSignedMoney(deltas.day)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Change (7 days)'))}</span><div class="big">${gphSignedMoney(deltas.week)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Change (30 days)'))}</span><div class="big">${gphSignedMoney(deltas.month)}</div></div>
+    </div>
+    <div class="card">
+      <div class="gph-bar-head">
+        <h2>${esc(t('Wealth history'))}</h2>
+        <div class="gph-controls">
+          <select id="gph-wealth-char">${charOptions}</select>
+          <div class="gph-pills">${rangeBtns}</div>
+        </div>
+      </div>
+      ${wealthChart(series, valKey)}
+    </div>
+    <div class="section"><h2>${esc(t('Characters on this account'))}</h2>
+      <div class="card">${chars.length ? `<table><thead><tr>${th([t('Character')], [t('Gold'), 'num'], [t('Share')], [t('24h'), 'num'], [t('7 days'), 'num'], [t('Updated')])}</tr></thead>
+        <tbody>${charRows}</tbody></table>`
+        : `<p class="muted small">${esc(t('No character wealth recorded yet. Log in on your characters with GoldPerHour 0.5 or newer.'))}</p>`}</div></div>
+    ${(w.transit || []).length ? `<div class="section"><h2>${esc(t('Gold in transit (alt mail)'))}</h2>
+      <div class="card"><table class="compact"><thead><tr>${th([t('From')], [t('To')], [t('Amount'), 'num'], [t('Sent')])}</tr></thead>
+        <tbody>${transitRows}</tbody></table></div></div>` : ''}`;
+}
+
+export function renderHistoryTab(d) {
+  const periodKey = state.gph.range || 'days30';
+  const p = d.periods?.[periodKey] || { lootTotal: 0, vendorTotal: 0, items: [], zones: [], lootByCat: {} };
+  const runs = d.runs || [];
+  const runStats = d.runStats || [];
+  const drops = d.drops || [];
+
+  const zoneRows = (p.zones || []).slice(0, 20).map((z) => `<tr>
+    <td>${esc(z.zone)}</td>
+    <td class="num">${money(z.value)}</td>
+    <td class="num muted">${z.coin ? money(z.coin) : DASH}</td>
+    <td class="num muted">${z.time ? duration(z.time) : DASH}</td>
+    <td class="num">${rate(z.perHour)}</td>
+    <td class="num muted">${p.lootTotal ? percent(Math.round((z.value / p.lootTotal) * 100)) : ''}</td></tr>`).join('');
+
+  const itemRows = (p.items || []).slice(0, 30).map((it) => `<tr>
+    <td><span class="item">${itemIcon(it.id, it.quality, 'sm')}<span class="${quality(it.quality)}">${esc(it.name)}</span></span></td>
+    <td class="muted small">${esc(CAT_LABEL[it.cat] ? t(CAT_LABEL[it.cat]) : (it.cat || ''))}</td>
+    <td class="num">${num(it.count)}</td>
+    <td class="num">${money(it.value)}</td>
+    <td class="num muted">${money(it.vendorValue || 0)}</td></tr>`).join('');
+
+  const runStatRows = runStats.map((r) => `<tr>
+    <td><b>${esc(r.instance)}</b></td>
+    <td class="num">${num(r.runs)}</td>
+    <td class="num">${duration(r.avgElapsed)}</td>
+    <td class="num">${money(r.avgTotal)}</td>
+    <td class="num">${rate(r.avgPerHour)}</td>
+    <td class="num">${money(r.total)}</td></tr>`).join('');
+
+  const recentRunRows = runs.slice(0, 20).map((r) => `<tr>
+    <td class="nowrap">${when(r.started)}</td>
+    <td><b>${esc(r.instance)}</b>${r.difficulty ? ` <span class="muted small">${esc(r.difficulty)}</span>` : ''}</td>
+    <td class="muted small">${esc(r.char)}</td>
+    <td class="num nowrap">${duration(r.elapsed)}</td>
+    <td class="num">${money(r.dungeonCoin)}</td>
+    <td class="num">${money(r.lootValue)}</td>
+    <td class="num"><b>${money(r.total)}</b></td>
+    <td class="num">${rate(r.perHour)}</td></tr>`).join('');
+
+  const dropRows = drops.slice(0, 30).map((dr) => `<tr>
+    <td class="nowrap muted small">${when(dr.t)}</td>
+    <td><span class="item">${itemIcon(dr.id, dr.quality, 'sm')}<span class="${quality(dr.quality)}">${esc(dr.name)}</span></span>${dr.count > 1 ? ` <span class="muted">×${num(dr.count)}</span>` : ''}</td>
+    <td class="muted small">${esc(dr.zone)}</td>
+    <td class="muted small">${esc(dr.char)}</td>
+    <td class="num"><b>${money(dr.value)}</b></td></tr>`).join('');
+
+  const catSummary = GPH_CATS.filter(([k]) => (p.lootByCat?.[k] || 0) > 0)
+    .map(([k, lbl]) => `<span class="badge">${esc(t(lbl))}: ${money(p.lootByCat[k])}</span>`).join(' ');
+
+  return `<div class="gph-bar-head" style="margin-bottom:14px">
+      <div><h2 style="margin:0">${esc(t('Always-on loot & farm spots'))}</h2>
+        ${catSummary ? `<div style="margin-top:6px">${catSummary}</div>` : ''}</div>
+      ${periodButtons('range', periodKey)}
+    </div>
+    <div class="gph-kpi-strip">
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Total loot value'))}</span><div class="big">${money(p.lootTotal || 0)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Guaranteed vendor value'))}</span><div class="big">${money(p.vendorTotal || 0)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Dungeon runs'))}</span><div class="big">${num(runs.length)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Top drops'))}</span><div class="big">${num(drops.length)}</div></div>
+    </div>
+    <div class="section gph-two">
+      <div class="card"><h2>${esc(t('Top looted items'))}</h2>
+        ${itemRows ? `<table class="compact"><thead><tr>${th([t('Item')], [t('Category')], [t('Count'), 'num'], [t('Value'), 'num'], [t('Vendor'), 'num'])}</tr></thead><tbody>${itemRows}</tbody></table>`
+          : `<p class="muted small">${esc(t('No items recorded in this period yet.'))}</p>`}</div>
+      <div class="card"><h2>${esc(t('Best farm zones'))}</h2>
+        ${zoneRows ? `<table class="compact"><thead><tr>${th([t('Zone')], [t('Gold'), 'num'], [t('Coins'), 'num'], [t('Time'), 'num'], [t('per hour'), 'num'], [t('Share'), 'num'])}</tr></thead><tbody>${zoneRows}</tbody></table>`
+          : `<p class="muted small">${esc(t('No zone data recorded in this period yet.'))}</p>`}</div>
+    </div>
+    <div class="section"><h2>${esc(t('Dungeon runs'))}</h2>
+      <div class="card">${runStatRows ? `<h3>${esc(t('By instance'))}</h3>
+        <table class="compact" style="margin-bottom:14px"><thead><tr>${th([t('Instance')], [t('Runs'), 'num'], [t('Avg. duration'), 'num'], [t('Avg. gold'), 'num'], [t('per hour'), 'num'], [t('Total'), 'num'])}</tr></thead><tbody>${runStatRows}</tbody></table>
+        <h3>${esc(t('Recent runs'))}</h3>
+        <table class="compact"><thead><tr>${th([t('Started')], [t('Instance')], [t('Character')], [t('Duration'), 'num'], [t('Shared gold'), 'num'], [t('Loot'), 'num'], [t('Total'), 'num'], [t('per hour'), 'num'])}</tr></thead><tbody>${recentRunRows}</tbody></table>`
+        : `<p class="muted small">${esc(t('No dungeon runs recorded yet. Entering and leaving a dungeon or raid automatically tracks the run.'))}</p>`}</div></div>
+    <div class="section"><h2>${esc(t('Top drops'))}</h2>
+      <div class="card">${dropRows ? `<table class="compact"><thead><tr>${th([t('When')], [t('Item')], [t('Zone')], [t('Character')], [t('Value'), 'num'])}</tr></thead><tbody>${dropRows}</tbody></table>`
+        : `<p class="muted small">${esc(t('No notable drops recorded yet.'))}</p>`}</div></div>`;
+}
+
+export function renderAhTab(d) {
+  const periodKey = state.gph.ahRange || 'days30';
+  const ah = d.auctionHouse || { summary: {}, pending: {}, topItems: [], sales: [] };
+  const s = ah.summary?.[periodKey] || { sales: 0, gross: 0, cut: 0, deposit: 0, net: 0, buys: 0, buyTotal: 0 };
+  const pending = ah.pending || { pendingMailCopper: 0, listedCopper: 0, listedCount: 0 };
+  const q = (state.gph.ahQuery || '').trim().toLowerCase();
+
+  const sales = (ah.sales || []).filter((e) => !q || (e.item || '').toLowerCase().includes(q) || (e.counterparty || '').toLowerCase().includes(q));
+  const topRows = (ah.topItems || []).slice(0, 25).map((it) => `<tr>
+    <td><span class="item">${it.itemID ? itemIcon(it.itemID, 1, 'sm') : ''}<span>${esc(it.item)}</span></span></td>
+    <td class="num">${num(it.sales)}</td>
+    <td class="num">${num(it.count)}</td>
+    <td class="num">${money(it.avgUnit)}</td>
+    <td class="num muted">${money(it.cut)}</td>
+    <td class="num"><b>${money(it.net)}</b></td></tr>`).join('');
+
+  const saleRows = sales.slice(0, 60).map((e) => `<tr>
+    <td class="nowrap muted small">${when(e.t)}</td>
+    <td><span class="item">${e.itemID ? itemIcon(e.itemID, 1, 'sm') : ''}<span>${esc(e.item || t('Auction House'))}</span></span>${e.count > 1 ? ` <span class="muted">×${num(e.count)}</span>` : ''}</td>
+    <td class="muted small">${esc(e.counterparty || '') || DASH}</td>
+    <td class="muted small">${esc(e.char)}</td>
+    <td class="num muted">${money(e.gross || e.amount)}</td>
+    <td class="num loss">${e.cut ? `−${money(e.cut)}` : DASH}</td>
+    <td class="num good"><b>${money(e.amount)}</b></td></tr>`).join('');
+
+  return `<div class="gph-bar-head" style="margin-bottom:14px">
+      <h2 style="margin:0">${esc(t('Auction House earnings'))}</h2>
+      ${periodButtons('ahRange', periodKey)}
+    </div>
+    <div class="gph-kpi-strip">
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Net sales'))}</span><div class="big good">${money(s.net || 0)}</div>
+        <div class="small muted">${esc(t('{n} sales', { n: num(s.sales || 0) }))} · ${esc(t('Gross'))}: ${money(s.gross || 0)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('AH fees (5%)'))}</span><div class="big loss">${money(s.cut || 0)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('AH purchases'))}</span><div class="big">${money(s.buyTotal || 0)}</div>
+        <div class="small muted">${esc(t('{n} purchases', { n: num(s.buys || 0) }))}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Pending / listed'))}</span><div class="big">${money(pending.pendingMailCopper || 0)}</div>
+        <div class="small muted">${esc(t('Listed ({n}):', { n: num(pending.listedCount || 0) }))} ${money(pending.listedCopper || 0)}</div></div>
+    </div>
+    <div class="section"><h2>${esc(t('Top sold items'))}</h2>
+      <div class="card">${topRows ? `<table class="compact"><thead><tr>${th([t('Item')], [t('Sales'), 'num'], [t('Count'), 'num'], [t('Avg. unit'), 'num'], [t('AH cut'), 'num'], [t('Net'), 'num'])}</tr></thead><tbody>${topRows}</tbody></table>`
+        : `<p class="muted small">${esc(t('No auction house sales recorded yet. Sales are recorded when you collect the gold from your mailbox.'))}</p>`}</div></div>
+    <div class="section">
+      <div class="gph-bar-head" style="margin-bottom:8px">
+        <h2 style="margin:0">${esc(t('Sales history'))}</h2>
+        <input type="search" id="gph-ah-search" value="${esc(state.gph.ahQuery || '')}" placeholder="${esc(t('Filter item or buyer …'))}">
+      </div>
+      <div class="card">${saleRows ? `<table class="compact"><thead><tr>${th([t('When')], [t('Item')], [t('Buyer')], [t('Character')], [t('Gross'), 'num'], [t('AH cut'), 'num'], [t('Net'), 'num'])}</tr></thead><tbody>${saleRows}</tbody></table>`
+        : `<p class="muted small">${esc(t('No matching sales found.'))}</p>`}</div></div>`;
+}
+
+export function renderCashflowTab(d) {
+  const periodKey = state.gph.cashflowRange || 'days30';
+  const p = d.periods?.[periodKey] || { income: 0, expense: 0, net: 0, incomeByKind: {}, expenseByKind: {} };
+  const ledger = d.ledger || [];
+
+  const kindLabel = (e) => {
+    const map = e.dir === 'in' ? INCOME_LABELS : EXPENSE_LABELS;
+    return map[e.kind] ? t(map[e.kind]) : e.kind;
+  };
+  const ledgerRows = ledger.slice(0, 60).map((e) => {
+    const detail = [e.item && (e.count > 1 ? `${e.item} ×${e.count}` : e.item), e.counterparty, e.note].filter(Boolean).join(' · ');
+    const amt = e.dir === 'in' ? gphSignedMoney(e.amount) : gphSignedMoney(-e.amount);
+    return `<tr>
+      <td class="nowrap muted small">${when(e.t)}</td>
+      <td>${esc(kindLabel(e))}</td>
+      <td class="muted small">${esc(detail) || DASH}</td>
+      <td class="muted small">${esc(e.char)}</td>
+      <td class="num">${amt}</td></tr>`;
+  }).join('');
+
+  return `<div class="gph-bar-head" style="margin-bottom:14px">
+      <h2 style="margin:0">${esc(t('Income & expenses'))}</h2>
+      ${periodButtons('cashflowRange', periodKey)}
+    </div>
+    <div class="gph-kpi-strip">
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Total income'))}</span><div class="big good">${money(p.income || 0)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Total expenses'))}</span><div class="big loss">${money(p.expense || 0)}</div></div>
+      <div class="card gph-kpi"><span class="muted small">${esc(t('Net balance'))}</span><div class="big">${gphSignedMoney(p.net || 0)}</div></div>
+    </div>
+    <div class="section gph-two-even">
+      <div class="card"><h2>${esc(t('Income by source'))}</h2>${cashflowTable(p.incomeByKind, INCOME_LABELS, p.income, 'pos')}</div>
+      <div class="card"><h2>${esc(t('Expenses by category'))}</h2>${cashflowTable(p.expenseByKind, EXPENSE_LABELS, p.expense, 'neg')}</div>
+    </div>
+    <div class="section"><div class="card">${dailyNetChart(d.daily)}</div></div>
+    <div class="section"><h2>${esc(t('Recent transactions'))}</h2>
+      <div class="card">${ledgerRows ? `<table class="compact"><thead><tr>${th([t('When')], [t('Category')], [t('Details')], [t('Character')], [t('Amount'), 'num'])}</tr></thead><tbody>${ledgerRows}</tbody></table>`
+        : `<p class="muted small">${esc(t('No transactions recorded yet.'))}</p>`}</div></div>`;
+}

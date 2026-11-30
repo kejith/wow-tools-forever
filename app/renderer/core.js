@@ -40,12 +40,24 @@ export const state = {
 
 // What the user chose survives a restart: the open page, the character and the options of the pages.
 const VIEW_KEY = 'wow-tools-forever:view';
-const VIEW = ['writs', 'upgrades', 'recipes', 'consumables', 'rotations', 'prices', 'character'];
+const VIEW = ['writs', 'upgrades', 'recipes', 'consumables', 'rotations', 'prices', 'character', 'gph'];
+const VIEW_SKIP = { gph: new Set(['open', 'notice', 'more', 'ahQuery']) };
 
 export function saveView() {
   try {
     const view = { page: state.page, char: state.char };
-    for (const key of VIEW) view[key] = state[key];
+    for (const key of VIEW) {
+      const skip = VIEW_SKIP[key];
+      if (!skip) {
+        view[key] = state[key];
+      } else {
+        const subset = {};
+        for (const [k, v] of Object.entries(state[key])) {
+          if (!skip.has(k)) subset[k] = v;
+        }
+        view[key] = subset;
+      }
+    }
     localStorage.setItem(VIEW_KEY, JSON.stringify(view));
   } catch { /* no storage: the choices last until the app closes */ }
 }
@@ -58,7 +70,9 @@ export function restoreView() {
   if (typeof view.page === 'string') state.page = view.page;
   if (typeof view.char === 'string') state.char = view.char;
   for (const key of VIEW) {
+    const skip = VIEW_SKIP[key];
     for (const [option, initial] of Object.entries(state[key])) {
+      if (skip?.has(option)) continue;
       const value = view[key]?.[option];
       if (initial === null ? Number.isFinite(value) : typeof value === typeof initial) state[key][option] = value;
     }
@@ -118,6 +132,13 @@ export function num(value, digits) {
 
 export const upTo = (value, digits) => Number(value).toLocaleString(locale(), { maximumFractionDigits: digits });
 export const percent = (n) => t('{n}%', { n });
+export const signed = (n, digits = 1) => `${n < 0 ? '−' : '+'}${num(Math.abs(n), digits)}`;
+
+export function signedMoney(copper, zeroMuted = false) {
+  if (copper === null || copper === undefined) return DASH;
+  if (zeroMuted && copper === 0) return `<span class="muted">${money(0)}</span>`;
+  return copper < 0 ? `<span class="loss">−${money(-copper)}</span>` : `<span class="good">+${money(copper)}</span>`;
+}
 
 export function money(copper) {
   if (copper === null || copper === undefined) return DASH;
@@ -129,6 +150,40 @@ export function money(copper) {
   if (g || s) parts.push(`${g ? String(s).padStart(2, '0') : s}<span class="s">s</span>`);
   if (!g) parts.push(`${s ? String(c).padStart(2, '0') : c}<span class="c">c</span>`);
   return `<span class="money">${parts.join(' ')}</span>`;
+}
+
+export function moneyText(copper) {
+  if (copper === null || copper === undefined) return '–';
+  const sign = copper < 0 ? '−' : '';
+  const abs = Math.abs(copper);
+  const g = Math.floor(abs / 10000);
+  const s = Math.floor((abs % 10000) / 100);
+  const c = abs % 100;
+  const parts = [];
+  if (g) parts.push(`${g}g`);
+  if (g || s) parts.push(`${g ? String(s).padStart(2, '0') : s}s`);
+  if (!g) parts.push(`${s ? String(c).padStart(2, '0') : c}c`);
+  return sign + parts.join(' ');
+}
+
+export function versionLt(a, b) {
+  const pa = String(a || '').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || '').split('.').map((x) => parseInt(x, 10) || 0);
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va !== vb) return va < vb;
+  }
+  return false;
+}
+
+let renderGen = 0;
+export function nextRenderToken() { return ++renderGen; }
+export function isCurrentRender(token) { return token === renderGen; }
+
+export function currentCharacter() {
+  return state.status?.characters?.find((c) => c.key === state.char || c.name === state.char) || null;
 }
 
 export function ago(ts) {
@@ -265,9 +320,10 @@ function guessColor(line) {
 
 function tipHtml(tip, head) {
   const lines = (tip.lines || []).map((line, i) => {
-    const color = tip.colors?.[i] || guessColor(line);
+    const rawColor = tip.colors?.[i] || guessColor(line);
+    const color = /^[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : 'ffffff';
     const [left, right] = line.split(' | ');
-    return `<div class="wtip-line" style="color:#${esc(color)}"><span>${esc(left)}</span>${right ? `<span>${esc(right)}</span>` : ''}</div>`;
+    return `<div class="wtip-line" style="color:#${color}"><span>${esc(left)}</span>${right ? `<span>${esc(right)}</span>` : ''}</div>`;
   }).join('');
   return `<div class="wtip-box">
     ${head ? `<div class="wtip-head">${esc(head)}</div>` : ''}

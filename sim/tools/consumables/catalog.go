@@ -19,8 +19,8 @@ import (
 	"github.com/kejith/wow-tools-forever/sim/tools/recipes"
 )
 
-// CatalogVersion is consumables.CATALOG_VERSION: a cached catalog of another version is built again.
-const CatalogVersion = 2
+// CatalogVersion is bumped whenever the cached catalog schema changes; a cached catalog of another version is rebuilt.
+const CatalogVersion = 3
 
 // Restore is one restoring effect of an item: healing or mana with its variance, or food, drink and
 // bandages with the seconds they take. Var is set for healing and mana, Seconds for the others.
@@ -81,8 +81,8 @@ type Item struct {
 	Duration     *int64    `json:"duration"` // seconds; nil = None
 	Oil          bool      `json:"oil"`
 	WellFed      bool      `json:"wellFed"`
-	Auras        []int64   `json:"auras"` // the spells whose aura is the buff
-	EnchantID    int64     `json:"-"`     // SpellItemEnchantment ID for temporary weapon enchants (effect 54)
+	Auras        []int64   `json:"auras"`               // the spells whose aura is the buff
+	EnchantID    int64     `json:"enchantId,omitempty"` // SpellItemEnchantment ID for temporary weapon enchants (effect 54)
 	HealthCost   int64     `json:"healthCost"`
 	Cat          int64     `json:"cat"` // the cooldown category
 }
@@ -112,10 +112,14 @@ func (it *Item) obj() *pyjson.Obj {
 	if auras == nil {
 		auras = []int64{}
 	}
-	return pyjson.New("name", it.Name, "quality", it.Quality, "subclass", it.Subclass, "reqLevel", it.ReqLevel,
+	o := pyjson.New("name", it.Name, "quality", it.Quality, "subclass", it.Subclass, "reqLevel", it.ReqLevel,
 		"reqSkill", it.ReqSkill, "reqSkillRank", it.ReqSkillRank, "classes", it.Classes, "buy", it.Buy,
 		"buyStack", it.BuyStack, "sell", it.Sell, "restore", restore, "buffs", buffs, "duration", duration,
 		"oil", it.Oil, "wellFed", it.WellFed, "auras", auras, "healthCost", it.HealthCost, "cat", it.Cat)
+	if it.EnchantID > 0 {
+		o.Set("enchantId", it.EnchantID)
+	}
+	return o
 }
 
 // Catalog is what consumables.load_catalog returns: {"version", "build", "locale", "items": {id: item}},
@@ -677,12 +681,23 @@ func LoadCatalog(build, locale string) (*Catalog, error) {
 		if err != nil {
 			return nil, err
 		}
-		// Written in one step: Python and Go processes may build the same catalog at once.
-		tmp := fmt.Sprintf("%s.%d.part", path, os.Getpid())
-		if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		// Written atomically via a unique temp file so concurrent callers never collide.
+		tmpFile, err := os.CreateTemp(cache, filepath.Base(path)+".*.part")
+		if err != nil {
+			return nil, err
+		}
+		tmp := tmpFile.Name()
+		if _, err := tmpFile.Write(data); err != nil {
+			_ = tmpFile.Close()
+			_ = os.Remove(tmp)
+			return nil, err
+		}
+		if err := tmpFile.Close(); err != nil {
+			_ = os.Remove(tmp)
 			return nil, err
 		}
 		if err := os.Rename(tmp, path); err != nil {
+			_ = os.Remove(tmp)
 			return nil, err
 		}
 	}

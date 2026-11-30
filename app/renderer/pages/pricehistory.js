@@ -1,7 +1,7 @@
 // Page "Price history": every item in Auctionator's price database (scripts/pricehistory.py) with its
 // prices per day. Account-wide like Auctionator's data, so the character selection does not matter here.
 // One bridge call; searching, filtering and drawing happen in the window.
-import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, itemIcon, loading, money, num, percent, quality, saveView, selectOption, shortDay, state, terms, th } from '../core.js';
+import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, isCurrentRender, itemIcon, loading, money, nextRenderToken, num, percent, quality, saveView, selectOption, shortDay, state, terms, th } from '../core.js';
 import { locale, mark, t } from '../i18n.js';
 
 const MAX_ROWS = 100;
@@ -198,9 +198,10 @@ function refreshResults(d, pickFirst) {
   return hits;
 }
 
-export async function renderPriceHistory() {
+export async function renderPriceHistory(token = nextRenderToken()) {
   if (!state.cache.has('pricehistory')) content.innerHTML = loading(t('Reading Auctionator’s price database …'));
   const d = await cached('pricehistory', () => api.bridge('pricehistory'));
+  if (!isCurrentRender(token)) return;
   if (d.error) { content.innerHTML = errorBox(d.error); return; }
   data = d;
   const p = prepare(d);

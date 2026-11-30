@@ -99,9 +99,6 @@ Section "Install"
   SetOutPath "$INSTDIR"
   Call WaitForApp
   File "/oname=${EXE}" "${APPDIR}\build\bin\${EXE}"
-  SetOutPath "$INSTDIR\scripts\data"
-  File "${APPDIR}\..\scripts\data\item_names.json"
-  SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKCU "${REGKEY}" "InstallDir" "$INSTDIR"
@@ -131,6 +128,7 @@ SectionEnd
 ; Settings, downloaded addons and game data stay in %APPDATA%\wowmcp-app.
 Section "Uninstall"
   Delete "$INSTDIR\${EXE}"
+  ; Clean up legacy scripts/data from pre-embed installs if present.
   Delete "$INSTDIR\scripts\data\item_names.json"
   RMDir "$INSTDIR\scripts\data"
   RMDir "$INSTDIR\scripts"

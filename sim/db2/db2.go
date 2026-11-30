@@ -22,14 +22,13 @@ type Table struct {
 	rows [][]string
 }
 
-// Localized tables are cached per client locale (same list as icons.py).
-var localized = map[string]bool{"ItemSparse": true, "SpellName": true, "ItemSet": true}
+// Localized tables are cached per client locale (shared with sim/internal/tables).
+var Localized = map[string]bool{"ItemSparse": true, "SpellName": true, "ItemSet": true}
 
 // Path returns the cache file for a table, build and locale. The build is
-// the full client version string, e.g. "1.60.1.70959" (the same naming
-// scripts/icons.py uses).
+// the full client version string, e.g. "1.60.1.70959".
 func Path(cacheDir, name, build, locale string) string {
-	if localized[name] && locale != "" {
+	if Localized[name] && locale != "" {
 		return filepath.Join(cacheDir, fmt.Sprintf("%s-%s-%s.csv", name, build, locale))
 	}
 	return filepath.Join(cacheDir, fmt.Sprintf("%s-%s.csv", name, build))
@@ -118,6 +117,17 @@ func (t *Table) Col(col string) int {
 		return c
 	}
 	return -1
+}
+
+// RequireCols returns an error naming any missing required columns so DB2
+// schema renames in future WoW builds fail loudly instead of returning zeros.
+func (t *Table) RequireCols(names ...string) error {
+	for _, name := range names {
+		if !t.Has(name) {
+			return fmt.Errorf("table %s: missing required column %q", t.Name, name)
+		}
+	}
+	return nil
 }
 
 // Row is one record with typed accessors. Missing columns and empty cells

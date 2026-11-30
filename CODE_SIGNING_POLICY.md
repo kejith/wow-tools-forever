@@ -27,6 +27,7 @@ The application makes outbound HTTPS requests only for the following documented 
 1. **Game data and item icons (`wago.tools`):** Downloads public World of Warcraft DB2 tables and item icons on demand, sending only table names, FileDataIDs, and the game client build number.
 2. **Addon releases (`api.github.com` / `github.com`):** Checks and downloads official releases of the companion addons [`kejith/WoWToolsForever`](https://github.com/kejith/WoWToolsForever) and [`kejith/GoldPerHour`](https://github.com/kejith/GoldPerHour).
 3. **Application updates (`api.github.com` / `github.com`):** Checks for newer releases of `kejith/wow-tools-forever`, downloads the installer, and verifies its size and SHA-256 checksum against `SHA256SUMS.txt`. Automatic downloads and installation can be turned off at any time via the **"download and install updates automatically"** switch on the **Connection** page (or by setting `"autoUpdate": false` in `%APPDATA%\wowmcp-app\settings.json`).
+4. **Community AH price sync (`ah.sane.run`, opt-in):** When enabled on the **Connection** page, uploads anonymized Auctionator price aggregates (realm, faction, item IDs, daily min/max prices and offer counts, plus a random local install UUID — no character or account names) and downloads consolidated community price history verified by SHA-256 checksum. Can be disabled at any time via the **"Community price sync"** switch (or `"marketSyncEnabled": false` in `settings.json`).
 
 ## License
 

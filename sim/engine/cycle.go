@@ -118,6 +118,7 @@ func converterOf(st *State, fight Fight, actions []Action) *converter {
 // Row is one line of the metric breakdown shown in the app.
 type Row struct {
 	SpellID  int     `json:"spellId,omitempty"`
+	BaseID   int     `json:"-"`
 	Label    string  `json:"label"`
 	Value    float64 `json:"value"`            // contribution to the metric per second
 	SharePct float64 `json:"sharePct"`         // share of the fight time spent on it
@@ -977,7 +978,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 
 	// Breakdown.
 	for i, p := range parts {
-		row := Row{SpellID: p.act.Spell.ID, Label: p.act.Spell.Name, Kind: p.act.Kind}
+		row := Row{SpellID: p.act.Spell.ID, BaseID: p.act.Spell.BaseID, Label: p.act.Spell.Name, Kind: p.act.Kind}
 		if p.act.Kind == "debuff" {
 			row.TakenPct = p.act.TakenPct
 		}
@@ -1001,6 +1002,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if procShare*maintScale > 0.0005 && procSpell != nil {
 		m.Breakdown = append(m.Breakdown, Row{
 			SpellID:  procSpell.ID,
+			BaseID:   procSpell.BaseID,
 			Label:    procSpell.Name,
 			Kind:     "proc_cast",
 			Value:    procDPS * maintScale,
@@ -1010,6 +1012,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if chosen.recover > 0.0005 {
 		m.Breakdown = append(m.Breakdown, Row{
 			SpellID:  standby.act.Spell.ID,
+			BaseID:   standby.act.Spell.BaseID,
 			Label:    standby.act.Spell.Name,
 			Kind:     "recover",
 			Value:    chosen.recover * sDPS,

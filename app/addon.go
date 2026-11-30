@@ -127,10 +127,10 @@ func requestText(wowDir, key string) string {
 	if err != nil {
 		return ""
 	}
-	re := regexp.MustCompile(`^\s*` + regexp.QuoteMeta(s.global) + `\s*=`)
 	var lines []string
 	for _, l := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
-		if re.MatchString(l) {
+		trimmed := strings.TrimSpace(l)
+		if rest, ok := strings.CutPrefix(trimmed, s.global); ok && strings.HasPrefix(strings.TrimSpace(rest), "=") {
 			lines = append(lines, l)
 		}
 	}
@@ -312,10 +312,7 @@ func installAddon(wowDir, key string, o addonOpts) (*addonState, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(to, data, 0o644); err != nil {
+		if err := writeFileAtomic(to, data, 0o644); err != nil {
 			return nil, err
 		}
 	}
@@ -362,7 +359,7 @@ func writeRequestFile(wowDir, key string, fields []string) error {
 	if fields != nil {
 		value = "{ " + strings.Join(fields, ", ") + " }"
 	}
-	return os.WriteFile(filepath.Join(target, requestFile), []byte(requestNote+s.global+" = "+value+"\n"), 0o644)
+	return writeFileAtomic(filepath.Join(target, requestFile), []byte(requestNote+s.global+" = "+value+"\n"), 0o644)
 }
 
 type requestResult struct {

@@ -175,14 +175,29 @@ func EvaluateTankWithBreakdown(st *State, fight Fight, m Metrics) TankMetrics {
 	if sm, ok := tt.StanceMultipliers[st.ClassFile]; ok {
 		stanceMult = sm.Multiplier
 	}
-	threatByName := map[string]struct{ flat, mult float64 }{}
+	type threatMod struct{ flat, mult float64 }
+	threatByID := map[int]threatMod{}
+	threatByName := map[string]threatMod{}
 	for _, e := range tt.Entries {
-		threatByName[e.Name] = struct{ flat, mult float64 }{e.Flat, e.Mult}
+		tm := threatMod{e.Flat, e.Mult}
+		if e.BaseID > 0 {
+			threatByID[e.BaseID] = tm
+		}
+		if e.Name != "" {
+			threatByName[e.Name] = tm
+		}
 	}
 	bonusThreatPS := 0.0
 	matchedAbility := false
 	for _, row := range m.Breakdown {
-		if te, ok := threatByName[row.Label]; ok {
+		te, ok := threatByID[row.BaseID]
+		if !ok {
+			te, ok = threatByID[row.SpellID]
+		}
+		if !ok {
+			te, ok = threatByName[row.Label]
+		}
+		if ok {
 			matchedAbility = true
 			if te.mult > 1 {
 				bonusThreatPS += row.Value * (te.mult - 1)

@@ -10,11 +10,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
+
+	"github.com/kejith/wow-tools-forever/sim/db2"
 )
 
-// Localized are the tables with text: cached per client locale (icons.LOCALIZED).
-var Localized = map[string]bool{"ItemSparse": true, "SpellName": true, "ItemSet": true}
+// Localized are the tables with text: cached per client locale (single source of truth in sim/db2).
+var Localized = db2.Localized
 
 // DefaultLocale is the locale of a localized table when none is given (icons.DEFAULT_LOCALE).
 const DefaultLocale = "enUS"
@@ -22,8 +25,8 @@ const DefaultLocale = "enUS"
 // userAgent is what icons._get sends.
 const userAgent = "Mozilla/5.0 (wow-tools-forever)"
 
-// CacheDir is icons.CACHE: WOW_TOOLS_CACHE, else scripts/cache of the repo the binary was built in (the
-// binary lives in sim/), else scripts/cache below the working folder.
+// CacheDir returns WOW_TOOLS_CACHE, else scripts/cache next to the binary's repo,
+// else scripts/cache at the source repo root, else scripts/cache below CWD.
 func CacheDir() string {
 	if dir := os.Getenv("WOW_TOOLS_CACHE"); dir != "" {
 		return dir
@@ -32,6 +35,13 @@ func CacheDir() string {
 		dir := filepath.Join(filepath.Dir(exe), "..", "scripts", "cache")
 		if st, err := os.Stat(filepath.Join(dir, "..")); err == nil && st.IsDir() {
 			return filepath.Clean(dir)
+		}
+	}
+	if _, file, _, ok := runtime.Caller(0); ok {
+		// sim/internal/tables/tables.go -> repo root -> scripts/cache
+		root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
+		if st, err := os.Stat(filepath.Join(root, "scripts")); err == nil && st.IsDir() {
+			return filepath.Join(root, "scripts", "cache")
 		}
 	}
 	return filepath.Join("scripts", "cache")
@@ -104,9 +114,19 @@ func Ensure(cache, name, build, locale string) {
 	if err != nil || resp.StatusCode != http.StatusOK || !IsTable(data) {
 		return
 	}
-	// Several processes may fetch the same table at once: write it in one step.
-	part := fmt.Sprintf("%s.%d.part", path, os.Getpid())
-	if err := os.WriteFile(part, data, 0o644); err != nil {
+	// Several goroutines or processes may fetch the same table at once: write atomically via a unique temp file.
+	tmp, err := os.CreateTemp(cache, filepath.Base(path)+".*.part")
+	if err != nil {
+		return
+	}
+	part := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(part)
+		return
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(part)
 		return
 	}
 	if err := os.Rename(part, path); err != nil {

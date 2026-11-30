@@ -6,6 +6,7 @@ __pycache__/
 # Downloaded game data (wago.tools), app screenshots
 scripts/cache/
 app/captures/
+app/smoke/
 
 # The app's build (app/build.sh): the exe and the installer, and the Windows resources it generates
 app/build/bin/
@@ -18,9 +19,11 @@ sim/simforever.exe
 # The Go reports' local build (go build -o wowtools ./cmd/wowtools)
 sim/wowtools
 sim/wowtools.exe
+# The AH sync server's local build & deployment secrets
+syncserver/ahsync
+syncserver/deploy/.env
 
-# Local Claude settings
+# Local agent settings and workspace rules (may contain local paths)
 .claude/settings.local.json
-
-# Personal notes for Claude (account folder, Windows user)
 CLAUDE.local.md
+GEMINI.md

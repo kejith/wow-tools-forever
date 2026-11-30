@@ -4,7 +4,7 @@
 // most gain per gold, as a buying order, up to a budget). Calculated by wowtools consumables. The filters work
 // on the loaded data; the number per category, the fight, the set and its budget are bridge options. The
 // Character page shows the same data as its section "Consumables" (consumablesSection).
-import { $, api, cached, content, errorBox, esc, help, hintAttr, itemIcon, loadStatus, loading, money, num, percent, quality, saveView, selectOption, setTabs, state, terms } from '../core.js';
+import { $, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, selectOption, setTabs, signed, state, terms } from '../core.js';
 import { t } from '../i18n.js';
 
 // The bridge call both pages share: one answer per character, number per category, fight and set.
@@ -80,7 +80,6 @@ function groupCard(g, o) {
 
 // ---------- consumables for a fight ----------
 
-const signed = (n) => `${n < 0 ? '−' : '+'}${num(Math.abs(n), 1)}`;
 const itemName = (r, size) => `<span class="item">${itemIcon(r.id, r.quality, size)}<span class="${quality(r.quality)}">${esc(r.name)}</span></span>`;
 const bags = (r) => `<td class="num">${r.owned || '<span class="muted">–</span>'}</td>`;
 
@@ -239,8 +238,9 @@ function activateConsTab(key) {
   saveView();
 }
 
-export async function renderConsumables() {
+export async function renderConsumables(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
+  if (!isCurrentRender(token)) return;
   if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
   const o = state.consumables;
   content.innerHTML = `<div class="controls">
@@ -262,6 +262,7 @@ export async function renderConsumables() {
   $('#c-budget')?.addEventListener('change', (e) => { o.budget = Number(e.target.value) > 0 ? String(Number(e.target.value)) : ''; renderConsumables(); });
   $('#c-available').addEventListener('change', (e) => { o.onlyAvailable = e.target.checked; renderConsumables(); });
   const d = await loadConsumables(state.char);
+  if (!isCurrentRender(token)) return;
   const body = $('#c-body');
   if (!body) return;
   if (d.error) { body.innerHTML = errorBox(d.error); return; }

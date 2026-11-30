@@ -41,6 +41,10 @@ type App struct {
 	mu       sync.Mutex
 	settings map[string]any
 
+	syncerMu   sync.Mutex
+	bridgeOnce sync.Once
+	bridgeSem  chan struct{}
+
 	updater  *updater
 	syncer   *marketSyncer
 	quitting atomic.Bool
@@ -146,15 +150,43 @@ func (a *App) loadSettings() {
 	a.applyLanguageLocked()
 }
 
-func (a *App) saveSettingsLocked() error {
-	if err := os.MkdirAll(a.userData, 0o755); err != nil {
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
+}
+
+func (a *App) saveSettingsLocked() error {
 	data, err := json.MarshalIndent(a.settings, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(a.settingsFile(), data, 0o644)
+	return writeFileAtomic(a.settingsFile(), data, 0o644)
 }
 
 func (a *App) wowDir() string {
@@ -289,8 +321,19 @@ func (a *App) startUpdater() {
 	}
 	go func() {
 		a.updater.check(false)
-		for range time.Tick(updateEvery) {
-			a.updater.check(false)
+		tick := time.NewTicker(updateEvery)
+		defer tick.Stop()
+		var done <-chan struct{}
+		if a.ctx != nil {
+			done = a.ctx.Done()
+		}
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				a.updater.check(false)
+			}
 		}
 	}()
 }
@@ -361,29 +404,45 @@ func (a *App) SendGameData() any {
 	return run.result
 }
 
-func (a *App) UpdateState() updateState    { return a.updater.state() }
-func (a *App) CheckUpdate() updateState    { return a.updater.check(true) }
-func (a *App) DownloadUpdate() updateState { return a.updater.download() }
+func (a *App) UpdateState() updateState {
+	if a.updater == nil {
+		return updateState{Current: a.version}
+	}
+	return a.updater.state()
+}
+
+func (a *App) CheckUpdate() updateState {
+	if a.updater == nil {
+		return updateState{Current: a.version}
+	}
+	return a.updater.check(true)
+}
+
+func (a *App) DownloadUpdate() updateState {
+	if a.updater == nil {
+		return updateState{Current: a.version}
+	}
+	return a.updater.download()
+}
 
 // MarketSyncState returns the current community AH price sync state.
 func (a *App) MarketSyncState() marketSyncState {
-	if a.syncer == nil {
-		a.startMarketSync()
-	}
-	return a.syncer.getState()
+	s := a.ensureMarketSync()
+	return s.getState()
 }
 
 // SyncMarketNow triggers an immediate upload+download cycle and returns the resulting state.
 func (a *App) SyncMarketNow() marketSyncState {
-	if a.syncer == nil {
-		a.startMarketSync()
-	}
-	a.syncer.syncAll(true)
-	return a.syncer.getState()
+	s := a.ensureMarketSync()
+	s.syncAll(true)
+	return s.getState()
 }
 
 // InstallUpdate: the installer waits for the app to exit, replaces it and starts it again.
 func (a *App) InstallUpdate() installResult {
+	if a.updater == nil {
+		return installResult{}
+	}
 	r := a.updater.install(true)
 	if r.Started {
 		a.quitting.Store(true)
@@ -395,6 +454,9 @@ func (a *App) InstallUpdate() installResult {
 // OpenReleaseNotes opens the release page of the version the updater found; the address is built here, not
 // handed in.
 func (a *App) OpenReleaseNotes() {
+	if a.updater == nil {
+		return
+	}
 	if l := a.updater.state().Latest; l != nil {
 		wails.BrowserOpenURL(a.ctx, releaseURL(l.Version, ""))
 	}
@@ -449,8 +511,8 @@ func (a *App) SetSettings(patch map[string]any) map[string]any {
 		a.notifyFiltersChanged()
 	}
 	if beforeSync != boolString(a.marketSyncEnabled())+"|"+boolString(a.marketSyncInGame())+"|"+strconv.Itoa(a.marketSyncInGameDays()) {
-		if a.syncer != nil {
-			a.syncer.restartLoop()
+		if s := a.currentSyncer(); s != nil {
+			s.restartLoop()
 		}
 		a.syncGameData(a.sendsToGame())
 	}

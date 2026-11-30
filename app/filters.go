@@ -196,7 +196,7 @@ func (a *App) resolveExcludedItemDetails(ids []int) []ExcludedItemInfo {
 		if info.Name == "" {
 			if !bisLoaded {
 				bisLoaded = true
-				bisCat = upgrades.LoadBiSCatalog(wow, "", loc)
+				bisCat = upgrades.LoadBiSCatalogWithCache(wow, "", loc, cache)
 			}
 			if bisCat != nil {
 				if bi := bisCat.Items[int64(id)]; bi != nil {

@@ -421,8 +421,11 @@ func fetchRelease(o releaseOpts, root, stateFile string) (*source, error) {
 	if asset == nil && len(zips) > 0 {
 		asset = zips[0]
 	}
+	if asset == nil {
+		return nil, errors.New(t("Release {tag} has no zip", "tag", tag))
+	}
 	id, ok := integer(asset["id"])
-	if asset == nil || !ok {
+	if !ok {
 		return nil, errors.New(t("Release {tag} has no zip", "tag", tag))
 	}
 	if size, _ := asset["size"].(float64); size > maxZipBytes {
@@ -462,7 +465,7 @@ func fetchRelease(o releaseOpts, root, stateFile string) (*source, error) {
 	next := &releaseState{Repo: o.repo, Tag: tag, URL: strPtr(rel.HTMLURL), PublishedAt: strPtr(rel.PublishedAt),
 		CheckedAt: time.Now().UnixMilli()}
 	data, _ := json.MarshalIndent(next, "", "  ")
-	if err := os.WriteFile(stateFile, data, 0o644); err != nil {
+	if err := writeFileAtomic(stateFile, data, 0o644); err != nil {
 		return nil, err
 	}
 	// Older downloads are no longer needed.

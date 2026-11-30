@@ -19,3 +19,6 @@ var Procs []byte
 
 //go:embed bis_sources.json.gz
 var BiSSources []byte
+
+//go:embed item_names.json
+var ItemNames []byte

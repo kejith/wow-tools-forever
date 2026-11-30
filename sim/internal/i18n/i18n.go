@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/kejith/wow-tools-forever/sim/internal/pyfmt"
 )
@@ -26,6 +27,7 @@ var germanJSON []byte
 var Languages = []string{"en", "de"}
 
 var (
+	langMu   sync.RWMutex
 	language = "en"
 	catalog  map[string]string
 	textLoc  = regexp.MustCompile(`(?m)^SET\s+textLocale\s+"(\w+)"`)
@@ -99,13 +101,21 @@ func SetLanguage(lang, wow string) string {
 	if !known(choice) {
 		choice = LanguageOf(ClientLocale(wow))
 	}
+	cat := Catalog(choice)
+	langMu.Lock()
 	language = choice
-	catalog = Catalog(choice)
+	catalog = cat
+	langMu.Unlock()
 	return choice
 }
 
 // Language is the selected language.
-func Language() string { return language }
+func Language() string {
+	langMu.RLock()
+	l := language
+	langMu.RUnlock()
+	return l
+}
 
 // Mark marks a text for translation without translating it yet: a text that is looked up through a variable
 // (the test of this package finds it at the Mark call).
@@ -114,7 +124,10 @@ func Mark(text string) string { return text }
 // T is text in the selected language with its {name} placeholders filled in from name/value pairs:
 // T("{n} items", "n", 3). Without values the text stays as it is, braces included, as in Python.
 func T(text string, pairs ...any) string {
-	if de, ok := catalog[text]; ok {
+	langMu.RLock()
+	cat := catalog
+	langMu.RUnlock()
+	if de, ok := cat[text]; ok {
 		text = de
 	}
 	if len(pairs) == 0 {

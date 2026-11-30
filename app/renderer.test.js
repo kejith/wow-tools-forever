@@ -23,7 +23,19 @@ function textsIn(file, into) {
   return into;
 }
 
-const scripts = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => path.join(dir, f));
+function scripts(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'locales' || entry.name === 'fonts') continue;
+      out.push(...scripts(full));
+    } else if (entry.name.endsWith('.js')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
 const sorted = (text, pattern) => (text.match(pattern) || []).sort().join(' ');
 
 function checkCatalog(name, used, catalog, atLeast) {
@@ -42,7 +54,7 @@ function checkCatalog(name, used, catalog, atLeast) {
 
 (async () => {
   const renderer = path.join(__dirname, 'renderer');
-  const files = [...scripts(renderer), ...scripts(path.join(renderer, 'pages'))];
+  const files = scripts(renderer);
   const used = textsIn(path.join(renderer, 'index.html'), new Map());
   for (const file of files) textsIn(file, used);
   const page = await import('./renderer/i18n.js');
@@ -74,6 +86,58 @@ function checkCatalog(name, used, catalog, atLeast) {
   for (const [, method] of shim.matchAll(/call\('(\w+)'/g)) {
     assert.ok(new RegExp(`^func \\(a \\*App\\) ${method}\\(`, 'm').test(go), `wails.js calls App.${method}, which the Go code does not have`);
   }
+
+  // Guard against regressions in tooltip escaping & semver comparison.
+  const enchSrc = fs.readFileSync(path.join(renderer, 'pages', 'enchants.js'), 'utf8');
+  assert.ok(!enchSrc.includes('money(rg.totalPrice)'), 'enchants.js must use plain-text moneyText() inside hintAttr');
+  const clSrc = fs.readFileSync(path.join(renderer, 'pages', 'combatlog.js'), 'utf8');
+  assert.ok(!clSrc.includes("|| dash)}"), 'combatlog.js must not wrap HTML dash inside esc()');
+  const recSrc = fs.readFileSync(path.join(renderer, 'pages', 'recipes.js'), 'utf8');
+  assert.ok(!recSrc.includes("addonVersion < '1.4'"), 'recipes.js must use numeric versionLt() instead of string <');
+
+  // Direct helper unit tests (mock minimal DOM for core.js import).
+  const noopEl = () => ({
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    style: {},
+    dataset: {},
+    innerHTML: '',
+    textContent: '',
+    setAttribute() {},
+    addEventListener() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+    contains: () => false,
+  });
+  globalThis.window = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    localStorage: { getItem: () => null, setItem() {} },
+    wow: {},
+  };
+  globalThis.localStorage = globalThis.window.localStorage;
+  globalThis.document = {
+    querySelector: () => noopEl(),
+    querySelectorAll: () => [],
+    addEventListener() {},
+    documentElement: { lang: 'en' },
+  };
+  globalThis.MutationObserver = class { observe() {} };
+  const core = await import('./renderer/core.js');
+  assert.strictEqual(core.versionLt('1.3', '1.4'), true);
+  assert.strictEqual(core.versionLt('1.4', '1.4'), false);
+  assert.strictEqual(core.versionLt('1.12', '1.4'), false);
+  assert.strictEqual(core.versionLt('2.0.0', '1.4'), false);
+  assert.strictEqual(core.versionLt('1.3.9', '1.4.0'), true);
+  assert.strictEqual(core.moneyText(null), '–');
+  assert.strictEqual(core.moneyText(123456), '12g 34s');
+  assert.strictEqual(core.moneyText(4502), '45s 02c');
+  assert.strictEqual(core.moneyText(-10500), '−1g 05s');
+  assert.strictEqual(core.esc('<a & "b">'), '&lt;a &amp; &quot;b&quot;&gt;');
+  const t1 = core.nextRenderToken();
+  assert.strictEqual(core.isCurrentRender(t1), true);
+  const t2 = core.nextRenderToken();
+  assert.strictEqual(core.isCurrentRender(t1), false);
+  assert.strictEqual(core.isCurrentRender(t2), true);
 
   console.log(`renderer.test.js: ok (${count} texts, ${called.size} API methods)`);
 })().catch((err) => {

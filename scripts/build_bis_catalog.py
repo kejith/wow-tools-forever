@@ -254,8 +254,14 @@ def parse_names_de(path: Path) -> tuple[dict, dict]:
     return items_de, places_de
 
 
-def latest_csv(cache: Path, prefix: str) -> Path | None:
-    files = sorted(cache.glob(f"{prefix}-*.csv"))
+def _build_sort_key(path: Path) -> tuple[int, ...]:
+    nums = [int(n) for n in re.findall(r"\d+", path.stem)]
+    return tuple(nums)
+
+
+def latest_csv(cache: Path, prefix: str, suffix: str = "") -> Path | None:
+    pattern = f"{prefix}-*{suffix}.csv"
+    files = sorted(cache.glob(pattern), key=lambda p: (_build_sort_key(p), p.name))
     return files[-1] if files else None
 
 
@@ -406,8 +412,8 @@ def main():
                 item_db[int(r["ID"])] = (int(r["ClassID"] or 0), int(r["SubclassID"] or 0), int(r["InventoryType"] or 0))
 
     # Load localized German names from ItemSparse-*-deDE.csv as supplement
-    sparse_de = latest_csv(cache, "ItemSparse")
-    if sparse_de and "deDE" in sparse_de.name:
+    sparse_de = latest_csv(cache, "ItemSparse", "-deDE")
+    if sparse_de:
         with sparse_de.open(encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 iid = int(r["ID"])

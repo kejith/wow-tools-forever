@@ -7,7 +7,7 @@ import (
 )
 
 func TestPhase3PhysicalClassesAndHybridMelee(t *testing.T) {
-	cache := realCacheDir(t)
+	cache, build := realCacheBuild(t)
 
 	cases := []struct {
 		name      string
@@ -115,7 +115,7 @@ func TestPhase3PhysicalClassesAndHybridMelee(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			in := Input{
 				CacheDir:    cache,
-				Build:       "1.60.1.71037",
+				Build:       build,
 				Locale:      "enUS",
 				Character:   Character{ClassFile: tc.classFile, Level: 60, SpecOverride: tc.spec, Stats: tc.stats, Talents: tc.talents},
 				Fight:       engine.Fight{Seconds: 90, TargetDelta: 2},

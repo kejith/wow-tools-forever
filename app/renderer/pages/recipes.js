@@ -1,16 +1,11 @@
 // Page "Professions": profit per craft for learned recipes and which missing recipes pay more, calculated by
 // scripts/recipes.py. Real tabs separate learned and unlearned recipes; search and filters run in-window.
-import { $, DASH, ago, api, cached, clearTabs, content, daysOld, errorBox, esc, help, helpAttr, hintAttr, itemIcon, loadStatus, loading, money, num, percent, quality, saveView, selectOption, setTabs, shortDay, state, th, upTo } from '../core.js';
+import { $, DASH, ago, api, cached, clearTabs, content, daysOld, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, selectOption, setTabs, shortDay, signedMoney, state, th, upTo, versionLt } from '../core.js';
 import { locale, mark, t } from '../i18n.js';
 
 const DIFFICULTY = [['orange', mark('orange: certain skill point')], ['yellow', mark('yellow: usually a skill point')],
   ['green', mark('green: rarely a skill point')], ['grey', mark('grey: no skill point')]];
 const TREND = { falling: ['down', mark('↘ falling')], rising: ['up', mark('↗ rising')], stable: ['flat', mark('→ stable')] };
-
-function signedMoney(copper) {
-  if (copper === null || copper === undefined) return DASH;
-  return copper < 0 ? `<span class="loss">−${money(-copper)}</span>` : `<span class="good">+${money(copper)}</span>`;
-}
 
 const goldText = (copper) => `${copper < 0 ? '−' : '+'}${num(Math.abs(copper) / 10000, 2)} g`;
 
@@ -134,7 +129,7 @@ function renderRecipeBody(d) {
       <span class="spacer"></span></div></div>`;
 
   const notice = scanned ? '' : `<div class="notice"><b>${esc(t('The app does not know yet which recipes you know.'))}</b>
-      ${d.addonVersion && d.addonVersion < '1.4' ? t('The addon in the game is {version}. On the “Connection” page choose “Update addon” first, then type <code>/reload</code> in the game.', { version: esc(d.addonVersion) }) : ''}
+      ${d.addonVersion && versionLt(d.addonVersion, '1.4') ? t('The addon in the game is {version}. On the “Connection” page choose “Update addon” first, then type <code>/reload</code> in the game.', { version: esc(d.addonVersion) }) : ''}
       <ol class="steps"><li>${esc(t('Open the {profession} window once in the game (spellbook or the K key).', { profession: p.name }))}</li>
       <li>${t('Type <code>/reload</code>. The app then separates learned and missing recipes.')}</li></ol>
       ${esc(t('Until then all recipes of the profession are listed below.'))}</div>`;
@@ -182,12 +177,14 @@ function renderRecipeBody(d) {
     <div class="tab-panel section" data-rec-panel="missing"${activeTab === 'missing' ? '' : ' hidden'}>${missingTable}</div>`;
 }
 
-export async function renderRecipes() {
+export async function renderRecipes(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
+  if (!isCurrentRender(token)) return;
   if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
   const o = state.recipes;
   content.innerHTML = loading(t('Calculating recipes against the AH scan …'));
   const d = await cached(`recipes:${state.char}`, () => api.bridge('recipes', { char: state.char }));
+  if (!isCurrentRender(token)) return;
   if (d.error) { content.innerHTML = errorBox(d.error); return; }
   if (!d.professions.length) {
     content.innerHTML = `<div class="notice">${esc(t('This character has no crafting profession (gathering professions have no recipes).'))}</div>`;

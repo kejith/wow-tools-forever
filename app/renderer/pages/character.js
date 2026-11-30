@@ -1,6 +1,6 @@
 // Page "Character": the character window as in the game (gear left and right, weapons below, stats in the
 // middle), with tabs for Damage, Healing and Consumables so each view stays focused.
-import { $, DASH, ago, api, cached, content, errorBox, esc, help, hintAttr, itemIcon, loadStatus, loading, money, num, percent, quality, saveView, setTabs, state, tipAttr } from '../core.js';
+import { $, DASH, ago, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, setTabs, state, tipAttr } from '../core.js';
 import { mark, t } from '../i18n.js';
 import { consumablesSection, loadConsumables } from './consumables.js';
 import { damageSection } from './damage.js';
@@ -73,11 +73,13 @@ function activateCharTab(key) {
   saveView();
 }
 
-export async function renderCharacter() {
+export async function renderCharacter(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
+  if (!isCurrentRender(token)) return;
   if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
   content.innerHTML = loading(t('Loading character …'));
   const d = await cached(`character:${state.char}`, () => api.bridge('character', { char: state.char }));
+  if (!isCurrentRender(token)) return;
   if (d.error) { content.innerHTML = errorBox(d.error); return; }
   const c = d.character;
   const st = c.stats || {};

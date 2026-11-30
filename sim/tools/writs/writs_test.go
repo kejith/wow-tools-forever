@@ -286,10 +286,12 @@ func TestEveryTableItemHasANameInBothLanguages(t *testing.T) {
 	}
 }
 
-func TestDataDirFindsTheNames(t *testing.T) {
-	dir := DataDir()
-	if dir == "" || filepath.Base(dir) != "data" {
-		t.Fatalf("data folder %q", dir)
+func TestEmbeddedItemNamesLoaded(t *testing.T) {
+	if err := loadNames(); err != nil {
+		t.Fatalf("loadNames failed: %v", err)
+	}
+	if len(names["en"]) == 0 || len(names["de"]) == 0 {
+		t.Fatalf("expected non-empty EN and DE embedded item names, got en=%d de=%d", len(names["en"]), len(names["de"]))
 	}
 }
 

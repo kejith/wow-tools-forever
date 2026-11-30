@@ -10,7 +10,7 @@ The data comes out of the game through two addons, each in its own repository:
 | Addon | Repository | What it does |
 | --- | --- | --- |
 | WoWToolsForever | [kejith/WoWToolsForever](https://github.com/kejith/WoWToolsForever) | exports character, equipment, bags, bank, quests, reputation, professions, talents and auction house items into its SavedVariables; shows the app's lists in the game |
-| GoldPerHour | [kejith/GoldPerHour](https://github.com/kejith/GoldPerHour) | gold per hour, split into herbs and loot |
+| GoldPerHour | [kejith/GoldPerHour](https://github.com/kejith/GoldPerHour) | gold per hour sessions, wealth history, always-on loot/zones, dungeon runs, auction house sales and cashflow tracking |
 
 The game writes SavedVariables to disk only on `/reload` or logout. The app, the command line tool and the MCP server read them from there.
 
@@ -28,13 +28,17 @@ The app brings everything it needs; nothing else is installed. Its window is Mic
 
 ### Pages
 
-- **Connection:** Is WoW Forever running? Are WoWToolsForever and GoldPerHour installed and current (install and update with one click)? How old are the auction house scan, the item export and the character snapshots? Which lists did the app send into the game, and has the game loaded them? Requests to the addon: item export, read all items again, character snapshot.
-- **Character:** the character window as in the game: stats, equipment with points, professions, talents. For a healer every heal rank with its healing per second and per mana (`sim/tools/healing`); for a caster that deals damage the rotation for the most damage and the one for a long fight, every damage spell and rank with its DPS and damage per mana, and what a point of each stat adds (`sim/tools/damage`).
+- **Connection:** Is WoW Forever running? Are WoWToolsForever and GoldPerHour installed and current (install and update with one click)? How old are the auction house scan, the item export and the character snapshots? Which lists did the app send into the game, and has the game loaded them? Requests to the addon (item export, read all items again, character snapshot), opt-in community price history sync (`ah.sane.run`), and automatic app updates.
+- **Character:** the character window as in the game: stats, equipment with points, professions, talents. For a healer every heal rank with its healing per second and per mana (`sim/tools/healing`); for a damage dealer the rotation for the most damage and the one for a long fight, every damage spell and rank with its DPS and damage per mana, and what a point of each stat adds (`sim/tools/damage`).
+- **Rotations:** situation-based rotation guides from the combat engine (quick, standard, maximum/free-mana, boss, endurance, multi-target packs, and healer demand ladders) with step rules and cast timelines (`sim/tools/rotations`).
+- **Upgrades (AH upgrades & BiS list):** upgrades per equipment slot from the auction house and owned gear with a shopping list optimizer, plus a filterable Best-in-Slot list across quests, dungeons, raids, professions, vendors, reputation, PvP, and world drops (`sim/tools/upgrades`).
+- **Enchants:** combat-engine-backed enchant recommendations per equipped slot, comparing cost per DPS/HPS gain (`sim/tools/enchants`).
+- **Consumables:** what flasks, elixirs, buff food, weapon oils, scrolls, potions and runes add to your DPS or HPS in a fight, which of them exclude each other, and the best set of those you can get now; below that the strongest potions, food, drinks, bandages and buffs for the level (`sim/tools/consumables`). The Character page shows the same set, and the pages "Upgrades" and "Rotations" can rate with it ("with consumables").
 - **Writs:** the cheapest crafting writ per tier, net of the coin pouch, and the trade crates by silver per Merchant's Favor (`sim/tools/writs`).
-- **AH upgrades:** upgrades per equipment slot with a budget, a preview of higher levels and a mark for items new in Forever (`sim/tools/upgrades`).
 - **Professions:** profit per craft of the recipes you know, and missing recipes that pay more, with the source and price of the recipe (`sim/tools/recipes`).
-- **Consumables:** what flasks, elixirs, buff food, weapon oils, scrolls, potions and runes add to your DPS or HPS in a fight, which of them exclude each other, and the best set of those you can get now; below that the strongest potions, food, drinks, bandages and buffs for the level (`sim/tools/consumables`). The Character page shows the same set, and the pages "AH upgrades" and "Rotations" can rate with it ("with consumables").
-- **Gold per hour:** the running session of the GoldPerHour addon (herbs and loot, per hour, items, zones, gold curve), start/stop/reset, the addon's settings and the history of finished sessions (`sim/tools/goldperhour`).
+- **Price history:** historical auction house prices per item from local Auctionator scans and optional community price sync (`sim/tools/pricehistory`, `sim/tools/marketsync`).
+- **Combat log:** compares your real fights from `WoWCombatLog*.txt` against the combat engine (`sim/tools/combatlog`).
+- **Gold per hour:** live sessions, account & character wealth history, always-on loot/farm zones, dungeon runs, top drops, auction house sales, cashflow balance, and addon settings (`sim/tools/goldperhour`).
 
 The app watches `WTF\Account` and reloads as soon as the game writes SavedVariables.
 
@@ -82,6 +86,7 @@ prints the same as reports. Build it from a checkout with [Go](https://go.dev/dl
 | --- | --- |
 | `wowtools writs --char <name>` | best writ per tier and the trade crates (`--top 3`, `--owned-at-ah-price`) |
 | `wowtools upgrades --char <name>` | equipment upgrades from the auction house and your own gear (`--max-price <gold>`, `--profile leveling\|dungeon`, `--sort gain\|price`, `--preview 4`, `--top 3`, `--engine on\|off`) |
+| `wowtools enchants --char <name>` | best enchants per equipped slot from the combat engine |
 | `wowtools recipes --char <name>` | profit per recipe (`--profession Alchemy`, `--top 15`) |
 | `wowtools consumables --char <name>` | the strongest potions, food, bandages and buffs for the level, and the best set of consumables for a fight (`--top 5`, `--all-buffs`, `--fight-seconds 60`) |
 | `wowtools rotations --char <name>` | what to cast in which fight, from the combat engine (`--fight-seconds 60`, `--consumables`) |
@@ -156,9 +161,10 @@ The app is one Windows exe built with Go and [Wails](https://wails.io): its wind
 
 | Check | Command |
 | --- | --- |
-| App: addon install, release download, update, translations | `cd app && go test ./...` |
-| Page: translations, the calls into the app | `cd app && node renderer.test.js` (Node, no packages) |
-| wowtools: calculations, reports, the app's JSON, translations, combat engine | `cd sim && go test ./...` |
+| App: addon install, release download, update, translations | `cd app && go vet ./... && go test -race ./...` |
+| Page: syntax, translations, the calls into the app | `cd app && find renderer -name '*.js' -print0 \| xargs -0 -n1 node --check && node --test renderer.test.js` (Node, no packages) |
+| wowtools: calculations, reports, the app's JSON, translations, combat engine | `cd sim && go vet ./... && go test -race ./...` |
+| Community AH sync server | `cd syncserver && go vet ./... && go test -race ./...` |
 | MCP server | `uv run server/test_wow_mcp.py` |
 | Screenshots of every page | `"app/build/bin/WoW Tools Forever.exe" --capture=captures` (into `app/captures`; add `--lang=de` for German) |
 | The Windows installer | `cd app && ./build.sh --installer` (needs NSIS 3) |

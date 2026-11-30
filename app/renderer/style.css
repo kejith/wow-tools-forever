@@ -255,7 +255,7 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
   border-bottom: 1px solid; border-image: linear-gradient(90deg, #7a5d30, rgba(122, 93, 48, .15) 70%, transparent) 1;
 }
 /* A small label above a number (the tiles in a row). */
-.card .row > div > h2, .heal-tile h2 {
+.card .row > div > h2 {
   margin: 0 0 4px; padding: 0; border: 0; font: 600 11px/1.3 var(--body); text-transform: uppercase; letter-spacing: 1px;
   color: #b09c7c; text-shadow: none;
 }
@@ -269,7 +269,7 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .section { margin-top: 24px; }
-.section > h2, h2.heading, .heading > h2 {
+.section > h2, h2.heading {
   font: 400 19px/1.25 var(--display); color: var(--gold); margin: 0 0 12px; text-shadow: 0 1px 2px #000;
 }
 .section > h2 { display: flex; align-items: center; gap: 8px; }

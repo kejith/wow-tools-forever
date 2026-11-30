@@ -10,6 +10,7 @@ import (
 func testAppWithTempData(t *testing.T) *App {
 	t.Helper()
 	dir := t.TempDir()
+	t.Setenv("WOW_TOOLS_CACHE", filepath.Join(dir, "cache"))
 	wow := filepath.Join(dir, "wow")
 	accSV := filepath.Join(wow, "WTF", "Account", "TEST", "SavedVariables")
 	if err := os.MkdirAll(accSV, 0o755); err != nil {
@@ -115,13 +116,13 @@ func TestItemFiltersPersistenceAndSync(t *testing.T) {
 
 func TestBridgeArgsIncludesExcludeFlags(t *testing.T) {
 	args := bridgeArgs("upgrades", map[string]any{
-		"char":              "Malgruk",
+		"char":              "Brakk",
 		"excludeItems":      []int{19514, 12584},
 		"excludeCategories": []string{"pvp"},
 	}, "/wow", "en", false)
 	want := []string{
 		"bridge", "upgrades", "--wow", "/wow", "--lang", "en",
-		"--char", "Malgruk",
+		"--char", "Brakk",
 		"--exclude-item", "12584",
 		"--exclude-item", "19514",
 		"--exclude-category", "pvp",

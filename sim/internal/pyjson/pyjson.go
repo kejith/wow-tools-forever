@@ -179,16 +179,11 @@ func writeList(b *bytes.Buffer, items []any) error {
 }
 
 func writeFloat(b *bytes.Buffer, f float64) {
-	switch {
-	case math.IsNaN(f):
-		b.WriteString("NaN")
-	case math.IsInf(f, 1):
-		b.WriteString("Infinity")
-	case math.IsInf(f, -1):
-		b.WriteString("-Infinity")
-	default:
-		b.WriteString(pyfmt.Float(f))
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		b.WriteString("null")
+		return
 	}
+	b.WriteString(pyfmt.Float(f))
 }
 
 // writeString escapes like json.dumps with ensure_ascii=False: \" \\ \n \r \t \b \f and \u00XX for the other

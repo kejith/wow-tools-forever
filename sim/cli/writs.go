@@ -17,7 +17,7 @@ func init() {
 	Register(Command{Name: "writs", Summary: "the best crafting writ per tier and the trade crates",
 		Run: func(args []string, out io.Writer) error {
 			f := NewFlags("writs")
-			char := f.String("char", "", "part of the character name (folder under WTF), e.g. Malgruk")
+			char := f.String("char", "", "part of the character name (folder under WTF), e.g. Brakk")
 			top := f.Int("top", 3, "alternatives per tier")
 			ownedAtAH := f.Bool("owned-at-ah-price", false,
 				"count your own items at their AH price instead of free (what you could sell them for)")

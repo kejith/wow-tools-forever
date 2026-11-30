@@ -1,5 +1,5 @@
-// Package cli holds the text commands of wowtools: `wowtools writs --char Malgruk` prints what
-// `uv run scripts/writs.py --char Malgruk` printed. Each command registers itself from its own file, so that
+// Package cli holds the text commands of wowtools: `wowtools writs --char Brakk` prints a table
+// report for the character. Each command registers itself from its own file, so that
 // commands written side by side do not edit one list.
 package cli
 

@@ -1,6 +1,6 @@
 // Page "Combat log": compares the newest WoWCombatLog*.txt against the combat model's per-spell
 // predictions (average hit, periodic tick, crit rate, miss rate, partial resists, buff uptimes).
-import { $, DASH as dash, ago, api, cached, content, esc, help, loadStatus, loading, num, percent, state, terms, th } from '../core.js';
+import { $, DASH as dash, ago, api, cached, content, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, state, terms, th } from '../core.js';
 import { t } from '../i18n.js';
 import { clock } from './rotations.js';
 
@@ -18,8 +18,9 @@ const modelCompareCell = (measured, modelVal, diffPct) => {
   return `<b>${num(measured, 1)}</b><div class="small muted">${esc(t('Model {val}', { val: num(modelVal, 1) }))}${diffBadge(diffPct)}</div>`;
 };
 
-export async function renderCombatlog() {
+export async function renderCombatlog(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
+  if (!isCurrentRender(token)) return;
   content.innerHTML = `<div class="controls">
       <div class="small muted">${esc(t('Reads the newest WoWCombatLog*.txt from the game’s Logs folder and compares measured casts against the combat model.'))}</div>
       <span class="spacer"></span><div class="page-meta"><span id="cl-meta"></span></div>
@@ -28,6 +29,7 @@ export async function renderCombatlog() {
   const d = await cached(`combatlog:${state.char || ''}`, () => api.bridge('combatlog', {
     char: state.char || '',
   }));
+  if (!isCurrentRender(token)) return;
   const body = $('#cl-body');
   if (!body) return;
   if (d.error) {
@@ -109,7 +111,7 @@ export async function renderCombatlog() {
       <td class="num muted">${i + 1}</td>
       <td class="muted">${esc(f.started || '')}</td>
       <td class="num">${esc(clock(f.seconds || 0))}</td>
-      <td>${esc((f.enemies || []).slice(0, 3).join(', ') || dash)}</td>
+      <td>${esc((f.enemies || []).slice(0, 3).join(', ')) || dash}</td>
       <td class="num"><b>${num(f.dps || 0, 1)}</b></td>
       <td class="num">${num(f.damage || 0)}</td>
       <td class="num">${f.kills ? num(f.kills) : dash}</td></tr>`).join('');

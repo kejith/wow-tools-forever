@@ -89,6 +89,17 @@ func manaTide(cat *catalog.Catalog, known map[int]bool, level int) *engine.Actio
 	return &engine.Action{Kind: "mana", Spell: sp, ManaPctMax: 0.24}
 }
 
+// AreaSpells returns known Shaman AoE spells (Chain Lightning, Magma Totem).
+func AreaSpells(cat *catalog.Catalog, known map[int]bool, level int) []*engine.Spell {
+	var out []*engine.Spell
+	for _, base := range []int{ChainLightning, MagmaTotem} {
+		if sp := cat.BestRank(base, known, level); sp != nil && sp.Area {
+			out = append(out, sp)
+		}
+	}
+	return out
+}
+
 // ChoicesForSpec returns Elemental or Enhancement damage rotation candidates.
 func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices {
 	if spec == "enhancement" {

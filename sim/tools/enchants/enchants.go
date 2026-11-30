@@ -17,6 +17,7 @@ import (
 	"github.com/kejith/wow-tools-forever/sim/internal/i18n"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyfmt"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyjson"
+	"github.com/kejith/wow-tools-forever/sim/internal/snapshot"
 	"github.com/kejith/wow-tools-forever/sim/internal/sv"
 	"github.com/kejith/wow-tools-forever/sim/tools/enginebundle"
 	"github.com/kejith/wow-tools-forever/sim/tools/marketsync"
@@ -64,28 +65,8 @@ type Options struct {
 // paperdollOrder is the display order of enchantable slots.
 var paperdollOrder = []int64{1, 2, 3, 15, 5, 9, 10, 7, 8, 16, 17, 18}
 
-// classBit maps WoW classFile to the AllowableClass bitmask in ItemSparse.
-var classBit = map[string]int64{
-	"WARRIOR": 1 << 0,
-	"PALADIN": 1 << 1,
-	"HUNTER":  1 << 2,
-	"ROGUE":   1 << 3,
-	"PRIEST":  1 << 4,
-	"SHAMAN":  1 << 6,
-	"MAGE":    1 << 7,
-	"WARLOCK": 1 << 8,
-	"DRUID":   1 << 10,
-}
-
 func classAllowed(mask int64, classFile string) bool {
-	if mask <= 0 {
-		return true
-	}
-	bit := classBit[classFile]
-	if bit == 0 {
-		return true
-	}
-	return mask&bit != 0
+	return snapshot.ClassAllowed(mask, classFile)
 }
 
 // Compute evaluates permanent enchant upgrades across all equipped enchantable slots.
@@ -640,19 +621,8 @@ func Compute(wow, char string, o Options) (*pyjson.Obj, error) {
 }
 
 func loadVendor(wow string) *sv.Table {
-	vendor := sv.NewTable()
-	for _, path := range game.AccountFiles(wow, "WoWToolsForever.lua") {
-		acct, err := sv.LoadTable(path, "WoWToolsForever_Account")
-		if err != nil || acct == nil {
-			continue
-		}
-		if v, ok := acct.Get("vendor").(*sv.Table); ok {
-			for i, k := range v.Keys() {
-				vendor.Set(k, v.Values()[i])
-			}
-		}
-	}
-	return vendor
+	v, _ := snapshot.LoadVendor(wow, false)
+	return v
 }
 
 func preferOption(a, b *candRow) bool {

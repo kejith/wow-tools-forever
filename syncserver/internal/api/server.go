@@ -2,6 +2,7 @@
 package api
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/rand"
@@ -11,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -64,6 +67,8 @@ type Server struct {
 	store          Store
 	blobDir        string
 	cooldownSec    int
+	retentionDays  int
+	allowedRealms  map[string]bool
 	onUploadNotify func() // wakes publisher
 
 	saltMu   sync.Mutex
@@ -77,8 +82,32 @@ func New(store Store, blobDir string, cooldownSec int, onUploadNotify func()) *S
 		store:          store,
 		blobDir:        blobDir,
 		cooldownSec:    cooldownSec,
+		retentionDays:  30,
 		onUploadNotify: onUploadNotify,
 	}
+}
+
+// SetRetentionDays sets how many days back uploads may touch (matching observation pruning retention)
+// so partial historical backfills never overwrite consolidated blobs whose raw observations were pruned.
+func (s *Server) SetRetentionDays(days int) {
+	if days > 0 {
+		s.retentionDays = days
+	}
+}
+
+// SetAllowedRealms restricts accepted realm slugs when non-empty.
+func (s *Server) SetAllowedRealms(realms []string) {
+	if len(realms) == 0 {
+		s.allowedRealms = nil
+		return
+	}
+	m := make(map[string]bool, len(realms))
+	for _, r := range realms {
+		if slug := strings.ToLower(strings.TrimSpace(r)); slug != "" {
+			m[slug] = true
+		}
+	}
+	s.allowedRealms = m
 }
 
 // Handler returns the configured http.Handler.
@@ -96,6 +125,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	if err := s.store.Ping(ctx); err != nil {
+		log.Printf("healthz db ping error: %v", err)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "db unavailable"})
 		return
 	}
@@ -103,11 +133,14 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func parseMarketParams(r *http.Request) (region, realm, faction string, ok bool) {
+func (s *Server) parseMarketParams(r *http.Request) (region, realm, faction string, ok bool) {
 	region = strings.ToLower(r.PathValue("region"))
 	realm = strings.ToLower(r.PathValue("realm"))
 	faction = strings.ToLower(r.PathValue("faction"))
 	if !validRegions[region] || !validRealm.MatchString(realm) || !validFactions[faction] {
+		return "", "", "", false
+	}
+	if len(s.allowedRealms) > 0 && !s.allowedRealms[realm] {
 		return "", "", "", false
 	}
 	return region, realm, faction, true
@@ -115,7 +148,7 @@ func parseMarketParams(r *http.Request) (region, realm, faction string, ok bool)
 
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	region, realm, faction, ok := parseMarketParams(r)
+	region, realm, faction, ok := s.parseMarketParams(r)
 	if !ok {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid market path"})
 		return
@@ -156,10 +189,17 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	maxDay := currentScanDay(time.Now().UTC()) + 1
+	today := currentScanDay(time.Now().UTC())
+	maxDay := today + 1
+	effectiveMinDay := minDay
+	if s.retentionDays > 0 {
+		if cutoff := today - s.retentionDays + 1; cutoff > effectiveMinDay {
+			effectiveMinDay = cutoff
+		}
+	}
 	fullDays := map[int]bool{}
 	for _, d := range payload.FullScanDays {
-		if d >= minDay && d <= maxDay {
+		if d >= effectiveMinDay && d <= maxDay {
 			fullDays[d] = true
 		}
 	}
@@ -182,7 +222,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		if itemID < minItemID || itemID > maxItemID {
 			continue
 		}
-		if int(day) < minDay || int(day) > maxDay {
+		if int(day) < effectiveMinDay || int(day) > maxDay {
 			continue
 		}
 		if low <= 0 || low > maxCopper || high < low || high > maxCopper {
@@ -273,6 +313,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		log.Printf("upload store error (%s/%s/%s): %v", region, realm, faction, err)
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to store upload"})
 		return
 	}
@@ -294,7 +335,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
-	region, realm, faction, ok := parseMarketParams(r)
+	region, realm, faction, ok := s.parseMarketParams(r)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -307,6 +348,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+		log.Printf("read manifest %s: %v", p, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -326,7 +368,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 var validBlobFile = regexp.MustCompile(`^[1-9][0-9]{0,9}\.json\.gz$`)
 
 func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
-	region, realm, faction, ok := parseMarketParams(r)
+	region, realm, faction, ok := s.parseMarketParams(r)
 	file := r.PathValue("file")
 	if !ok || !validBlobFile.MatchString(file) {
 		http.NotFound(w, r)
@@ -337,7 +379,7 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDayBlob(w http.ResponseWriter, r *http.Request) {
-	region, realm, faction, ok := parseMarketParams(r)
+	region, realm, faction, ok := s.parseMarketParams(r)
 	dayStr := r.PathValue("day")
 	file := r.PathValue("file")
 	day, err := strconv.Atoi(dayStr)
@@ -357,6 +399,7 @@ func serveGzipBlob(w http.ResponseWriter, r *http.Request, path string) {
 			http.NotFound(w, r)
 			return
 		}
+		log.Printf("read blob %s: %v", path, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -379,33 +422,42 @@ var errPayloadTooLarge = errors.New("payload too large")
 
 func readUploadBody(r *http.Request) ([]byte, error) {
 	defer r.Body.Close()
-	limited := io.LimitReader(r.Body, maxCompressedBytes+1)
-	var reader io.Reader = limited
-	if strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip") {
-		gz, err := gzip.NewReader(limited)
-		if err != nil {
-			return nil, fmt.Errorf("invalid gzip stream")
-		}
-		defer gz.Close()
-		reader = io.LimitReader(gz, maxDecompressedBytes+1)
-	}
-	data, err := io.ReadAll(reader)
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxCompressedBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read body: %w", err)
 	}
-	if len(data) > maxDecompressedBytes || (!strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip") && len(data) > maxCompressedBytes) {
+	if len(raw) > maxCompressedBytes {
+		return nil, errPayloadTooLarge
+	}
+	if !strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip") {
+		return raw, nil
+	}
+	gz, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("invalid gzip stream")
+	}
+	defer gz.Close()
+	data, err := io.ReadAll(io.LimitReader(gz, maxDecompressedBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read body: %w", err)
+	}
+	if len(data) > maxDecompressedBytes {
 		return nil, errPayloadTooLarge
 	}
 	return data, nil
 }
 
 func (s *Server) hashClientIP(r *http.Request) []byte {
-	ip := r.Header.Get("X-CF-Connecting-IP")
+	ip := strings.TrimSpace(r.Header.Get("X-CF-Connecting-IP"))
 	if ip == "" {
-		ip = r.Header.Get("CF-Connecting-IP")
+		ip = strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))
 	}
 	if ip == "" {
-		ip = r.RemoteAddr
+		if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+			ip = host
+		} else {
+			ip = r.RemoteAddr
+		}
 	}
 	today := time.Now().UTC().Format("2006-01-02")
 	s.saltMu.Lock()

@@ -156,12 +156,21 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := classOpt.RequireCols("SpellID", "SpellClassSet"); err != nil {
+		return nil, err
+	}
 	misc, err := load("SpellMisc")
 	if err != nil {
 		return nil, err
 	}
+	if err := misc.RequireCols("SpellID", "SchoolMask"); err != nil {
+		return nil, err
+	}
 	effects, err := load("SpellEffect")
 	if err != nil {
+		return nil, err
+	}
+	if err := effects.RequireCols("SpellID", "Effect", "EffectAura"); err != nil {
 		return nil, err
 	}
 	castTimes, err := load("SpellCastTimes")
@@ -770,4 +779,97 @@ func (c *Catalog) KnownRanks(baseID int, known map[int]bool, level int) []*engin
 		}
 	}
 	return out
+}
+
+func masksOverlap(a, b [4]uint32) bool {
+	for i := range a {
+		if a[i]&b[i] != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// LinkAreaDummyPulse links a periodic dummy aura (aura 226) on a spell chain (e.g. Rain of Fire,
+// Blizzard, Flamestrike, Hurricane, Consecration, Volley) with its matching direct-damage pulse spell.
+func (c *Catalog) LinkAreaDummyPulse(base int, allowDirect, overlapMask, crits bool) {
+	const auraPeriodicDummy = 226
+	for _, id := range c.Chains[base] {
+		sp := c.Spells[id]
+		if sp == nil || sp.Periodic != nil || (!allowDirect && sp.Direct != nil) || sp.DurationMs <= 0 || c.Name(id) == "" {
+			continue
+		}
+		period := 0
+		for _, a := range c.Auras[id] {
+			if raw := c.RawEffects[id][a.Index]; a.Aura == auraPeriodicDummy && raw != nil {
+				period = raw.PeriodMs
+			}
+		}
+		var pulse *engine.Spell
+		for otherID, other := range c.Spells {
+			if otherID == id || other.Direct == nil || other.Levels.Spell != sp.Levels.Spell || c.Name(otherID) != c.Name(id) {
+				continue
+			}
+			if overlapMask {
+				if !masksOverlap(other.ClassMask, sp.ClassMask) {
+					continue
+				}
+			} else if other.ClassMask != sp.ClassMask {
+				continue
+			}
+			if pulse == nil || otherID < pulse.ID {
+				pulse = other
+			}
+		}
+		if pulse == nil || period <= 0 {
+			continue
+		}
+		tick := *pulse.Direct
+		tick.PeriodMs, tick.Crits = period, crits
+		sp.Periodic, sp.Area = &tick, true
+	}
+}
+
+// LinkPeriodicTrigger links a periodic trigger aura (aura 23) on a spell chain with its triggered
+// direct-damage spell (e.g. Hellfire, Mind Sear, Arcane Missiles).
+func (c *Catalog) LinkPeriodicTrigger(base int, area, channeled, selfBurn bool) {
+	const auraPeriodicTrigger = 23
+	for _, id := range c.Chains[base] {
+		sp := c.Spells[id]
+		if sp == nil {
+			continue
+		}
+		if selfBurn {
+			if sp.Periodic == nil || sp.SelfTick != nil {
+				continue
+			}
+		} else if sp.Periodic != nil {
+			continue
+		}
+		for _, a := range c.Auras[id] {
+			pulse := c.Spells[a.Trigger]
+			if a.Aura != auraPeriodicTrigger || pulse == nil || pulse.Direct == nil {
+				continue
+			}
+			tick := *pulse.Direct
+			if selfBurn {
+				tick.PeriodMs, tick.Crits = sp.Periodic.PeriodMs, true
+				sp.SelfTick, sp.Periodic = sp.Periodic, &tick
+			} else {
+				period := 1000
+				if raw := c.RawEffects[id][a.Index]; raw != nil && raw.PeriodMs > 0 {
+					period = raw.PeriodMs
+				}
+				tick.PeriodMs, tick.Crits = period, true
+				sp.Periodic = &tick
+			}
+			if area {
+				sp.Area = true
+			}
+			if channeled {
+				sp.Channeled = true
+			}
+			break
+		}
+	}
 }

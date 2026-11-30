@@ -58,12 +58,13 @@ type marketSyncState struct {
 }
 
 type marketSyncer struct {
-	mu      sync.Mutex
-	app     *App
-	client  *http.Client
-	state   marketSyncState
-	stop    chan struct{}
-	running bool
+	mu           sync.Mutex
+	app          *App
+	client       *http.Client
+	state        marketSyncState
+	stop         chan struct{}
+	debounceStop chan struct{}
+	running      bool
 }
 
 type syncManifest struct {
@@ -189,18 +190,40 @@ func newUUIDv4() string {
 		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-func (a *App) startMarketSync() {
+func (a *App) currentSyncer() *marketSyncer {
+	a.syncerMu.Lock()
+	defer a.syncerMu.Unlock()
+	return a.syncer
+}
+
+func (a *App) ensureMarketSync() *marketSyncer {
+	a.syncerMu.Lock()
+	created := false
 	if a.syncer == nil {
 		a.syncer = &marketSyncer{
 			app:    a,
 			client: &http.Client{Timeout: 45 * time.Second},
 		}
+		created = true
 	}
-	a.syncer.refreshConfig()
+	s := a.syncer
+	a.syncerMu.Unlock()
+	if created {
+		s.refreshConfig()
+		if !a.capture {
+			s.restartLoop()
+		}
+	}
+	return s
+}
+
+func (a *App) startMarketSync() {
+	s := a.ensureMarketSync()
+	s.refreshConfig()
 	if a.capture {
 		return
 	}
-	a.syncer.restartLoop()
+	s.restartLoop()
 }
 
 func (s *marketSyncer) restartLoop() {
@@ -284,19 +307,56 @@ func (s *marketSyncer) detectPrimaryMarket() (marketsync.MarketKey, bool) {
 	return marketsync.DetectPrimaryMarket(s.app.wowDir())
 }
 
+func (s *marketSyncer) requestContext() context.Context {
+	if s.app != nil && s.app.ctx != nil {
+		return s.app.ctx
+	}
+	return context.Background()
+}
+
 // onAuctionatorChanged is called by watcher.go when Auctionator.lua was updated by the game.
 func (s *marketSyncer) onAuctionatorChanged() {
 	if s == nil || !s.app.marketSyncEnabled() || s.app.capture {
 		return
 	}
+	s.mu.Lock()
+	if s.debounceStop != nil {
+		close(s.debounceStop)
+	}
+	cancelCh := make(chan struct{})
+	s.debounceStop = cancelCh
+	loopStop := s.stop
+	s.mu.Unlock()
+
 	go func() {
-		time.Sleep(marketSyncUploadDelay)
-		uploaded := s.syncAll(true)
-		if uploaded {
-			// Server publisher debounces 5s; pull again shortly after so our own merged cache includes fresh consensus.
-			time.Sleep(marketSyncPostPullWait)
-			s.syncAll(false)
+		timer := time.NewTimer(marketSyncUploadDelay)
+		defer timer.Stop()
+		select {
+		case <-cancelCh:
+			return
+		case <-loopStop:
+			return
+		case <-s.requestContext().Done():
+			return
+		case <-timer.C:
 		}
+		uploaded := s.syncAll(true)
+		if !uploaded {
+			return
+		}
+		// Server publisher debounces 5s; pull again shortly after so our own merged cache includes fresh consensus.
+		postTimer := time.NewTimer(marketSyncPostPullWait)
+		defer postTimer.Stop()
+		select {
+		case <-cancelCh:
+			return
+		case <-loopStop:
+			return
+		case <-s.requestContext().Done():
+			return
+		case <-postTimer.C:
+		}
+		s.syncAll(false)
 	}()
 }
 
@@ -319,8 +379,9 @@ func (s *marketSyncer) syncAll(push bool) bool {
 	s.state.InGameDays = s.app.marketSyncInGameDays()
 	s.state.Phase = "syncing"
 	s.state.Error = ""
-	s.emit(s.state)
+	st := s.state
 	s.mu.Unlock()
+	s.emit(st)
 
 	defer func() {
 		s.mu.Lock()
@@ -411,7 +472,7 @@ func (s *marketSyncer) syncAll(push bool) bool {
 		s.state.Phase = "synced"
 		s.state.Error = ""
 	}
-	st := s.state
+	st = s.state
 	s.mu.Unlock()
 	s.emit(st)
 
@@ -477,7 +538,7 @@ func (s *marketSyncer) pushRealm(baseURL, syncDir, installID string, scan market
 	}
 
 	url := fmt.Sprintf("%s/v1/markets/%s/uploads", baseURL, mk.Path())
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, bytes.NewReader(buf.Bytes()))
+	req, err := http.NewRequestWithContext(s.requestContext(), http.MethodPost, url, bytes.NewReader(buf.Bytes()))
 	if err != nil {
 		return 0, err
 	}
@@ -500,12 +561,14 @@ func (s *marketSyncer) pushRealm(baseURL, syncDir, installID string, scan market
 		return 0, errors.New(t("Sync upload failed with HTTP {status}", "status", strconv.Itoa(resp.StatusCode)))
 	}
 
-	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err == nil {
-		if raw, err := json.Marshal(localUploadState{Sent: nextSent}); err == nil {
-			_ = os.WriteFile(statePath, raw, 0o644)
-		}
+	if raw, err := json.Marshal(localUploadState{Sent: nextSent}); err == nil {
+		_ = writeFileAtomic(statePath, raw, 0o644)
 	}
 	return len(entries), nil
+}
+
+func validManifestURL(raw string) bool {
+	return strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") && !strings.Contains(raw, "..")
 }
 
 func (s *marketSyncer) pullMarket(baseURL, syncDir string, mk marketsync.MarketKey) (bool, *localPullMeta, *marketsync.SyncedData, error) {
@@ -520,7 +583,7 @@ func (s *marketSyncer) pullMarket(baseURL, syncDir string, mk marketsync.MarketK
 	}
 
 	manifestURL := fmt.Sprintf("%s/v1/markets/%s/manifest.json", baseURL, mk.Path())
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, manifestURL, nil)
+	req, err := http.NewRequestWithContext(s.requestContext(), http.MethodGet, manifestURL, nil)
 	if err != nil {
 		return false, meta, nil, err
 	}
@@ -551,13 +614,17 @@ func (s *marketSyncer) pullMarket(baseURL, syncDir string, mk marketsync.MarketK
 	}
 	newETag := resp.Header.Get("ETag")
 
-	if err := os.MkdirAll(filepath.Join(dir, "days"), 0o755); err != nil {
+	daysDir := filepath.Join(dir, "days")
+	if err := os.MkdirAll(daysDir, 0o755); err != nil {
 		return false, meta, nil, err
 	}
 
 	changed := false
 	snapFile := filepath.Join(dir, "snapshot.json.gz")
 	if man.Snapshot != nil && man.Snapshot.Version > 0 && (meta.SnapshotVer != man.Snapshot.Version || !exists(snapFile)) {
+		if !validManifestURL(man.Snapshot.URL) {
+			return false, meta, nil, errors.New("invalid snapshot URL in sync manifest")
+		}
 		if err := s.downloadVerified(baseURL+man.Snapshot.URL, snapFile, man.Snapshot.SHA256); err != nil {
 			return false, meta, nil, err
 		}
@@ -565,17 +632,41 @@ func (s *marketSyncer) pullMarket(baseURL, syncDir string, mk marketsync.MarketK
 		changed = true
 	}
 
+	manifestDays := make(map[string]bool, len(man.Days))
 	for _, d := range man.Days {
 		ds := strconv.FormatInt(d.Day, 10)
-		dayFile := filepath.Join(dir, "days", ds+".json.gz")
+		manifestDays[ds] = true
+		dayFile := filepath.Join(daysDir, ds+".json.gz")
 		if meta.DayRevs[ds] == d.Rev && exists(dayFile) {
 			continue
+		}
+		if !validManifestURL(d.URL) {
+			return false, meta, nil, errors.New("invalid day URL in sync manifest")
 		}
 		if err := s.downloadVerified(baseURL+d.URL, dayFile, d.SHA256); err != nil {
 			return false, meta, nil, err
 		}
 		meta.DayRevs[ds] = d.Rev
 		changed = true
+	}
+
+	// Prune obsolete local day blobs already folded into the snapshot and omitted from the manifest.
+	if man.Snapshot != nil && man.Snapshot.MaxDay > 0 {
+		if entries, err := os.ReadDir(daysDir); err == nil {
+			for _, e := range entries {
+				if e.IsDir() || !strings.HasSuffix(e.Name(), ".json.gz") {
+					continue
+				}
+				stem := strings.TrimSuffix(e.Name(), ".json.gz")
+				if manifestDays[stem] {
+					continue
+				}
+				if dayNum, err := strconv.ParseInt(stem, 10, 64); err == nil && dayNum <= man.Snapshot.MaxDay {
+					_ = os.Remove(filepath.Join(daysDir, e.Name()))
+					delete(meta.DayRevs, stem)
+				}
+			}
+		}
 	}
 
 	mergedPath := marketsync.MergedCachePath(syncDir, mk)
@@ -586,13 +677,13 @@ func (s *marketSyncer) pullMarket(baseURL, syncDir string, mk marketsync.MarketK
 		meta.LatestDay = man.LatestDay
 		meta.TotalItems = man.TotalItems
 		if raw, err := json.Marshal(meta); err == nil {
-			_ = os.WriteFile(metaPath, raw, 0o644)
+			_ = writeFileAtomic(metaPath, raw, 0o644)
 		}
 		return false, meta, nil, nil
 	}
 
 	// Materialize snapshot + all day blobs into merged.json.gz for fast bridge reads.
-	synced, err := materializeMarket(mk, man, snapFile, filepath.Join(dir, "days"))
+	synced, err := materializeMarket(mk, man, snapFile, daysDir)
 	if err != nil {
 		return false, meta, nil, err
 	}
@@ -606,13 +697,13 @@ func (s *marketSyncer) pullMarket(baseURL, syncDir string, mk marketsync.MarketK
 	meta.LatestDay = man.LatestDay
 	meta.TotalItems = len(synced.Items)
 	if raw, err := json.Marshal(meta); err == nil {
-		_ = os.WriteFile(metaPath, raw, 0o644)
+		_ = writeFileAtomic(metaPath, raw, 0o644)
 	}
 	return true, meta, synced, nil
 }
 
 func (s *marketSyncer) downloadVerified(url, dstPath, wantSHA string) error {
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(s.requestContext(), http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
@@ -635,11 +726,7 @@ func (s *marketSyncer) downloadVerified(url, dstPath, wantSHA string) error {
 			return errors.New(t("Downloaded sync file does not match its checksum."))
 		}
 	}
-	tmp := dstPath + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dstPath)
+	return writeFileAtomic(dstPath, data, 0o644)
 }
 
 func materializeMarket(mk marketsync.MarketKey, man syncManifest, snapFile, daysDir string) (*marketsync.SyncedData, error) {

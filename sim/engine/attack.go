@@ -292,13 +292,13 @@ func WeaponHitAvg(st *State, sp *Spell) float64 {
 
 // MeleeWhiteDPS returns expected white melee auto-attack DPS (main hand + off hand).
 func MeleeWhiteDPS(st *State, tgt Target) float64 {
-	haste := 1 + st.MeleeHastePct/100
-	if haste <= 0 {
-		haste = 1
-	}
-	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
 	// Feral Cat form: 1.0s white swings scaling with AP + Feral AP.
 	if st.ClassFile == "DRUID" && st.Spec == "feral" {
+		haste := 1 + st.MeleeHastePct/100
+		if haste <= 0 {
+			haste = 1
+		}
+		armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
 		skill := float64(st.Level * 5)
 		tbl := MeleeTableForever(tgt, skill, st.MeleeCrit, st.Expertise, false)
 		tbl.Miss = math.Max(0, tbl.Miss-st.MeleeHit)
@@ -310,70 +310,24 @@ func MeleeWhiteDPS(st *State, tgt Target) float64 {
 		}
 		return avg * mult * armor * haste
 	}
-	mh := st.MainHand
-	if mh.Speed <= 0 {
-		return 0
+	mhDmg, mhSec, ohDmg, ohSec := meleeSwingHits(st, tgt)
+	var dps float64
+	if mhSec > 0 {
+		dps += mhDmg / mhSec
 	}
-	dw := st.OffHand.Speed > 0
-	skill := mh.Skill
-	if skill <= 0 {
-		skill = float64(st.Level * 5)
-	}
-	swingDPS := func(w Weapon, offhand bool) float64 {
-		wSkill := w.Skill
-		if wSkill <= 0 {
-			wSkill = skill
-		}
-		exp := st.Expertise
-		hitBonus := st.MeleeHit
-		if offhand {
-			if st.OffhandExpertise > 0 {
-				exp = st.OffhandExpertise
-			}
-			hitBonus += st.OffhandHit
-		}
-		tbl := MeleeTableForever(tgt, wSkill, st.MeleeCrit, exp, dw)
-		tbl.Miss = math.Max(0, tbl.Miss-hitBonus)
-		hit := w.Avg() + EffectiveAP(st)/14.0*w.Speed
-		if offhand {
-			hit *= 0.5
-		}
-		normal := math.Max(0, 100-tbl.Miss-tbl.Dodge-tbl.Parry-tbl.Glancing-tbl.Block-tbl.Crit)
-		mult := normal/100 + (tbl.Glancing/100)*tbl.GlancePenalty + (tbl.Crit/100)*(1+WhiteCritBonus)
-		return (hit / (w.Speed / haste)) * mult * armor
-	}
-	dps := swingDPS(mh, false)
-	if dw {
-		dps += swingDPS(st.OffHand, true)
+	if ohSec > 0 {
+		dps += ohDmg / ohSec
 	}
 	return dps
 }
 
 // RangedAutoShotDPS returns expected Hunter Auto Shot DPS.
 func RangedAutoShotDPS(st *State, tgt Target) float64 {
-	w := st.Ranged
-	if w.Speed <= 0 {
+	dmg, sec := rangedAutoShotHit(st, tgt)
+	if sec <= 0 {
 		return 0
 	}
-	haste := 1 + st.RangedHastePct/100
-	if haste <= 0 {
-		haste = 1
-	}
-	skill := w.Skill
-	if skill <= 0 {
-		skill = float64(st.Level * 5)
-	}
-	miss := RangedMiss(skill, tgt.Defense) - st.MeleeHit
-	if miss < 0 {
-		miss = 0
-	}
-	crit := st.RangedCrit - (tgt.Defense-skill)*0.2
-	if crit < 0 {
-		crit = 0
-	}
-	hit := w.Avg() + st.RangedAttackPower/14.0*w.Speed
-	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
-	return (hit / (w.Speed / haste)) * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor
+	return dmg / sec
 }
 
 func rageConversion(level int) float64 {
@@ -454,13 +408,6 @@ func rangedAutoShotHit(st *State, tgt Target) (dmg, sec float64) {
 	hit := w.Avg() + st.RangedAttackPower/14.0*w.Speed
 	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
 	return hit * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor, w.Speed / haste
-}
-
-func hunterPetDPS(st *State) float64 {
-	if st.PetDPS > 0 {
-		return st.PetDPS
-	}
-	return float64(st.Level)*1.1 + st.RangedAttackPower*0.08
 }
 
 // passiveSources computes passive DPS from auto-attacks, auto-shots, and pets.

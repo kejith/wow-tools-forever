@@ -3,25 +3,41 @@ package run
 import (
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/kejith/wow-tools-forever/sim/engine"
 )
 
-func realCacheDir(t *testing.T) string {
+func realCacheBuild(t *testing.T) (string, string) {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "scripts", "cache"))
-	if err != nil {
-		t.Fatal(err)
+	dir := os.Getenv("WOW_TOOLS_CACHE")
+	if dir == "" {
+		var err error
+		dir, err = filepath.Abs(filepath.Join("..", "..", "scripts", "cache"))
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "SpellEffect-1.60.1.71037.csv")); err != nil {
-		t.Skip("Forever DB2 cache not present")
+	matches, _ := filepath.Glob(filepath.Join(dir, "SpellEffect-*.csv"))
+	sort.Strings(matches)
+	for i := len(matches) - 1; i >= 0; i-- {
+		base := filepath.Base(matches[i])
+		build := strings.TrimSuffix(strings.TrimPrefix(base, "SpellEffect-"), ".csv")
+		if build == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, "SpellName-"+build+"-enUS.csv")); err == nil {
+			return dir, build
+		}
 	}
-	return dir
+	t.Skip("Forever DB2 cache not present")
+	return "", ""
 }
 
 func TestPhase2CastersAndHealers(t *testing.T) {
-	cache := realCacheDir(t)
+	cache, build := realCacheBuild(t)
 	baseStats := Stats{
 		SpellDamage: map[string]float64{"fire": 250, "frost": 250, "arcane": 250, "nature": 250, "holy": 250, "shadow": 250},
 		SpellCrit:   map[string]float64{"fire": 15, "frost": 15, "arcane": 15, "nature": 15, "holy": 15, "shadow": 15},
@@ -61,7 +77,7 @@ func TestPhase2CastersAndHealers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			in := Input{
 				CacheDir:    cache,
-				Build:       "1.60.1.71037",
+				Build:       build,
 				Locale:      "enUS",
 				Character:   Character{ClassFile: tc.classFile, Level: 60, SpecOverride: tc.spec, Stats: baseStats, Talents: tc.talents},
 				Fight:       engine.Fight{Seconds: 90, TargetDelta: 2},
