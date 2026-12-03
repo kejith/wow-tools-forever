@@ -1,12 +1,16 @@
 // Page "Upgrades": two tabs — "AH upgrades" (auction house & owned gear against equipped gear)
 // and "BiS list" (top N best-in-slot items per equipment slot, filterable by source category & level).
-import { api, content, ensureConsumablePrefs, isCurrentRender, loadStatus, nextRenderToken, saveView, setTabs, state } from '../core.js';
+import {
+  api, content, emptyShoppingLists, ensureConsumablePrefs, ensureShoppingLists,
+  formatShoppingSendNotice, hydrateIcons, isCurrentRender, loadStatus, nextRenderToken,
+  saveView, setTabs, shoppingConfigFor, state,
+} from '../core.js';
 import { t } from '../i18n.js';
 import { BIS_SOURCE_DEFS, emptyFilters } from './upgrades/shared.js';
-import { renderAHTab } from './upgrades/ah.js';
+import { autoUpgradeShopItems, effectiveUpgradeShopItems, renderAHTab } from './upgrades/ah.js';
 import { renderBiSTab } from './upgrades/bis.js';
 
-export async function renderUpgrades(token = nextRenderToken()) {
+export async function renderUpgrades(token = nextRenderToken(), opts = {}) {
   if (!state.status) await loadStatus();
   if (!isCurrentRender(token)) return;
   if (!state.itemFilters) {
@@ -18,6 +22,8 @@ export async function renderUpgrades(token = nextRenderToken()) {
     if (!isCurrentRender(token)) return;
   }
   await ensureConsumablePrefs();
+  if (!isCurrentRender(token)) return;
+  await ensureShoppingLists();
   if (!isCurrentRender(token)) return;
   const o = state.upgrades;
   const activeTab = o.tab === 'bis' ? 'bis' : 'ah';
@@ -32,12 +38,66 @@ export async function renderUpgrades(token = nextRenderToken()) {
   if (activeTab === 'bis') {
     await renderBiSTab(o, token, renderUpgrades);
   } else {
-    await renderAHTab(o, token, renderUpgrades);
+    await renderAHTab(o, token, renderUpgrades, opts);
   }
+  if (isCurrentRender(token)) hydrateIcons();
 }
 
-content.addEventListener('click', (e) => {
+content.addEventListener('change', async (e) => {
   if (state.page !== 'upgrades') return;
+  const chk = e.target.closest('input[data-shop-toggle="upgrades"]');
+  if (!chk) return;
+  const char = state.char;
+  const id = Number(chk.dataset.itemId);
+  if (!char || !(id > 0)) return;
+  const items = effectiveUpgradeShopItems(char);
+  if (chk.checked) items[id] = 1;
+  else delete items[id];
+  delete state.shoppingNotice[`${char}:upgrades`];
+  state.shoppingLists = (await api.setShoppingList(char, 'upgrades', items)) || emptyShoppingLists();
+  await renderUpgrades(nextRenderToken(), { preserveScroll: true });
+});
+
+content.addEventListener('click', async (e) => {
+  if (state.page !== 'upgrades') return;
+  const resetShop = e.target.closest('[data-reset-shopping="upgrades"]');
+  if (resetShop) {
+    e.preventDefault();
+    const char = state.char;
+    if (char) {
+      delete state.shoppingNotice[`${char}:upgrades`];
+      state.shoppingLists = (await api.resetShoppingList(char, 'upgrades')) || emptyShoppingLists();
+      await renderUpgrades(nextRenderToken(), { preserveScroll: true });
+    }
+    return;
+  }
+  const clearShop = e.target.closest('[data-clear-shopping="upgrades"]');
+  if (clearShop) {
+    e.preventDefault();
+    const char = state.char;
+    if (char) {
+      delete state.shoppingNotice[`${char}:upgrades`];
+      state.shoppingLists = (await api.setShoppingList(char, 'upgrades', {})) || emptyShoppingLists();
+      await renderUpgrades(nextRenderToken(), { preserveScroll: true });
+    }
+    return;
+  }
+  const sendShop = e.target.closest('[data-send-shopping="upgrades"]');
+  if (sendShop) {
+    e.preventDefault();
+    const char = state.char;
+    if (!char) return;
+    sendShop.disabled = true;
+    const cfg = shoppingConfigFor(char, 'upgrades');
+    const useCustom = cfg.mode === 'custom' || Boolean(state.upgrades.maxPrice);
+    const items = cfg.mode === 'custom' ? cfg.items : autoUpgradeShopItems(char);
+    const res = await api.sendShoppingList(char, 'upgrades', useCustom ? 'custom' : 'auto', useCustom ? items : {});
+    if (res?.gameData) state.ingame = res.gameData;
+    if (res?.shoppingLists) state.shoppingLists = res.shoppingLists;
+    state.shoppingNotice[`${char}:upgrades`] = formatShoppingSendNotice(res?.gameData);
+    await renderUpgrades(nextRenderToken(), { preserveScroll: true });
+    return;
+  }
   const exclBtn = e.target.closest('[data-exclude-item]');
   if (exclBtn) {
     e.preventDefault();

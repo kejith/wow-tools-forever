@@ -156,9 +156,84 @@ func owned(item any) string {
 	return ""
 }
 
+// ShoppingListConfig is a user-configured shopping list for one character and list ("consumables" or "upgrades").
+type ShoppingListConfig struct {
+	Mode    string        `json:"mode"`            // "auto" or "custom"
+	Items   map[int64]int `json:"items,omitempty"` // itemID -> target quantity (>= 1)
+	Updated int64         `json:"updated"`         // unix seconds of last modification
+}
+
+// itemMeta holds fallback name/quality/price for custom shopping list items not present in the computed rows.
+type itemMeta struct {
+	Name    string
+	Quality int64
+	Price   any
+	Info    string
+}
+
+type itemLookupFunc func(id int64) (itemMeta, bool)
+
+func shopConfigObj(cfg *ShoppingListConfig) *pyjson.Obj {
+	if cfg == nil || (cfg.Mode != "custom" && cfg.Updated <= 0) {
+		return nil
+	}
+	mode := cfg.Mode
+	if mode != "custom" {
+		mode = "auto"
+	}
+	out := pyjson.New("mode", mode)
+	if cfg.Updated > 0 {
+		out.Set("updated", cfg.Updated)
+	}
+	if mode == "custom" {
+		itemsDict := newIntDict()
+		ids := make([]int64, 0, len(cfg.Items))
+		for id, qty := range cfg.Items {
+			if id > 0 && qty > 0 {
+				ids = append(ids, id)
+			}
+		}
+		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+		for _, id := range ids {
+			itemsDict.set(id, int64(cfg.Items[id]))
+		}
+		out.Set("items", itemsDict)
+	}
+	return out
+}
+
+func sortedShopIDs(items map[int64]int) []int64 {
+	ids := make([]int64, 0, len(items))
+	for id, qty := range items {
+		if id > 0 && qty > 0 {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
+}
+
 // upgradeList is the AH upgrades: the package for the budget (the shopping list), then the candidates per
 // slot. With the combat engine the gains are DPS or HPS, with the weight scale points.
 func upgradeList(r any, tips *intDict) *pyjson.Obj {
+	return upgradeListWithShop(r, tips, nil, nil)
+}
+
+func upgradeListWithShop(r any, tips *intDict, shopCfg *ShoppingListConfig, lookup itemLookupFunc) *pyjson.Obj {
+	customShop := shopCfg != nil && shopCfg.Mode == "custom"
+	seenInList := map[int64]bool{}
+	seenShop := map[int64]bool{}
+	shopFor := func(id int64, autoShop bool) bool {
+		if !customShop {
+			return autoShop
+		}
+		if shopCfg.Items[id] > 0 && !seenShop[id] {
+			seenShop[id] = true
+			return true
+		}
+		return false
+	}
+
 	eng := get(r, "engine")
 	healer := truthy(eng) && isStr(get(eng, "metric"), "hps")
 	var sections []any
@@ -170,9 +245,11 @@ func upgradeList(r any, tips *intDict) *pyjson.Obj {
 	if len(bought) > 0 {
 		var rows []any
 		for _, it := range items(get(pkg, "items")) {
-			rows = append(rows, row(get(it, "id"), get(it, "name"), rowOpts{quality: get(it, "quality"),
+			id := toInt(get(it, "id"))
+			seenInList[id] = true
+			rows = append(rows, row(id, get(it, "name"), rowOpts{quality: get(it, "quality"),
 				info:  clean(get(it, "slotName")) + " " + dec(get(it, "gain"), true) + owned(it),
-				price: get(it, "price"), shop: truthy(get(it, "price"))}))
+				price: get(it, "price"), shop: shopFor(id, truthy(get(it, "price")))}))
 		}
 		gain, m := dec(or0(get(pkg, "gain")), true), coin(get(pkg, "cost"))
 		var note string
@@ -190,12 +267,15 @@ func upgradeList(r any, tips *intDict) *pyjson.Obj {
 		var rows []any
 		rank := 0
 		for _, c := range items(get(s, "candidates")) {
+			id := toInt(get(c, "id"))
+			seenInList[id] = true
 			later := ""
 			if truthy(get(c, "soon")) {
 				later = " · " + i18n.T("from level {level}", "level", get(c, "reqLevel"))
 			}
-			rows = append(rows, row(get(c, "id"), get(c, "name"), rowOpts{quality: get(c, "quality"),
-				info: dec(get(c, "gain"), true) + later + owned(c), price: get(c, "price")}))
+			rows = append(rows, row(id, get(c, "name"), rowOpts{quality: get(c, "quality"),
+				info: dec(get(c, "gain"), true) + later + owned(c), price: get(c, "price"),
+				shop: shopFor(id, false)}))
 			slot, gain, m := clean(get(s, "slotName")), dec(get(c, "gain"), true), coin(get(c, "price"))
 			if truthy(get(c, "price")) {
 				rank++ // the rank among what the auction house has
@@ -225,9 +305,9 @@ func upgradeList(r any, tips *intDict) *pyjson.Obj {
 				tip = i18n.T("Upgrade for {slot}: {gain} points, no. {rank} in the AH scan ({m})",
 					"slot", slot, "gain", gain, "rank", rank, "m", m)
 			}
-			addTip(tips, get(c, "id"), tip)
-			if bought[toInt(get(c, "id"))] {
-				addTip(tips, get(c, "id"), i18n.T("Part of the best package for your budget"))
+			addTip(tips, id, tip)
+			if bought[id] {
+				addTip(tips, id, i18n.T("Part of the best package for your budget"))
 			}
 		}
 		if len(rows) > 0 {
@@ -241,12 +321,34 @@ func upgradeList(r any, tips *intDict) *pyjson.Obj {
 	}
 	var review []any
 	for _, c := range items(get(r, "review")) {
-		review = append(review, row(get(c, "id"), get(c, "name"), rowOpts{quality: get(c, "quality"),
-			info: clean(get(c, "slot")), price: get(c, "price")}))
+		id := toInt(get(c, "id"))
+		seenInList[id] = true
+		review = append(review, row(id, get(c, "name"), rowOpts{quality: get(c, "quality"),
+			info: clean(get(c, "slot")), price: get(c, "price"), shop: shopFor(id, false)}))
 	}
 	if len(review) > 0 {
 		sections = append(sections, section(i18n.T("With a special effect"), i18n.T("the scale cannot rate these"),
 			review))
+	}
+	if customShop {
+		var extra []any
+		for _, id := range sortedShopIDs(shopCfg.Items) {
+			if seenInList[id] {
+				continue
+			}
+			meta := itemMeta{Name: fmt.Sprintf("Item #%d", id), Quality: 1}
+			if lookup != nil {
+				if m, ok := lookup(id); ok {
+					meta = m
+				}
+			}
+			seenShop[id] = true
+			extra = append(extra, row(id, meta.Name, rowOpts{quality: meta.Quality, info: meta.Info,
+				price: meta.Price, shop: true}))
+		}
+		if len(extra) > 0 {
+			sections = append(sections, section(i18n.T("Selected for shopping list"), "", extra))
+		}
 	}
 	if len(sections) == 0 {
 		return nil
@@ -266,7 +368,11 @@ func upgradeList(r any, tips *intDict) *pyjson.Obj {
 		note = i18n.T("Budget {m} · scale: {profile}", "m", coin(get(r, "budget")),
 			"profile", clean(get(r, "profileLabel")))
 	}
-	return pyjson.New("key", "upgrades", "title", i18n.T("AH upgrades"), "note", note, "sections", sections)
+	out := pyjson.New("key", "upgrades", "title", i18n.T("AH upgrades"), "note", note, "sections", sections)
+	if sc := shopConfigObj(shopCfg); sc != nil {
+		out.Set("shopConfig", sc)
+	}
+	return out
 }
 
 // have marks a row the character does not need to buy.
@@ -523,10 +629,82 @@ func subtract(a, b any) float64 {
 	return d
 }
 
-// consumableList is the consumables per category; "best now" items from the AH you do not carry are the
-// shopping list.
+// consumableList is the consumables per category (plus fight set when computed by the combat engine);
+// in auto mode the fight set and "best now" AH items you do not carry are the shopping list.
 func consumableList(r any, tips *intDict) *pyjson.Obj {
+	return consumableListWithShop(r, tips, nil, nil)
+}
+
+func consumableListWithShop(r any, tips *intDict, shopCfg *ShoppingListConfig, lookup itemLookupFunc) *pyjson.Obj {
+	customShop := shopCfg != nil && shopCfg.Mode == "custom"
+	seenInList := map[int64]bool{}
+	seenShop := map[int64]bool{}
+	shopFor := func(id int64, autoShop bool) (bool, any) {
+		if !customShop {
+			if autoShop && !seenShop[id] {
+				seenShop[id] = true
+				return true, nil
+			}
+			return false, nil
+		}
+		qty := shopCfg.Items[id]
+		if qty > 0 && !seenShop[id] {
+			seenShop[id] = true
+			if qty > 1 {
+				return true, int64(qty)
+			}
+			return true, nil
+		}
+		return false, nil
+	}
+
 	var sections []any
+	plans := items(get(r, "plans"))
+	hasPlans := len(plans) > 0
+	// Index all plan kind items so custom shopping list items from "By kind" can be resolved with full details.
+	planItems := map[int64]any{}
+	for _, p := range plans {
+		for _, k := range items(get(p, "kinds")) {
+			for _, x := range items(get(k, "items")) {
+				id := toInt(get(x, "id"))
+				if id > 0 && planItems[id] == nil {
+					planItems[id] = x
+				}
+			}
+		}
+		var rows []any
+		for _, x := range items(get(p, "chosen")) {
+			id := toInt(get(x, "id"))
+			if id <= 0 {
+				continue
+			}
+			seenInList[id] = true
+			planItems[id] = x
+			info := clean(get(x, "effect"))
+			if truthy(get(x, "duration")) {
+				info += " (" + clean(get(x, "duration")) + ")"
+			}
+			if truthy(get(x, "owned")) {
+				info = i18n.T("{n} in bags", "n", get(x, "owned")) + " · " + info
+			}
+			autoShop := !truthy(get(x, "active")) && (isStr(get(x, "source"), "ah") || truthy(get(x, "price")))
+			shop, count := shopFor(id, autoShop)
+			rows = append(rows, row(id, get(x, "name"), rowOpts{quality: get(x, "quality"), count: count,
+				info: info, price: get(x, "price"), shop: shop}))
+		}
+		if len(rows) > 0 {
+			secTitle := i18n.T("Fight set")
+			if len(plans) > 1 && truthy(get(p, "title")) {
+				secTitle = i18n.T("Fight set: {title}", "title", clean(get(p, "title")))
+			}
+			secNote := ""
+			if truthy(get(p, "gain")) && truthy(get(p, "unit")) {
+				secNote = dec(get(p, "gain"), true) + " " + clean(get(p, "unit"))
+			}
+			sections = append(sections, section(secTitle, secNote, rows))
+		}
+	}
+
 	type group struct {
 		g    any
 		buff bool
@@ -547,6 +725,8 @@ func consumableList(r any, tips *intDict) *pyjson.Obj {
 			if !truthy(get(x, "available")) && !truthy(get(x, "price")) {
 				continue
 			}
+			id := toInt(get(x, "id"))
+			seenInList[id] = true
 			info := clean(get(x, "effect"))
 			if truthy(get(x, "duration")) && gr.buff { // food and bandages name their time in the effect
 				info += " (" + clean(get(x, "duration")) + ")"
@@ -554,11 +734,14 @@ func consumableList(r any, tips *intDict) *pyjson.Obj {
 			if truthy(get(x, "owned")) {
 				info = i18n.T("{n} in bags", "n", get(x, "owned")) + " · " + info
 			}
-			rows = append(rows, row(get(x, "id"), get(x, "name"), rowOpts{quality: get(x, "quality"), info: info,
-				price: get(x, "price"),
-				shop:  truthy(get(x, "best")) && isStr(get(x, "source"), "ah") && !truthy(get(x, "owned"))}))
+			// When fight plans are present, auto shopping list takes fight-set buffs instead of generic buff groups,
+			// while still including best restoring items (potions/food/drink/bandages).
+			autoShop := (!gr.buff || !hasPlans) && truthy(get(x, "best")) && isStr(get(x, "source"), "ah") && !truthy(get(x, "owned"))
+			shop, count := shopFor(id, autoShop)
+			rows = append(rows, row(id, get(x, "name"), rowOpts{quality: get(x, "quality"), count: count,
+				info: info, price: get(x, "price"), shop: shop}))
 			if truthy(get(x, "best")) {
-				addTip(tips, get(x, "id"), i18n.T("Best now ({category}): {effect}", "category", clean(get(g, "label")),
+				addTip(tips, id, i18n.T("Best now ({category}): {effect}", "category", clean(get(g, "label")),
 					"effect", clean(get(x, "effect"))))
 			}
 		}
@@ -566,11 +749,51 @@ func consumableList(r any, tips *intDict) *pyjson.Obj {
 			sections = append(sections, section(get(g, "label"), "", rows))
 		}
 	}
+	if customShop {
+		var extra []any
+		for _, id := range sortedShopIDs(shopCfg.Items) {
+			if seenInList[id] {
+				continue
+			}
+			qty := shopCfg.Items[id]
+			var count any
+			if qty > 1 {
+				count = int64(qty)
+			}
+			if x := planItems[id]; x != nil {
+				info := clean(get(x, "effect"))
+				if truthy(get(x, "duration")) {
+					info += " (" + clean(get(x, "duration")) + ")"
+				}
+				if truthy(get(x, "owned")) {
+					info = i18n.T("{n} in bags", "n", get(x, "owned")) + " · " + info
+				}
+				extra = append(extra, row(id, get(x, "name"), rowOpts{quality: get(x, "quality"), count: count,
+					info: info, price: get(x, "price"), shop: true}))
+				continue
+			}
+			meta := itemMeta{Name: fmt.Sprintf("Item #%d", id), Quality: 1}
+			if lookup != nil {
+				if m, ok := lookup(id); ok {
+					meta = m
+				}
+			}
+			extra = append(extra, row(id, meta.Name, rowOpts{quality: meta.Quality, count: count,
+				info: meta.Info, price: meta.Price, shop: true}))
+		}
+		if len(extra) > 0 {
+			sections = append(sections, section(i18n.T("Selected for shopping list"), "", extra))
+		}
+	}
 	if len(sections) == 0 {
 		return nil
 	}
-	return pyjson.New("key", "consumables", "title", i18n.T("Consumables"),
+	out := pyjson.New("key", "consumables", "title", i18n.T("Consumables"),
 		"note", i18n.T("Level {n}", "n", get(r, "level")), "sections", sections)
+	if sc := shopConfigObj(shopCfg); sc != nil {
+		out.Set("shopConfig", sc)
+	}
+	return out
 }
 
 // neg is -v, an int staying an int.

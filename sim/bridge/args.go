@@ -118,10 +118,12 @@ type Args struct {
 	Consumables        bool
 	Set                string             // consumables: which set a plan holds, "best", "value", or "custom"
 	Budget             float64            // consumables --set value: gold per hour of fighting, 0 = no limit
-	ExcludeConsumables []int64            // consumables: item IDs excluded from the optimal set
-	SelectConsumables  []int64            // consumables --set custom: item IDs toggled on
-	CustomConsumables  map[string][]int64 // per-metric custom consumable selections (metric -> item IDs)
-	Profession        string
+	ExcludeConsumables   []int64            // consumables: item IDs excluded from the optimal set
+	SelectConsumables    []int64            // consumables --set custom: item IDs toggled on
+	CustomConsumables    map[string][]int64 // per-metric custom consumable selections (metric -> item IDs)
+	ConsumableSelections string             // ingame: JSON map[charKey]map[metric][]int64
+	ShoppingLists        string             // ingame: JSON map[charKey]map[listKey]ShoppingListConfig
+	Profession           string
 	IDs               string
 	Write             bool
 	File              string
@@ -193,6 +195,8 @@ func ParseArgs(argv []string) (*Args, error) {
 	fs.Var((*int64ListFlag)(&a.ExcludeConsumables), "exclude-consumable", "")
 	fs.Var((*int64ListFlag)(&a.SelectConsumables), "select-consumable", "")
 	fs.Var((*customConsumablesFlag)(&a.CustomConsumables), "custom-consumables", "")
+	fs.StringVar(&a.ConsumableSelections, "consumable-selections", "", "")
+	fs.StringVar(&a.ShoppingLists, "shopping-lists", "", "")
 	fs.StringVar(&a.Profession, "profession", "", "")
 	fs.StringVar(&a.IDs, "ids", "", "")
 	fs.BoolVar(&a.Write, "write", false, "")

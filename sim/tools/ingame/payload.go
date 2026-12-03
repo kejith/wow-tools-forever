@@ -37,7 +37,62 @@ const (
 
 // Options configures ingame payload generation.
 type Options struct {
-	Filter *upgrades.Filter
+	Filter               *upgrades.Filter
+	ExcludeConsumables   []int64
+	ConsumableSelections map[string]map[string][]int64            // charKey -> metric -> itemIDs
+	ShoppingLists        map[string]map[string]ShoppingListConfig // charKey -> listKey ("consumables"|"upgrades") -> config
+}
+
+func (o Options) shoppingFor(folder, name, listKey string) *ShoppingListConfig {
+	if len(o.ShoppingLists) == 0 {
+		return nil
+	}
+	for _, k := range []string{folder, name} {
+		if k == "" {
+			continue
+		}
+		if perList, ok := o.ShoppingLists[k]; ok {
+			if cfg, exists := perList[listKey]; exists {
+				c := cfg
+				return &c
+			}
+		}
+	}
+	return nil
+}
+
+func (o Options) consumableSetFor(folder, name string) (consumables.Set, bool) {
+	var set consumables.Set
+	custom := false
+	if len(o.ExcludeConsumables) > 0 {
+		set.Exclude = make(map[int64]bool, len(o.ExcludeConsumables))
+		for _, id := range o.ExcludeConsumables {
+			if id > 0 {
+				set.Exclude[id] = true
+			}
+		}
+		custom = len(set.Exclude) > 0
+	}
+	for _, k := range []string{folder, name} {
+		if k == "" {
+			continue
+		}
+		if perMetric, ok := o.ConsumableSelections[k]; ok && len(perMetric) > 0 {
+			set.CustomByMetric = make(map[string]map[int64]bool, len(perMetric))
+			for metric, ids := range perMetric {
+				m := make(map[int64]bool, len(ids))
+				for _, id := range ids {
+					if id > 0 {
+						m[id] = true
+					}
+				}
+				set.CustomByMetric[metric] = m
+			}
+			custom = true
+			break
+		}
+	}
+	return set, custom
 }
 
 // The four calculations, as ingame.py calls them; the tests replace them with hand-made results.
@@ -56,7 +111,10 @@ var (
 		return recipes.Compute(wow, folder, "", 0, prices)
 	}
 	computeConsumables = func(wow, folder string) (any, error) {
-		return consumables.Compute(wow, folder, 3, false, "off", 60, -1, nil, consumables.Set{})
+		return computeConsumablesWithSet(wow, folder, consumables.Set{})
+	}
+	computeConsumablesWithSet = func(wow, folder string, set consumables.Set) (any, error) {
+		return consumables.Compute(wow, folder, 5, false, "auto", 60, -1, nil, set)
 	}
 	loadPrices = writs.LoadPrices
 )
@@ -157,6 +215,61 @@ func characterData(wow, path string, prices *sv.Table, o Options) (name string, 
 			}
 		}
 	}
+	n, _ := get(who, "name").(string)
+	priceOf := func(id int64) any {
+		if prices == nil {
+			return nil
+		}
+		if entry := prices.Tab(strconv.FormatInt(id, 10)); entry != nil {
+			if m := entry.Get("m"); truthy(m) {
+				return m
+			}
+		}
+		return nil
+	}
+	upgradeShop := o.shoppingFor(folder, n, "upgrades")
+	consumableShop := o.shoppingFor(folder, n, "consumables")
+	locale := i18n.ClientLocale(wow)
+	if locale == "" {
+		locale = defaultLoc
+	}
+	extraLookup := func(isConsumable bool, cfg *ShoppingListConfig) itemLookupFunc {
+		if cfg == nil || cfg.Mode != "custom" || len(cfg.Items) == 0 {
+			return nil
+		}
+		var exported map[int64]upgrades.ExportedItemSummary
+		var exportedLoaded bool
+		var cat *consumables.Catalog
+		var catLoaded bool
+		return func(id int64) (itemMeta, bool) {
+			meta := itemMeta{Quality: 1, Price: priceOf(id)}
+			if isConsumable {
+				if !catLoaded {
+					catLoaded = true
+					cat = consumables.LoadCachedCatalog("", locale)
+				}
+				if cat != nil {
+					if it, ok := cat.Items.Get(strconv.Itoa(int(id))); ok && it != nil && it.Name != "" {
+						meta.Name = it.Name
+						if it.Quality >= 0 {
+							meta.Quality = it.Quality
+						}
+						return meta, true
+					}
+				}
+			}
+			if !exportedLoaded {
+				exportedLoaded = true
+				exported = upgrades.LookupExportedItemNames(wow, sortedShopIDs(cfg.Items))
+			}
+			if sum, ok := exported[id]; ok && sum.Name != "" {
+				meta.Name = sum.Name
+				meta.Quality = int64(sum.Quality)
+				return meta, true
+			}
+			return meta, false
+		}
+	}
 	classFile, _ := get(who, "classFile").(string)
 	if enginebundle.Supported(classFile) {
 		part("upgrades", func() ([]*pyjson.Obj, error) {
@@ -172,7 +285,7 @@ func characterData(wow, path string, prices *sv.Table, o Options) (name string, 
 			if err != nil {
 				return nil, err
 			}
-			return []*pyjson.Obj{upgradeList(r, out.Tips)}, nil
+			return []*pyjson.Obj{upgradeListWithShop(r, out.Tips, upgradeShop, extraLookup(false, upgradeShop))}, nil
 		})
 	}
 	part("writs", func() ([]*pyjson.Obj, error) {
@@ -190,16 +303,23 @@ func characterData(wow, path string, prices *sv.Table, o Options) (name string, 
 		return []*pyjson.Obj{recipeList(r, out.Tips, out.Vendor)}, nil
 	})
 	part("consumables", func() ([]*pyjson.Obj, error) {
-		r, err := computeConsumables(wow, folder)
+		var (
+			r   any
+			err error
+		)
+		if set, custom := o.consumableSetFor(folder, n); custom {
+			r, err = computeConsumablesWithSet(wow, folder, set)
+		} else {
+			r, err = computeConsumables(wow, folder)
+		}
 		if err != nil {
 			return nil, err
 		}
-		return []*pyjson.Obj{consumableList(r, out.Tips)}, nil
+		return []*pyjson.Obj{consumableListWithShop(r, out.Tips, consumableShop, extraLookup(true, consumableShop))}, nil
 	})
 	if len(errs.Keys()) > 0 {
 		out.Errors = errs
 	}
-	n, _ := get(who, "name").(string)
 	return n, out
 }
 
@@ -581,6 +701,97 @@ func savedTime(wow string) any {
 		}
 	}
 	return best
+}
+
+// ReadAddonShoppingLists reads WoWToolsForever_Account.shopping from all account SavedVariables files
+// and returns the newest shopping list config per character and list ("consumables" or "upgrades").
+func ReadAddonShoppingLists(wow string) map[string]map[string]ShoppingListConfig {
+	out := map[string]map[string]ShoppingListConfig{}
+	if wow == "" {
+		return out
+	}
+	for _, path := range game.AccountFiles(wow, "WoWToolsForever.lua") {
+		account, err := sv.LoadTable(path, "WoWToolsForever_Account")
+		if err != nil || account == nil {
+			continue
+		}
+		shopTab := account.Tab("shopping")
+		if shopTab == nil {
+			continue
+		}
+		for _, rawChar := range shopTab.Keys() {
+			charName, ok := rawChar.(string)
+			if !ok {
+				continue
+			}
+			ch := strings.TrimSpace(charName)
+			if ch == "" {
+				continue
+			}
+			perChar := shopTab.Tab(charName)
+			if perChar == nil {
+				continue
+			}
+			for _, lk := range []string{"consumables", "upgrades"} {
+				entry := perChar.Tab(lk)
+				if entry == nil {
+					continue
+				}
+				updNum, ok := sv.Num(entry.Get("updated"))
+				if !ok || updNum <= 0 {
+					continue
+				}
+				updated := int64(updNum)
+				mode, _ := entry.Get("mode").(string)
+				if mode != "custom" {
+					mode = "auto"
+				}
+				var items map[int64]int
+				if mode == "custom" {
+					items = map[int64]int{}
+					if itemsTab := entry.Tab("items"); itemsTab != nil {
+						for _, rawKey := range itemsTab.Keys() {
+							var id int64
+							switch k := rawKey.(type) {
+							case int64:
+								id = k
+							case int:
+								id = int64(k)
+							case float64:
+								id = int64(k)
+							case string:
+								if parsed, err := strconv.ParseInt(strings.TrimSpace(k), 10, 64); err == nil {
+									id = parsed
+								}
+							}
+							if id <= 0 {
+								continue
+							}
+							if qn, ok := sv.Num(itemsTab.Get(rawKey)); ok && qn > 0 {
+								qty := int(math.Floor(qn + 0.5))
+								if lk == "upgrades" {
+									qty = 1
+								} else if qty > 999 {
+									qty = 999
+								}
+								if qty > 0 {
+									items[id] = qty
+								}
+							}
+						}
+					}
+				}
+				cfg := ShoppingListConfig{Mode: mode, Items: items, Updated: updated}
+				if out[ch] == nil {
+					out[ch] = map[string]ShoppingListConfig{}
+				}
+				if prev, exists := out[ch][lk]; !exists || cfg.Updated > prev.Updated {
+					out[ch][lk] = cfg
+				}
+			}
+		}
+	}
+	return out
 }
 
 // loadedState is what the game had loaded when it last saved: WoWToolsForever_Account.appData.

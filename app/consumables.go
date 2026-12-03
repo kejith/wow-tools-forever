@@ -208,6 +208,9 @@ func (a *App) ExcludeConsumable(itemID int) ConsumablePrefs {
 		a.saveSettingsLocked()
 	}
 	a.mu.Unlock()
+	if changed {
+		a.notifyFiltersChanged()
+	}
 	return a.GetConsumablePrefs()
 }
 
@@ -232,6 +235,9 @@ func (a *App) IncludeConsumable(itemID int) ConsumablePrefs {
 		a.saveSettingsLocked()
 	}
 	a.mu.Unlock()
+	if changed {
+		a.notifyFiltersChanged()
+	}
 	return a.GetConsumablePrefs()
 }
 
@@ -239,11 +245,15 @@ func (a *App) IncludeConsumable(itemID int) ConsumablePrefs {
 func (a *App) ResetExcludedConsumables() ConsumablePrefs {
 	a.mu.Lock()
 	ids := a.excludedConsumableIDsLocked()
-	if len(ids) > 0 {
+	changed := len(ids) > 0
+	if changed {
 		a.settings["excludedConsumableIds"] = []int{}
 		a.saveSettingsLocked()
 	}
 	a.mu.Unlock()
+	if changed {
+		a.notifyFiltersChanged()
+	}
 	return a.GetConsumablePrefs()
 }
 
@@ -265,6 +275,7 @@ func (a *App) SetConsumableSelection(charKey, metric string, itemIDs []int) Cons
 	a.settings["consumableSelections"] = sels
 	a.saveSettingsLocked()
 	a.mu.Unlock()
+	a.notifyFiltersChanged()
 	return a.GetConsumablePrefs()
 }
 
@@ -296,5 +307,8 @@ func (a *App) ClearConsumableSelection(charKey, metric string) ConsumablePrefs {
 		a.saveSettingsLocked()
 	}
 	a.mu.Unlock()
+	if changed {
+		a.notifyFiltersChanged()
+	}
 	return a.GetConsumablePrefs()
 }

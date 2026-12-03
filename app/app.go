@@ -267,6 +267,7 @@ func (a *App) autoUpdate() bool {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.importAddonShoppingLists()
 	a.startWatcher()
 	a.syncGameData(a.sendsToGame())
 	a.startUpdater()

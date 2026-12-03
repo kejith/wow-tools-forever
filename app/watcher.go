@@ -93,6 +93,7 @@ func (a *App) startWatcher() {
 					s.onAuctionatorChanged()
 				}
 			}
+			a.importAddonShoppingLists()
 			a.syncGameData(a.sendsToGame()) // new scan or snapshot: new lists for the game
 			if a.ctx != nil {
 				runtime.EventsEmit(a.ctx, "data-changed", map[string]string{"file": file})

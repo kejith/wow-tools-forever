@@ -45,6 +45,10 @@
     resetExcludedConsumables: () => call('ResetExcludedConsumables'),
     setConsumableSelection: (charKey, metric, itemIds) => call('SetConsumableSelection', String(charKey ?? ''), String(metric ?? ''), Array.isArray(itemIds) ? itemIds.map((n) => Number(n) || 0) : []),
     clearConsumableSelection: (charKey, metric) => call('ClearConsumableSelection', String(charKey ?? ''), String(metric ?? '')),
+    getShoppingLists: () => call('GetShoppingLists'),
+    setShoppingList: (charKey, listKey, items) => call('SetShoppingList', String(charKey ?? ''), String(listKey ?? ''), items ?? {}),
+    resetShoppingList: (charKey, listKey) => call('ResetShoppingList', String(charKey ?? ''), String(listKey ?? '')),
+    sendShoppingList: (charKey, listKey, mode, items) => call('SendShoppingList', String(charKey ?? ''), String(listKey ?? ''), String(mode ?? 'auto'), items ?? {}),
     onDataChanged: on('data-changed'),
   };
 })();

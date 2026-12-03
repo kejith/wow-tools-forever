@@ -104,48 +104,83 @@
     Rezept: Glitschhautmakrele  Gewinn 16c · bezahlt nach 30.9x herstellen  4s 95c
 
 [Verbrauchsgüter] Stufe 28
+  Kampf-Set: Heilung  +51,8 HPS
+   *Manatrank  7 in den Taschen · stellt 455–585 Mana wieder her  1s 76c
+   *Triagetee  19 in den Taschen · +22 Heilung (15 Min.)  14s 90c
+   *Geringes Klerikerelixier  1 in den Taschen · +20 Heilung (30 Min.)  19s 89c
+   *Schwaches Manaöl  3 in den Taschen · +5 Mana pro 5 Sek., +10 Heilung (30 Min.)  5s
+   *Rolle der Intelligenz II  +8 Intelligenz (30 Min.)  1s 19c
+   *Elixier der geringen Intelligenz  5 in den Taschen · +6 Intelligenz (30 Min.)  4s
+   *Geringes Magierblutelixier  1 in den Taschen · +6 Mana pro 5 Sek. (30 Min.)  7s 93c
+   *Elixier der geringen Willenskraft  1 in den Taschen · +6 Willenskraft (30 Min.)  5s 45c
+   *Rolle der Willenskraft II  +7 Willenskraft (30 Min.)  99c
+  Kampf-Set: Schaden  +16,2 DPS
+   *Geringes Arkanelixier  1 in den Taschen · +15 Zaubermacht (30 Min.)  8s 49c
+   *Salziger Meeresfrüchteeintopf  +14 Zaubermacht (15 Min.)  10s 97c
+   *Schwaches Zauberöl  +8 Zaubermacht, +8 Heilung (30 Min.)  2s 99c
+   *Trank des Zauberschlags  +16 Zaubermacht (30 Sek.)  8s
+    Rolle der Intelligenz II  +8 Intelligenz (30 Min.)  1s 19c
+    Elixier der geringen Intelligenz  5 in den Taschen · +6 Intelligenz (30 Min.)  4s
+    Elixier der geringen Willenskraft  1 in den Taschen · +6 Willenskraft (30 Min.)  5s 45c
   Heiltränke  
    *Großer verfärbter Heiltrank  stellt 975–1105 Gesundheit wieder her  6s 78c
     Verfärbter Heiltrank  stellt 600–680 Gesundheit wieder her  5s 4c
     Großer Heiltrank  stellt 455–585 Gesundheit wieder her  3s
+    Heiltrank  stellt 280–360 Gesundheit wieder her  1s
+    Geringer verfärbter Heiltrank  stellt 300–340 Gesundheit wieder her  1s 97c
   Manatränke  
    *Dunkelrune  stellt 900–1500 Mana wieder her  2g 2s 7c
     Manatrank  7 in den Taschen · stellt 455–585 Mana wieder her  1s 76c
     Geringer Manatrank  1 in den Taschen · stellt 280–360 Mana wieder her  36c
+    Schwacher Manatrank  stellt 140–180 Mana wieder her  14c
+    Schwacher Verjüngungstrank  stellt 90–150 Mana wieder her  15c
   Essen  
    *Blutbauchfisch  1392 Gesundheit in 30 Sek.  2s 75c
     Steinschuppenkabeljau  875 Gesundheit in 27 Sek.  10c
     Langzahniger Matschschnapper  552 Gesundheit in 24 Sek.  4c
+    Sengginwurzel  294 Gesundheit in 21 Sek.  6c
+    Glitschhautmakrele  244 Gesundheit in 21 Sek.  5c
   Getränke  
    *Verzaubertes Wasser  1345 Mana in 27 Sek.  1s 40c
     Triagetee  19 in den Taschen · 1345 Mana in 27 Sek.  14s 90c
     Blubberwasser  835 Mana in 24 Sek.  50c
+    Melonensaft  5 in den Taschen · 835 Mana in 24 Sek.  53c
+    Eiskalte Milch  437 Mana in 21 Sek.  23c
   Zaubermacht  
-   *Trank des Zauberschlags  +16 Zaubermacht (30 Sek.)  8s
+    Trank des Zauberschlags  +16 Zaubermacht (30 Sek.)  8s
     Geringes Arkanelixier  1 in den Taschen · +15 Zaubermacht (30 Min.)  8s 49c
     Salziger Meeresfrüchteeintopf  +14 Zaubermacht (15 Min.)  10s 97c
+    Geringer Trank des Zauberschlags  +11 Zaubermacht (30 Sek.)  3s 89c
   Heilung  
-   *Trank des Heilers  +31 Heilung (30 Sek.)  39s 99c
+    Trank des Heilers  +31 Heilung (30 Sek.)  39s 99c
     Triagetee  19 in den Taschen · +22 Heilung (15 Min.)  14s 90c
     Geringer Trank des Heilers  +20 Heilung (30 Sek.)  12s 97c
+    Geringes Klerikerelixier  1 in den Taschen · +20 Heilung (30 Min.)  19s 89c
+    Schwacher Trank des Heilers  +13 Heilung (30 Sek.)  38c
   Intelligenz  
-   *Gegrillter Bussardflügel  +10 Intelligenz (15 Min.)  4s 2c
+    Gegrillter Bussardflügel  +10 Intelligenz (15 Min.)  4s 2c
     Rolle der Intelligenz II  +8 Intelligenz (30 Min.)  1s 19c
     Elixier der geringen Intelligenz  5 in den Taschen · +6 Intelligenz (30 Min.)  4s
+    Gerösteter Raptor  +5 Intelligenz (15 Min.)  3s 5c
+    Rolle der Intelligenz  +4 Intelligenz (30 Min.)  88c
   Willenskraft  
-   *Verkalkter Smoothie  +10 Willenskraft (15 Min.)  11s 99c
+    Verkalkter Smoothie  +10 Willenskraft (15 Min.)  11s 99c
     Rolle der Willenskraft II  +7 Willenskraft (30 Min.)  99c
     Scharfe Muscheln nach Goblin-Art  +6 Ausdauer, +6 Willenskraft (15 Min.)  95c
+    Elixier der geringen Willenskraft  1 in den Taschen · +6 Willenskraft (30 Min.)  5s 45c
+    Mrrggl Smrrthle  +5 Willenskraft (15 Min.)  3s 61c
   Mana pro 5 Sek.  
     Geringes Magierblutelixier  1 in den Taschen · +6 Mana pro 5 Sek. (30 Min.)  7s 93c
     Schwaches Manaöl  3 in den Taschen · +5 Mana pro 5 Sek., +10 Heilung (30 Min.)  5s
     Schwaches Magierblutelixier  +3 Mana pro 5 Sek. (30 Min.)  7s 87c
   Ausdauer  
-   *Schwarzer Rumsey Rum  +15 Ausdauer (15 Min.)  5s 85c
+    Schwarzer Rumsey Rum  +15 Ausdauer (15 Min.)  5s 85c
     Riesenmuschelrisotto  +10 Ausdauer (15 Min.)  5s 15c
     Rolle der Ausdauer II  +8 Ausdauer (30 Min.)  3s 49c
+    Scharfe Muscheln nach Goblin-Art  +6 Ausdauer, +6 Willenskraft (15 Min.)  95c
+    Klarer Rumsey-Rum  +5 Ausdauer (15 Min.)  51c
   Maximale Gesundheit  
-   *Elixier der geringen Seelenstärke  +120 Maximale Gesundheit (1 Std.)  7s 47c
+    Elixier der geringen Seelenstärke  +120 Maximale Gesundheit (1 Std.)  7s 47c
     Elixier der schwachen Seelenstärke  +27 Maximale Gesundheit (1 Std.)  3s 26c
 
   233 items with a tooltip line, 60 vendor hints
@@ -310,46 +345,77 @@
     Rezept: Murlocflossensuppe  Gewinn 2s 36c · bezahlt nach 38.1x herstellen  89s 92c
 
 [Verbrauchsgüter] Stufe 53
+  Kampf-Set  +174,7 DPS
+   *Fläschchen mit oberster Macht  +150 Zaubermacht (2 Std.)  19g 75s 99c
+   *Elixier der Schattenmacht  +40 Schattenzaubermacht (30 Min.)  1g 34s
+   *Großes Arkanelixier  +35 Zaubermacht (1 Std.)  89s 19c
+   *Zauberöl  +24 Zaubermacht, +24 Heilung (30 Min.)  29s 97c
+   *Überragender Trank des Zauberschlags  +33 Zaubermacht (30 Sek.)  30s 46c
+   *Elixier der großen Intelligenz  3 in den Taschen · +25 Intelligenz (1 Std.)  12s 90c
+   *Dunkelrune  stellt 900–1500 Mana wieder her, kostet etwa 800 Gesundheit  2g 2s 7c
+   *Rolle der Intelligenz IV  +16 Intelligenz (30 Min.)  8s 84c
+   *Elixier der Feuermacht  +10 Feuerzaubermacht (30 Min.)  35c
   Heiltränke  
    *Überragender verfärbter Heiltrank  stellt 1500–1700 Gesundheit wieder her  35s 60c
     Erheblicher Verjüngungstrank  stellt 1440–1760 Gesundheit wieder her  73s 20c
     Erheblicher Heiltrank  4 in den Taschen · stellt 1050–1750 Gesundheit wieder her  28s 10c
+    Großer verfärbter Heiltrank  stellt 975–1105 Gesundheit wieder her  6s 78c
+    Überragender Heiltrank  stellt 700–900 Gesundheit wieder her  5s 2c
   Manatränke  
    *Erheblicher Manatrank  stellt 1350–2250 Mana wieder her  74s 95c
     Erheblicher Verjüngungstrank  stellt 1440–1760 Mana wieder her  73s 20c
     Überragender Manatrank  1 in den Taschen · stellt 900–1500 Mana wieder her  36s 99c
+    Studentenfutter  8 in den Taschen · stellt 675–1125 Mana wieder her  
+    Großer Manatrank  5 in den Taschen · stellt 700–900 Mana wieder her  5s 40c
   Essen  
    *Frittierte Kochbanane  2148 Gesundheit in 30 Sek.  2s 88c
+    Rotkiemenfilet  1392 Gesundheit in 30 Sek.  27c
+    Tüpfelgelbschwanz  5 in den Taschen · 1392 Gesundheit in 30 Sek.  81c
   Getränke  
    *Angereicherter Manakeks  4410 Mana in 30 Sek.  20s 99c
     Trichterwindentau  24 in den Taschen · 2934 Mana in 30 Sek.  5s
     Mondbeerensaft  1 in den Taschen · 1992 Mana in 30 Sek.  3s
+    Verzaubertes Wasser  1345 Mana in 27 Sek.  1s 40c
+    Golddorntee  3 in den Taschen · 1345 Mana in 27 Sek.  1s 58c
   Verbände  
    *Schwerer Runenstoffverband  2000 Gesundheit in 8 Sek.  11s 89c
     Runenstoffverband  5 in den Taschen · 1360 Gesundheit in 8 Sek.  5s 10c
+    Schwerer Magiestoffverband  1104 Gesundheit in 8 Sek.  6s
+    Magiestoffverband  800 Gesundheit in 8 Sek.  4s
   Zaubermacht  
-   *Fläschchen mit oberster Macht  +150 Zaubermacht (2 Std.)  19g 75s 99c
+    Fläschchen mit oberster Macht  +150 Zaubermacht (2 Std.)  19g 75s 99c
     Großes Arkanelixier  +35 Zaubermacht (1 Std.)  89s 19c
+    Überragender Trank des Zauberschlags  +33 Zaubermacht (30 Sek.)  30s 46c
+    Hummereintopf  +28 Zaubermacht (15 Min.)  7s 77c
   Schattenzaubermacht  
-   *Elixier der Schattenmacht  +40 Schattenzaubermacht (30 Min.)  1g 34s
+    Elixier der Schattenmacht  +40 Schattenzaubermacht (30 Min.)  1g 34s
   Feuerzaubermacht  
-   *Elixier der Feuermacht  +10 Feuerzaubermacht (30 Min.)  35c
+    Elixier der Feuermacht  +10 Feuerzaubermacht (30 Min.)  35c
   Intelligenz  
     Elixier der großen Intelligenz  3 in den Taschen · +25 Intelligenz (1 Std.)  12s 90c
     Langsam gegarter prähistorischer Raptor  +20 Intelligenz (15 Min.)  24s 98c
+    Elixier der Weisen  +18 Intelligenz, +18 Willenskraft (1 Std.)  52s 99c
+    Rolle der Intelligenz IV  +16 Intelligenz (30 Min.)  8s 84c
   Willenskraft  
-   *Heftiger Smoothie  +20 Willenskraft (15 Min.)  19s 64c
+    Heftiger Smoothie  +20 Willenskraft (15 Min.)  19s 64c
     Elixier der Weisen  +18 Intelligenz, +18 Willenskraft (1 Std.)  52s 99c
     Rolle der Willenskraft IV  +15 Willenskraft (30 Min.)  3s 43c
+    Muschelette Surprise  +12 Ausdauer, +12 Willenskraft (15 Min.)  2s 99c
+    Rolle der Willenskraft III  +11 Willenskraft (30 Min.)  2s 15c
   Mana pro 5 Sek.  
-   *Geringes Magierblutelixier  +6 Mana pro 5 Sek. (30 Min.)  7s 93c
+    Geringes Magierblutelixier  +6 Mana pro 5 Sek. (30 Min.)  7s 93c
+    Schwaches Manaöl  +5 Mana pro 5 Sek., +10 Heilung (30 Min.)  5s
+    Schwaches Magierblutelixier  +3 Mana pro 5 Sek. (30 Min.)  7s 87c
   Ausdauer  
-   *Pikanter Schildkröteneintopf  +20 Ausdauer (15 Min.)  27s 27c
+    Pikanter Schildkröteneintopf  +20 Ausdauer (15 Min.)  27s 27c
     Elixier der rohen Gewalt  +18 Stärke, +18 Ausdauer (1 Std.)  56s
+    Rolle der Ausdauer IV  +16 Ausdauer (30 Min.)  16s 49c
+    Spinnenwurst  +15 Ausdauer (15 Min.)  3s 60c
   Maximale Gesundheit  
-   *Fläschchen der Titanen  +1200 Maximale Gesundheit (2 Std.)  21g 99s 86c
+    Fläschchen der Titanen  +1200 Maximale Gesundheit (2 Std.)  21g 99s 86c
     Elixier der Seelenstärke  +200 Maximale Gesundheit (30 Min.)  24s
     Elixier der geringen Seelenstärke  +120 Maximale Gesundheit (1 Std.)  7s 47c
+    Elixier der schwachen Seelenstärke  +27 Maximale Gesundheit (1 Std.)  3s 26c
 
   343 items with a tooltip line, 111 vendor hints
 

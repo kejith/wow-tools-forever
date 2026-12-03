@@ -47,6 +47,7 @@ $('#lang-select').addEventListener('change', async (e) => {
   state.cache.clear();
   state.itemFilters = null;
   state.consumablePrefs = null;
+  state.shoppingLists = null;
   content.innerHTML = loading(t('Reloading data …'));
   await loadStatus();
   showPage(state.page);
@@ -94,6 +95,7 @@ $('#refresh').addEventListener('click', async () => {
   state.cache.clear();
   state.itemFilters = null;
   state.consumablePrefs = null;
+  state.shoppingLists = null;
   content.innerHTML = loading(t('Reloading data …'));
   await loadStatus();
   showPage(state.page);
@@ -106,6 +108,7 @@ api.onDataChanged(async () => {
   state.cache.clear();
   state.itemFilters = null;
   state.consumablePrefs = null;
+  state.shoppingLists = null;
   state.gph.notice = null;
   await loadStatus();
   showPage(state.page);

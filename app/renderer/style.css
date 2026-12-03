@@ -889,3 +889,20 @@ tr:hover .exclude-btn, .exclude-btn:focus-visible { color: var(--muted); }
   background: rgba(0, 0, 0, .22);
 }
 .excluded-row:hover { background: rgba(255, 209, 0, .05); }
+
+/* Configurable shopping lists (Consumables & AH upgrades) */
+.shop-chk-col { width: 32px; text-align: center; padding-left: 4px !important; padding-right: 4px !important; }
+.shop-cell { white-space: nowrap; text-align: right; vertical-align: middle; }
+.shop-cell-inner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.shop-toggle { width: 15px; height: 15px; accent-color: var(--gold); cursor: pointer; margin: 0; vertical-align: middle; }
+.shop-toggle:disabled { cursor: default; opacity: .35; }
+.shop-qty {
+  width: 54px; padding: 2px 5px; font-size: 12px; text-align: right;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 3px;
+}
+.shop-qty:focus { outline: none; border-color: var(--gold); }
+.shop-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.shop-bar h3 { margin: 0; }
+.shop-action { padding: 4px 10px; font-size: 12px; }
+.shop-status { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.shop-item-row { background: rgba(255, 209, 0, .035); }

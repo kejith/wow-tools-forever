@@ -180,6 +180,16 @@ func bridgeArgs(command string, opts map[string]any, wowDir, lang string, captur
 			args = append(args, "--custom-consumables", m+":"+strings.Join(parts, ","))
 		}
 	}
+	if allSel := parseConsumableSelections(opts["consumableSelections"]); len(allSel) > 0 {
+		if b, err := json.Marshal(allSel); err == nil {
+			args = append(args, "--consumable-selections", string(b))
+		}
+	}
+	if shopLists := parseShoppingLists(opts["shoppingLists"]); len(shopLists) > 0 {
+		if b, err := json.Marshal(shopLists); err == nil {
+			args = append(args, "--shopping-lists", string(b))
+		}
+	}
 	if oneOf(opts["metric"], "dps", "hps", "ttoom", "ehp", "tps") {
 		args = append(args, "--metric", opts["metric"].(string))
 	}
@@ -282,6 +292,23 @@ func (a *App) runBridge(command string, opts map[string]any) any {
 		if _, ok := merged["excludeCategories"]; !ok {
 			if cats := a.excludedCategories(); len(cats) > 0 {
 				merged["excludeCategories"] = cats
+			}
+		}
+		if command == "ingame" {
+			if _, ok := merged["excludeConsumables"]; !ok {
+				if ids := a.excludedConsumableIDs(); len(ids) > 0 {
+					merged["excludeConsumables"] = ids
+				}
+			}
+			if _, ok := merged["consumableSelections"]; !ok {
+				if sels := a.consumableSelections(); len(sels) > 0 {
+					merged["consumableSelections"] = sels
+				}
+			}
+			if _, ok := merged["shoppingLists"]; !ok {
+				if lists := a.shoppingLists(); len(lists) > 0 {
+					merged["shoppingLists"] = lists
+				}
 			}
 		}
 		opts = merged

@@ -18,6 +18,8 @@ export const state = {
   excludedPanelOpen: false,
   consumablePrefs: null, // persisted consumable exclusions & custom selections (api.getConsumablePrefs())
   excludedConsumablesPanelOpen: false,
+  shoppingLists: null, // persisted & addon-synced shopping lists (api.getShoppingLists())
+  shoppingNotice: {}, // transient send-to-addon status messages keyed by "char:listKey"
   cache: new Map(),
   lastLoad: null,
   writs: { top: 3, ownedAtAhPrice: false, tab: 'writs' },
@@ -484,6 +486,44 @@ export async function ensureConsumablePrefs() {
     }
   }
   return state.consumablePrefs;
+}
+
+export const emptyShoppingLists = () => ({ lists: {}, resolvedItems: {} });
+
+export async function ensureShoppingLists() {
+  if (!state.shoppingLists) {
+    try {
+      state.shoppingLists = (await api.getShoppingLists()) || emptyShoppingLists();
+    } catch {
+      state.shoppingLists = emptyShoppingLists();
+    }
+  }
+  return state.shoppingLists;
+}
+
+export function shoppingConfigFor(char, listKey) {
+  const cfg = char && state.shoppingLists?.lists?.[char]?.[listKey];
+  if (cfg && cfg.mode === 'custom') {
+    const items = {};
+    for (const [k, v] of Object.entries(cfg.items || {})) {
+      const id = Number(k);
+      const qty = Math.max(1, Math.min(999, Math.round(Number(v) || 0)));
+      if (id > 0 && qty > 0) items[id] = listKey === 'upgrades' ? 1 : qty;
+    }
+    return { mode: 'custom', items, updated: Number(cfg.updated) || 0 };
+  }
+  return { mode: 'auto', items: {}, updated: Number(cfg?.updated) || 0 };
+}
+
+export function formatShoppingSendNotice(gameData) {
+  if (!gameData) return { cls: 'warn', text: t('Could not send shopping list.') };
+  if (gameData.error) return { cls: 'bad', text: gameData.error };
+  if (!gameData.addon?.installed) return { cls: 'bad', text: t('The WoW Tools Forever addon is not installed.') };
+  if (!gameData.addon?.ready) return { cls: 'warn', text: t('Update the WoW Tools Forever addon on the Connection page first.') };
+  const res = gameData.result;
+  if (res && !res.written && !res.unchanged && res.reason) return { cls: 'bad', text: res.reason };
+  if (res?.unchanged) return { cls: 'ok', text: t('Addon already has this shopping list. Type /reload in the game if it is open.') };
+  return { cls: 'ok', text: t('Sent to the addon. Type /reload in the game to load the shopping list.') };
 }
 
 export function consumablePrefsKey(prefs, char) {
