@@ -671,6 +671,7 @@
     "swings continuously between abilities": "schlägt zwischen den Fähigkeiten durchgehend zu",
     "fires continuously between abilities": "schießt zwischen den Fähigkeiten durchgehend",
     "attacks continuously alongside you": "greift durchgehend neben dir an",
-    "runs continuously": "läuft durchgehend mit"
+    "runs continuously": "läuft durchgehend mit",
+    "triggers on the hits of the weapon it is on": "löst bei Treffern der Waffe aus, auf der es liegt"
   }
 }

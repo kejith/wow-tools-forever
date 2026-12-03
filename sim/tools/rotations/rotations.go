@@ -85,6 +85,7 @@ var rules = map[string]string{
 	"mana":       i18n.Mark("when mana is missing and the health allows it"),
 	"wand":       i18n.Mark("when the mana is gone (first after {time})"),
 	"autoattack": i18n.Mark("swings continuously between abilities"),
+	"imbue":      i18n.Mark("triggers on the hits of the weapon it is on"),
 	"autoshot":   i18n.Mark("fires continuously between abilities"),
 	"pet":        i18n.Mark("attacks continuously alongside you"),
 	"burn": i18n.Mark("once the spells above are up, while your health is above {floor:.0f}%: it costs you {health:.0f} " +

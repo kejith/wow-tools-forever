@@ -78,7 +78,11 @@ type Catalog struct {
 	// granted marks the skill spells nobody trains (AcquireMethod 3:
 	// talent casts and alternative versions of a rank).
 	granted map[int]bool
-	rankOf  map[int]int    // spell id -> rank number (1 = first rank)
+	// talentSpells are the spells the trait tables list as a talent: a cast
+	// among them (Stormstrike, Rage of the Farseer) is known only with a point
+	// in it, whatever SkillLineAbility says about its level.
+	talentSpells map[int]bool
+	rankOf       map[int]int    // spell id -> rank number (1 = first rank)
 	names   map[int]string // every spell's name in the client's language
 	prepMu  sync.Mutex
 	prepped bool
@@ -245,12 +249,14 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 	}
 	type pow struct {
 		mana, perLevel float64
+		pctBase        float64
 		rage, energy   float64
 		combo          bool
 	}
 	powerOf := make(map[int]pow, power.Len())
 	cPowSpell, cPowOrder := power.Col("SpellID"), power.Col("OrderIndex")
 	cPowMana, cPowPerLvl, cPowType := power.Col("ManaCost"), power.Col("ManaCostPerLevel"), power.Col("PowerType")
+	cPowPct := power.Col("PowerCostPct") // percent of base mana; older table dumps may lack it
 	for i := 0; i < power.Len(); i++ {
 		r := power.Row(i)
 		pt := 0
@@ -264,6 +270,10 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 			if p.mana == 0 || r.IntAt(cPowOrder) == 0 {
 				p.mana = r.FloatAt(cPowMana)
 				p.perLevel = r.FloatAt(cPowPerLvl)
+				p.pctBase = 0
+				if cPowPct >= 0 && p.mana == 0 { // a fixed amount wins: never both
+					p.pctBase = r.FloatAt(cPowPct)
+				}
 			}
 		case 1: // Rage (stored in tenths in DB2: 150 = 15 rage)
 			p.rage = r.FloatAt(cPowMana) / 10
@@ -390,7 +400,7 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 	}
 	for id, sp := range cat.Spells {
 		if p, ok := powerOf[id]; ok {
-			sp.Cost = engine.Cost{Mana: p.mana, PerLevel: p.perLevel, Rage: p.rage, Energy: p.energy, ComboPoints: p.combo}
+			sp.Cost = engine.Cost{Mana: p.mana, PerLevel: p.perLevel, PctBase: p.pctBase, Rage: p.rage, Energy: p.energy, ComboPoints: p.combo}
 		}
 		if lv, ok := levelsOf[id]; ok {
 			sp.Levels = lv
@@ -567,6 +577,10 @@ func (c *Catalog) loadTraitsFrom(defs, points, curves *db2.Table) {
 		r := defs.Row(i)
 		if id := r.IntAt(cDefSpell); id != 0 {
 			spellOf[r.IntAt(cDefID)] = id
+			if c.talentSpells == nil {
+				c.talentSpells = map[int]bool{}
+			}
+			c.talentSpells[id] = true
 		}
 	}
 	type target struct{ spell, effect int }
@@ -740,7 +754,7 @@ func schoolOf(mask int) engine.School {
 func (c *Catalog) AssumedSpellbook(level int, talents map[int]int) map[int]bool {
 	known := map[int]bool{}
 	for id, reqLevel := range c.skillSpells {
-		if reqLevel <= level && !c.granted[id] {
+		if reqLevel <= level && !c.granted[id] && !c.talentSpells[id] {
 			known[id] = true
 		}
 	}
@@ -774,7 +788,7 @@ func (c *Catalog) RankNumber(spellID int) int {
 func (c *Catalog) KnownRanks(baseID int, known map[int]bool, level int) []*engine.Spell {
 	var out []*engine.Spell
 	for _, id := range c.Chains[c.BaseOf[baseID]] {
-		if sp := c.Spells[id]; known[id] && sp.Levels.Base <= level {
+		if sp := c.Spells[id]; known[id] && (sp.Levels.Base <= level || c.talentSpells[id]) {
 			out = append(out, sp)
 		}
 	}

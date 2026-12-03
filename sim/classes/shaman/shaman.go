@@ -1,6 +1,7 @@
 // Package shaman models the Shaman: Elemental caster DPS (Lightning Bolt, Chain
-// Lightning, Lava Burst, Shocks) and Restoration healing (Healing Wave, Lesser
-// Healing Wave, Chain Heal, Riptide, Mana Tide Totem). Phase 3 adds Enhancement melee.
+// Lightning, Lava Burst, Shocks), Restoration healing (Healing Wave, Lesser
+// Healing Wave, Chain Heal, Riptide, Mana Tide Totem) and Enhancement melee
+// (white swings, Stormstrike, Lava Lash, the shocks, the weapon imbues).
 package shaman
 
 import (
@@ -24,7 +25,202 @@ const (
 	Stormstrike       = 17364
 	SearingTotem      = 3599
 	MagmaTotem        = 8190
+	LavaLash          = 408507
+	WindfuryWeapon    = 8232
+	FlametongueWeapon = 8024
+	RageOfTheFarseer  = 425336
 )
+
+// shockCategory is SpellCategories.Category of Earth Shock, Flame Shock and
+// Frost Shock: the three share one cooldown of 6 s (CategoryRecoveryTime).
+const shockCategory = 19
+
+// lavaLashFlametonguePct is Lava Lash's second effect: that much more damage
+// when the off-hand weapon carries Flametongue (the spell text's $s2).
+const lavaLashFlametonguePct = 100
+
+// Windfury Weapon by the rank the shaman casts: the spell of its proc (the
+// attack power of the extra attacks: aura 99, with the points per level
+// between the rank's base and max level) and the enchantment it puts on the
+// weapon. Every rank's enchantment triggers spell 439431: 20% per hit, at
+// most once per 1.5 s (SpellAuraOptions.ProcChance, ProcCategoryRecovery), for
+// 2 extra attacks (the proc's effect 19).
+type windfuryRank struct {
+	proc, enchant int
+	ap, perLevel  float64
+	base, max     int
+}
+
+var windfuryRanks = map[int]windfuryRank{
+	8232:  {8233, 283, 46, 7.2, 30, 38},
+	8235:  {8236, 284, 119, 12.8, 40, 48},
+	10486: {10484, 525, 249, 8.3, 50, 58},
+	16362: {16361, 1669, 333, 12.5, 60, 68},
+}
+
+const (
+	windfuryChancePct = 20
+	windfuryICDSec    = 1.5
+	windfuryAttacks   = 2
+)
+
+// Flametongue Weapon by the rank the shaman casts: each hit of the weapon
+// deals m1/100 Fire damage per second of weapon speed (the spell text: m1/77
+// for the fastest weapon, m1/25 for the slowest; m1 is the dummy effect of
+// the rank's "Flametongue Weapon Proc" spell) plus the spell power share of
+// its "Flametongue Attack" spell (coefficient 0.1). The spells the shaman
+// casts have no spell family row, so they are not in the catalog: the rank is
+// known from the spellbook export, else from the level it is trained at.
+type flametongueRank struct {
+	attack, enchant int
+	m1, perLevel    float64
+	base, max       int // the proc's level bounds; base is also the level the rank is trained at
+}
+
+var flametongueRanks = map[int]flametongueRank{
+	8024:  {29469, 5, 326, 19, 10, 16},
+	8027:  {29470, 4, 479, 29, 18, 24},
+	8030:  {10444, 3, 716, 42, 26, 34},
+	16339: {10444, 523, 1144, 73, 36, 44},
+	16341: {10444, 1665, 1876, 62, 46, 54},
+	16342: {10444, 1666, 2498, 78, 56, 64},
+}
+
+// bestFlametongue is the highest Flametongue Weapon rank the shaman has (0 = none).
+func bestFlametongue(known map[int]bool, level int) int {
+	best, bestLevel := 0, -1
+	for id, r := range flametongueRanks {
+		if (known[id] || level >= r.base) && r.base <= level && r.base > bestLevel {
+			best, bestLevel = id, r.base
+		}
+	}
+	return best
+}
+
+// flametongueMask is the spell family mask of the Flametongue spells: what
+// Elemental Weapons raises.
+const flametongueMask = 0x200000
+
+// leveled is a value that grows per level between a rank's base and max level.
+func leveled(bp, perLevel float64, base, max, level int) float64 {
+	l := level
+	if max > 0 && l > max {
+		l = max
+	}
+	if l < base {
+		l = base
+	}
+	return bp + perLevel*float64(l-base)
+}
+
+// imbueOf is the imbue of the rank with this spell id (nil for another spell).
+func imbueOf(cat *catalog.Catalog, st *engine.State, cast int) *engine.WeaponImbue {
+	if imb := windfuryImbue(cat, st, cast); imb != nil {
+		return imb
+	}
+	return flametongueImbue(cat, st, cast)
+}
+
+func windfuryImbue(cat *catalog.Catalog, st *engine.State, cast int) *engine.WeaponImbue {
+	r, ok := windfuryRanks[cast]
+	if !ok {
+		return nil
+	}
+	ap := leveled(r.ap, r.perLevel, r.base, r.max, st.Level)
+	if proc := cat.Spells[r.proc]; proc != nil {
+		// The catalog's own numbers, with the talents that raise them
+		// (Elemental Weapons changes the points of this effect).
+		if eff := cat.RawEffects[r.proc][0]; eff != nil {
+			ap = engine.EffectPoints(proc, eff, st)
+		}
+	}
+	return &engine.WeaponImbue{Kind: engine.ImbueWindfury, SpellID: cast, Name: cat.Name(cast),
+		ChancePct: windfuryChancePct, ICDSec: windfuryICDSec, Attacks: windfuryAttacks, BonusAP: ap}
+}
+
+func flametongueImbue(cat *catalog.Catalog, st *engine.State, cast int) *engine.WeaponImbue {
+	r, ok := flametongueRanks[cast]
+	if !ok {
+		return nil
+	}
+	hit := cat.Spells[r.attack]
+	if hit == nil || hit.Direct == nil {
+		hit = &engine.Spell{ID: r.attack, BaseID: r.attack, Name: cat.Name(cast), School: engine.Fire,
+			SchoolMask: 1 << uint(engine.Fire), ClassMask: [4]uint32{flametongueMask}, Direct: &engine.Effect{Coeff: 0.1}}
+	}
+	return &engine.WeaponImbue{Kind: engine.ImbueFlametongue, SpellID: cast, Name: cat.Name(cast), Hit: hit,
+		PerSpeed: leveled(r.m1, r.perLevel, r.base, r.max, st.Level) / 100}
+}
+
+// SelfBuffs sets what an Enhancement shaman has up in every fight: the weapon
+// imbues and what Stormstrike leaves on the enemy.
+//
+// The imbue of a hand is the one the snapshot's weapon carried (Windfury or
+// Flametongue of that rank; any other temporary enchant means none here:
+// Rockbiter's attack power is in the character sheet already). A weapon
+// without one at the snapshot is taken as imbued with the best the shaman
+// knows: Windfury on the main hand, else Flametongue; Flametongue on the off
+// hand, which is what Lava Lash wants there.
+func SelfBuffs(cat *catalog.Catalog, known map[int]bool, level int, st *engine.State, talentMods *engine.Mods, support map[int]string) {
+	byEnchant := func(enchant int) int { // the rank whose enchantment this is (0 = another enchant)
+		for id, r := range windfuryRanks {
+			if r.enchant == enchant {
+				return id
+			}
+		}
+		for id, r := range flametongueRanks {
+			if r.enchant == enchant {
+				return id
+			}
+		}
+		return 0
+	}
+	windfury := 0
+	if cast := cat.BestRank(WindfuryWeapon, known, level); cast != nil {
+		windfury = cast.ID
+	}
+	flametongue := bestFlametongue(known, level)
+	hand := func(enchant int, assume ...int) *engine.WeaponImbue {
+		if enchant != 0 {
+			return imbueOf(cat, st, byEnchant(enchant))
+		}
+		for _, cast := range assume {
+			if imb := imbueOf(cat, st, cast); imb != nil {
+				return imb
+			}
+		}
+		return nil
+	}
+	st.MainHandImbue = hand(st.MainHandEnchant, windfury, flametongue)
+	st.OffHandImbue = hand(st.OffHandEnchant, flametongue)
+	for _, imb := range []*engine.WeaponImbue{st.MainHandImbue, st.OffHandImbue} {
+		if imb != nil {
+			support[imb.SpellID] = "buff"
+		}
+	}
+
+	// Stormstrike: the target takes more damage from the shaman's next Nature
+	// spell (aura 271 with the masks of Lightning Bolt, Chain Lightning and
+	// Earth Shock; one charge, for the spell's duration).
+	if ss := cat.BestRank(Stormstrike, known, level); ss != nil && ss.DurationMs > 0 {
+		pct := 0.0
+		for _, a := range cat.Auras[ss.ID] {
+			if a.Aura == auraModDamageFromCaster {
+				pct = a.BP
+			}
+		}
+		if pct > 0 {
+			d := engine.CritDebuff{Pct: pct, Charges: 1, DurationSec: float64(ss.DurationMs) / 1000,
+				TriggerBase: ss.BaseID, SchoolMask: 1 << uint(engine.Nature), OnHit: true}
+			st.Mods.CritDebuffs = append(st.Mods.CritDebuffs, d)
+			talentMods.CritDebuffs = append(talentMods.CritDebuffs, d)
+		}
+	}
+}
+
+// auraModDamageFromCaster is the client's aura 271: damage taken from the
+// caster's spells of a spell family mask.
+const auraModDamageFromCaster = 271
 
 // Prepare configures Enhancement melee scaling.
 func Prepare(cat *catalog.Catalog) {
@@ -57,6 +253,22 @@ func prepare(cat *catalog.Catalog) {
 			if sp.CooldownMs == 0 {
 				sp.CooldownMs = 8000
 			}
+		}
+	}
+	// The three shocks share one cooldown.
+	for _, first := range []int{EarthShock, FlameShock, FrostShock} {
+		for _, id := range cat.Chains[cat.BaseOf[first]] {
+			if sp := cat.Spells[id]; sp != nil {
+				sp.CooldownGroup = shockCategory
+			}
+		}
+	}
+	// Lava Lash strikes with the off-hand weapon (SPELL_ATTR3 requires one),
+	// for more when it carries Flametongue.
+	for _, id := range cat.Chains[cat.BaseOf[LavaLash]] {
+		if sp := cat.Spells[id]; sp != nil && id == LavaLash {
+			sp.OffHand = true
+			sp.ImbueBonusKind, sp.ImbueBonusPct = engine.ImbueFlametongue, lavaLashFlametonguePct
 		}
 	}
 	for _, id := range cat.Chains[ChainLightning] {
@@ -128,6 +340,9 @@ func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level
 		best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }
 		c := engine.Choices{}
 		if sp := best(Stormstrike); sp != nil && sp.Direct != nil {
+			c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
+		}
+		if sp := best(LavaLash); sp != nil && sp.Direct != nil {
 			c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
 		}
 		if sp := best(FlameShock); sp != nil && (sp.Direct != nil || sp.Periodic != nil) {

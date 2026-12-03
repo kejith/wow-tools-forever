@@ -1,4 +1,4 @@
-Brakk, level 53 Hexenmeister | combat engine 0.11.0
+Brakk, level 53 Hexenmeister | combat engine 0.12.0
 Shadow: 261 spell power, 5.3% crit | Fire: 189 spell power, 5.3% crit
 1% of your spells miss an enemy 2 levels above you | mana 3346 | wand 46.4 DPS
 Mana per 5 sec.: 10.0 while casting, 118.8 outside the five-second rule | Life Tap: 517 mana for 431 health

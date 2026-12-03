@@ -1,4 +1,4 @@
-Ilse, Stufe 28 Priester | Kampfmodell 0.11.0
+Ilse, Stufe 28 Priester | Kampfmodell 0.12.0
 Heilig: 69 Zaubermacht, 5.0 % Krit | Schatten: 69 Zaubermacht, 5.0 % Krit
 6 % deiner Zauber verfehlen einen Gegner 2 Stufen über dir | Mana 1879 | Zauberstab 26.1 DPS
 Mana pro 5 Sek.: 67.7 beim Zaubern, 113.3 außerhalb der Fünf-Sekunden-Regel
@@ -89,10 +89,10 @@ Zauberstab                                                          0           
 * der meiste Schaden pro Mana und der meiste pro Sekunde unter den Zaubern, die du am Stück zaubern kannst
 
 Was ein Punkt bringt (DPS; in Klammern: so viele Punkte Zaubermacht bringen dasselbe)
-  Zaubermacht: 0.342 (1.00) in einem Kampf von 60 s, 0.125 (1.00) in einem von 300 s
-  Intelligenz: 0.043 (0.12) in einem Kampf von 60 s, 0.026 (0.21) in einem von 300 s
-  Willenskraft: 0.010 (0.03) in einem Kampf von 60 s, 0.028 (0.22) in einem von 300 s
-  Ausdauer: 0.000 (0.00) in einem Kampf von 60 s, 0.005 (0.04) in einem von 300 s
-  Mana pro 5 Sek.: 0.024 (0.07) in einem Kampf von 60 s, 0.079 (0.63) in einem von 300 s
-  Zaubertreffer, pro 1 %: 0.345 (1.01) in einem Kampf von 60 s, 0.257 (2.06) in einem von 300 s
-  Zauberkrit, pro 1 %: 0.213 (0.62) in einem Kampf von 60 s, 0.086 (0.69) in einem von 300 s
+  Zaubermacht: 0.342 (1.00) in einem Kampf von 60 s, 0.117 (1.00) in einem von 300 s
+  Intelligenz: 0.043 (0.12) in einem Kampf von 60 s, 0.031 (0.26) in einem von 300 s
+  Willenskraft: 0.010 (0.03) in einem Kampf von 60 s, 0.037 (0.32) in einem von 300 s
+  Ausdauer: 0.000 (0.00) in einem Kampf von 60 s, 0.000 (0.00) in einem von 300 s
+  Mana pro 5 Sek.: 0.024 (0.07) in einem Kampf von 60 s, 0.101 (0.86) in einem von 300 s
+  Zaubertreffer, pro 1 %: 0.345 (1.01) in einem Kampf von 60 s, 0.285 (2.43) in einem von 300 s
+  Zauberkrit, pro 1 %: 0.213 (0.62) in einem Kampf von 60 s, 0.072 (0.62) in einem von 300 s

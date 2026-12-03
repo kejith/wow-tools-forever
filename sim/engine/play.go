@@ -97,6 +97,7 @@ type slot struct {
 	act   Action
 	shape CastShape
 	cycle float64 // cooldown slots: seconds between two casts
+	grp   int     // 1-based index of the cooldown its spell shares with others (the shocks); 0 = its own
 }
 
 // player is a rotation prepared for playing: every spell's shape is worked
@@ -127,6 +128,7 @@ type player struct {
 	burnFloor   float64 // a channel that costs health stops there
 	wandDPS     float64
 	passiveDPS  float64
+	cdGroups    []int // Spell.CooldownGroup values in use; a slot's grp indexes it from 1
 	resourceMax float64
 	startRes    float64
 	nonMana     bool
@@ -186,6 +188,11 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 			}
 		}
 	}
+	if autoAtk > 0 && !p.discreteSwings {
+		// The swings are not played one by one: the white damage with the haste
+		// of swing buffs and cooldowns on average, and the weapon imbues.
+		p.passiveDPS += PassiveMeleeFor(st, tgt, fight, actions).Total() - autoAtk
+	}
 	if autoShot > 0 && metric == "dps" && st.Ranged.Speed > 0 {
 		asDmg, asSec := rangedAutoShotHit(st, tgt)
 		if asSec > 0 {
@@ -210,6 +217,17 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 			s.shape.ManaCost = s.shape.RageCost
 		}
 		s.cycle = math.Max(s.shape.CooldownSec, a.CycleSec)
+		if g := a.Spell.CooldownGroup; g != 0 && s.shape.CooldownSec > 0 {
+			for i, have := range p.cdGroups {
+				if have == g {
+					s.grp = i + 1
+				}
+			}
+			if s.grp == 0 {
+				p.cdGroups = append(p.cdGroups, g)
+				s.grp = len(p.cdGroups)
+			}
+		}
 		switch a.Kind {
 		case "dot", "hot":
 			if s.shape.Ticks > 0 {
@@ -297,7 +315,25 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 		p.burnFloor = 0
 	}
 	p.wandDPS = WandDPS(st, tgt)
-	p.regenCast, p.regenIdle = st.Regen(fight)
+	extraRegenPct := 0.0
+	if len(st.Mods.CastRegenProcs) > 0 {
+		rates := map[int]float64{}
+		for _, a := range actions {
+			if a.Spell == nil {
+				continue
+			}
+			sh := Shape(a.Spell, st, tgt)
+			cd := sh.CooldownSec
+			if cd <= 0 {
+				cd = sh.ExecuteSec
+			}
+			if cd > 0 {
+				rates[a.Spell.BaseID] += 1 / cd
+			}
+		}
+		extraRegenPct = st.CastRegenBonusPct(rates)
+	}
+	p.regenCast, p.regenIdle = st.RegenWithExtra(fight, extraRegenPct)
 	p.resourceMax, p.startRes = st.ManaMax, st.ManaMax
 	if usesEnergy {
 		p.wandDPS = 0
@@ -339,7 +375,7 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 		if p.filler != nil {
 			next = p.filler.shape.ExecuteSec
 		}
-		p.refillPS += closed.SelfHealPS
+		p.refillPS += closed.selfHealEven
 		p.fullAt -= p.refillPS * next
 		if p.netHealth && metric != "ttoom" {
 			perMana := 0.0 // healing per mana of what the mana is spent on
@@ -383,6 +419,7 @@ type playScratch struct {
 	dotSnap    []float64 // snapshotted damage multiplier from temporary procs/on-use buffs at cast time
 	dotReady   []float64
 	cdReady    []float64
+	grpReady   []float64 // [slot.grp]: when a shared cooldown is over
 	swStacks   []float64 // [procIdx * enemies + target]
 	swEnd      []float64
 	isbCharges []float64 // [critDebuffIdx * enemies + target]
@@ -398,6 +435,7 @@ func (p *player) newScratch() playScratch {
 		dotCnt:   make([]int, len(p.dots)),
 		dotReady: make([]float64, len(p.dots)),
 		cdReady:  make([]float64, len(p.cooldowns)),
+		grpReady: make([]float64, len(p.cdGroups)+1),
 		procs:    newProcRuntime(p.st.Mods),
 	}
 	total := 0
@@ -439,6 +477,7 @@ func (sc *playScratch) reset() {
 	clear(sc.dotSnap)
 	clear(sc.dotReady)
 	clear(sc.cdReady)
+	clear(sc.grpReady)
 	clear(sc.swStacks)
 	clear(sc.swEnd)
 	clear(sc.isbCharges)
@@ -473,6 +512,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	dotEnd, dotRem, dotOn, dotSnap := sc.dotEnd, sc.dotRem, sc.dotOn, sc.dotSnap
 	dotReady := sc.dotReady
 	cdReady := sc.cdReady
+	grpReady := sc.grpReady
 	convReady := 0.0
 	convLeft := 0.0 // seconds a conversion over time (Dark Sacrifice) still pays out
 	execReady := 0.0
@@ -620,12 +660,19 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	}
 
 	// onCritDebuff refreshes Improved Shadow Bolt when TriggerBase crits.
-	onCritDebuff := func(sp *Spell, target int, now, critWeight float64) {
-		if !p.hasCritDebuffs || critWeight <= 0 {
+	onCritDebuff := func(sp *Spell, target int, now, hitWeight, critWeight float64) {
+		if !p.hasCritDebuffs || hitWeight <= 0 {
 			return
 		}
 		for i, cd := range st.Mods.CritDebuffs {
 			if sp.BaseID != cd.TriggerBase {
+				continue
+			}
+			critWeight := critWeight
+			if cd.OnHit { // every hit applies it (Stormstrike)
+				critWeight = hitWeight
+			}
+			if critWeight <= 0 {
 				continue
 			}
 			idx := i*p.enemies + target
@@ -813,6 +860,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				if haste <= 0 {
 					haste = 1
 				}
+				procs.swingDone(nextMH)
 				nextMH += p.mhSec / haste
 			}
 			if p.ohSec > 0 {
@@ -831,6 +879,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					if haste <= 0 {
 						haste = 1
 					}
+					procs.swingDone(nextOH)
 					nextOH += p.ohSec / haste
 				}
 			}
@@ -901,9 +950,11 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					}
 				}
 			}
+			critW := 0.0
 			if crit {
-				onCritDebuff(sp, target, now, 1)
+				critW = 1
 			}
+			onCritDebuff(sp, target, now, 1, critW)
 			return
 		}
 		mult := liveMult(sp, sh.School, target, now, true) * scale * procMult
@@ -922,7 +973,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				total += b
 			}
 		}
-		onCritDebuff(sp, target, now, sh.HitChance*sh.CritPct/100)
+		onCritDebuff(sp, target, now, sh.HitChance, sh.HitChance*sh.CritPct/100)
 	}
 	// convert trades health for mana: at once (Life Tap), or over the
 	// effect's duration (Dark Sacrifice, see advance).
@@ -1190,6 +1241,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				if t < dotEnd[idx]-1e-9 || mana < sh.ManaCost || (cnt > 1 && t < dotReady[d]-1e-9) {
 					continue
 				}
+				if g := dots[d].grp; g > 0 && t < grpReady[g]-1e-9 {
+					continue // another spell of its cooldown group was cast
+				}
 				// Casted DoT (Immolate, Holy Fire): cannot finish if castTime exceeds remaining fight or while moving.
 				if sh.CastSec > 0 && (moving || t+sh.CastSec > fight.Seconds+1e-9) {
 					continue
@@ -1206,6 +1260,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				}
 				note(dots[d].act.Kind, dots[d].act.Spell)
 				dotReady[d] = t + sh.CooldownSec
+				if g := dots[d].grp; g > 0 {
+					grpReady[g] = t + sh.CooldownSec
+				}
 				if rng != nil {
 					// Monte-Carlo: cast time passes before DoT/direct lands; a miss simply
 					// leaves dotEnd untouched so the next GCD retries naturally.
@@ -1334,6 +1391,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				}
 			}
 			cdReadyOK := t >= cdReady[cd]-1e-9
+			if g := cooldowns[cd].grp; g > 0 && t < grpReady[g]-1e-9 {
+				cdReadyOK = false
+			}
 			if isFinisher {
 				// Combo-point finishers (Eviscerate, Ferocious Bite) are gated by live combo points, not static cycle.
 				cdReadyOK = true
@@ -1344,6 +1404,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				}
 				note("cooldown", cooldowns[cd].act.Spell)
 				cdReady[cd] = t + cooldowns[cd].cycle
+				if g := cooldowns[cd].grp; g > 0 {
+					grpReady[g] = t + sh.CooldownSec
+				}
 				if sh.CastSec > 0 {
 					castingUntil = t + sh.CastSec
 					mana = math.Min(p.resourceMax, mana+p.regenCast*sh.CastSec)

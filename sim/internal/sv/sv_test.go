@@ -185,6 +185,131 @@ func TestPrices(t *testing.T) {
 	}
 }
 
+func escapeLuaBlob(blob []byte) []byte {
+	var out []byte
+	for _, c := range blob {
+		switch c {
+		case '"':
+			out = append(out, '\\', '"')
+		case '\\':
+			out = append(out, '\\', '\\')
+		case '\n':
+			out = append(out, '\\', 'n')
+		case 0:
+			out = append(out, '\\', '0', '0', '0')
+		default:
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func TestPricesChunkedAndUnserialized(t *testing.T) {
+	// Chunk 1: {"2447": {"a": {2516: 2}, "h": {"2516": 200}, "l": {"2516": 150}, "m": 150}}
+	chunk1 := []byte{0xa1,
+		0x64, '2', '4', '4', '7', 0xa4,
+		0x61, 'a', 0xa1, 0x19, 0x09, 0xd4, 0x02,
+		0x61, 'h', 0xa1, 0x64, '2', '5', '1', '6', 0x18, 200,
+		0x61, 'l', 0xa1, 0x64, '2', '5', '1', '6', 0x18, 150,
+		0x61, 'm', 0x18, 150}
+	// Chunk 2: {"2770": {"a": {2517: 5}, "h": {"2517": 120}, "l": {"2517": 100}, "m": 100}, "suffixes": true}
+	chunk2 := []byte{0xa2,
+		0x64, '2', '7', '7', '0', 0xa4,
+		0x61, 'a', 0xa1, 0x19, 0x09, 0xd5, 0x05,
+		0x61, 'h', 0xa1, 0x64, '2', '5', '1', '7', 0x18, 120,
+		0x61, 'l', 0xa1, 0x64, '2', '5', '1', '7', 0x18, 100,
+		0x61, 'm', 0x18, 100,
+		0x68, 's', 'u', 'f', 'f', 'i', 'x', 'e', 's', 0xf5}
+	// Small realm: {"765": {"m": 50}}
+	small := []byte{0xa1, 0x63, '7', '6', '5', 0xa1, 0x61, 'm', 0x18, 50}
+
+	// 1. Chunked table format with two realms (nested "}," must not truncate the second realm).
+	var buf []byte
+	buf = append(buf, "AUCTIONATOR_PRICE_DATABASE = {\r\n[\"__dbversion\"] = 8,\r\n"...)
+	buf = append(buf, "[\"Small Alliance\"] = {\r\n\""...)
+	buf = append(buf, escapeLuaBlob(small)...)
+	buf = append(buf, "\",\r\n[\"serialized\"] = true,\r\n},\r\n"...)
+	buf = append(buf, "[\"PvP Horde\"] = {\r\n\""...)
+	buf = append(buf, escapeLuaBlob(chunk1)...)
+	buf = append(buf, "\",\r\n\""...)
+	buf = append(buf, escapeLuaBlob(chunk2)...)
+	buf = append(buf, "\",\r\n[\"serialized\"] = true,\r\n},\r\n}\r\n"...)
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Auctionator.lua")
+	if err := os.WriteFile(path, buf, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	all, bestKey, err := sv.AllRealmPrices(path)
+	if err != nil {
+		t.Fatalf("AllRealmPrices chunked: %v", err)
+	}
+	if bestKey != "PvP Horde" {
+		t.Fatalf("bestKey = %q, want PvP Horde", bestKey)
+	}
+	if len(all) != 2 {
+		t.Fatalf("len(all) = %d, want 2", len(all))
+	}
+	pvp := all["PvP Horde"]
+	if pvp.Tab("2447") == nil || pvp.Tab("2770") == nil {
+		t.Fatalf("expected merged items 2447 and 2770, got keys %v", pvp.Keys())
+	}
+	day, ok := sv.ScanDate(pvp)
+	if !ok || day.Format("2006-01-02") != "2026-11-22" { // 2020-01-01 + 2517
+		t.Errorf("scan date = %v %v, want 2026-11-22", day, ok)
+	}
+
+	// 2. Unserialized Lua table format.
+	unserialized := `AUCTIONATOR_PRICE_DATABASE = {
+["__dbversion"] = 8,
+["PvP Horde"] = {
+["2447"] = {
+["a"] = { [2516] = 4 },
+["h"] = { [2516] = 220 },
+["l"] = { [2516] = 180 },
+["m"] = 180,
+},
+["version"] = 2,
+},
+}
+`
+	if err := os.WriteFile(path, []byte(unserialized), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	realmKey, db, err := sv.PricesWithRealm(path)
+	if err != nil {
+		t.Fatalf("PricesWithRealm unserialized: %v", err)
+	}
+	if realmKey != "PvP Horde" {
+		t.Fatalf("realmKey = %q, want PvP Horde", realmKey)
+	}
+	if got := db.Tab("2447").Tab("h").Get("2516"); got != int64(220) {
+		t.Fatalf("normalized day key h[2516] = %#v, want 220", got)
+	}
+
+	// 3. Empty / metadata-only realm: ErrNoPrices for prices, but RealmKeys still reports the realm.
+	metaOnly := []byte{0xa2,
+		0x68, 's', 'u', 'f', 'f', 'i', 'x', 'e', 's', 0xf5,
+		0x67, 'v', 'e', 'r', 's', 'i', 'o', 'n', 0x02}
+	var emptyBuf []byte
+	emptyBuf = append(emptyBuf, "AUCTIONATOR_PRICE_DATABASE = {\n[\"__dbversion\"] = 8,\n[\"PvP Horde\"] = {\n\""...)
+	emptyBuf = append(emptyBuf, escapeLuaBlob(metaOnly)...)
+	emptyBuf = append(emptyBuf, "\",\n[\"serialized\"] = true,\n},\n[\"PvE Alliance\"] = {},\n}\n"...)
+	if err := os.WriteFile(path, emptyBuf, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sv.Prices(path); err == nil {
+		t.Fatal("expected ErrNoPrices for metadata-only/empty realms")
+	}
+	keys, err := sv.RealmKeys(path)
+	if err != nil {
+		t.Fatalf("RealmKeys: %v", err)
+	}
+	if len(keys) != 2 || keys[0] != "PvP Horde" || keys[1] != "PvE Alliance" {
+		t.Fatalf("RealmKeys = %v, want [PvP Horde PvE Alliance]", keys)
+	}
+}
+
 // TestFixture reads every SavedVariables file of the test folder.
 func TestFixture(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "scripts", "fixtures", "forever", "WTF")

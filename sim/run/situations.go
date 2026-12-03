@@ -505,8 +505,14 @@ func steps(cat *catalog.Catalog, actions []engine.Action, pb engine.Playback, st
 	}
 	tgt := engine.NewTargetForFight(st.Level, fight)
 	if hasAutoAttack {
-		if dps := engine.MeleeWhiteDPS(st, tgt); dps > 0 {
-			out = append(out, Step{Kind: "autoattack", Value: dps})
+		// What the played fight counted beside the casts: the white swings and
+		// the weapon imbues on them.
+		pm := engine.PassiveMeleeFor(st, tgt, fight, actions)
+		if pm.White > 0 {
+			out = append(out, Step{Kind: "autoattack", Value: pm.White})
+		}
+		for _, r := range pm.Imbues {
+			out = append(out, Step{Kind: "imbue", SpellID: r.SpellID, Name: r.Label, Rank: cat.RankNumber(r.SpellID), Value: r.Value})
 		}
 	}
 	if hasAutoShot {

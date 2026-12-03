@@ -146,6 +146,7 @@ type Metrics struct {
 	ManaSpentPS  float64  `json:"manaSpentPs"`          // of the unconstrained rotation
 	ManaBudgetPS float64  `json:"manaBudgetPs"`         // pool over the fight + regeneration
 	SelfHealPS   float64  `json:"selfHealPs,omitempty"` // health per second from leech spells (feeds Life Tap)
+	selfHealEven float64  // the same with every maintenance spell cut alike when the mana is short (see Evaluate)
 	// KillBuffPct is the share of the fight a buff from kills is up (Spirit
 	// Tap), by the kills the fight assumes.
 	KillBuffPct float64  `json:"killBuffPct,omitempty"`
@@ -344,6 +345,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	var parts []part
 	used := 0.0
 	fillerIdx := -1
+	var groupRate map[int]float64 // casts per second of the spells that share a cooldown, by group
 	var standby *part  // the "recover" spell
 	var procCast *part // the "proc_cast" spell (Shadow Bolt for Nightfall when another filler is active)
 	autoAtkDPS, autoShotDPS, petDPS := 0.0, 0.0, 0.0
@@ -397,6 +399,22 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			} else if a.Kind == "dot" || a.Kind == "debuff" {
 				on = float64(KeptOn(int(enemies), p.cycle, res.CooldownSec))
 				dmgMult = on
+			}
+			// Spells that share a cooldown (the shocks) share its casts: the
+			// ones higher in the list take theirs, this one gets what is left,
+			// and is cast that much less often.
+			if g := a.Spell.CooldownGroup; g != 0 && res.CooldownSec > 0 {
+				free := 1/res.CooldownSec - groupRate[g]
+				if free <= 1e-9 {
+					continue
+				}
+				if rate := on / p.cycle; rate > free {
+					p.cycle = on / free
+				}
+				if groupRate == nil {
+					groupRate = map[int]float64{}
+				}
+				groupRate[g] += on / p.cycle
 			}
 			p.on = on
 			p.share = res.ExecuteSec / p.cycle * on
@@ -636,10 +654,21 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			critRate := 0.0
 			if fillerIdx >= 0 && parts[fillerIdx].act.Spell != nil && parts[fillerIdx].act.Spell.BaseID == cd.TriggerBase && fExec > 0 {
 				f := &parts[fillerIdx]
-				critRate += (fillerShare / fExec) * f.sh.HitChance * (f.sh.CritPct / 100)
+				w := f.sh.CritPct / 100
+				if cd.OnHit {
+					w = 1
+				}
+				critRate += (fillerShare / fExec) * f.sh.HitChance * w
 			}
 			if procRatePS > 0 && procSpell != nil && procSpell.BaseID == cd.TriggerBase {
 				critRate += procRatePS * (procCritPct / 100)
+			}
+			if cd.OnHit { // a trigger on a cooldown (Stormstrike) is a maintenance part
+				for i, p := range parts {
+					if i != fillerIdx && p.act.Spell != nil && p.act.Spell.BaseID == cd.TriggerBase && p.res.ExecuteSec > 0 {
+						critRate += (p.share / p.res.ExecuteSec) * p.sh.HitChance
+					}
+				}
 			}
 			if critRate <= 0 {
 				continue
@@ -657,6 +686,9 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 				}
 			}
 			uptime := 1 - math.Exp(-critRate*dur)
+			if cd.OnHit { // cast on a cooldown, not at random: up for its share of the trigger's cycle
+				uptime = math.Min(1, critRate*dur)
+			}
 			factor := 1 + uptime*cd.Pct/100
 			for sc := School(0); sc < NumSchools; sc++ {
 				if cd.SchoolMask&(1<<uint(sc)) != 0 {
@@ -682,20 +714,6 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		}
 	}
 
-	// maintenance sums what everything but the filler does per second while
-	// the filler holds `share` of the timeline.
-	maintenance := func(share float64) (dps, hps, leech float64) {
-		for i, p := range parts {
-			if i == fillerIdx {
-				continue
-			}
-			k := 1 + share*p.haste
-			dps += p.dps * k
-			hps += p.hps
-			leech += p.leech * k
-		}
-		return
-	}
 	maintMPS := 0.0
 	maintCastsPS := 0.0
 	for i, p := range parts {
@@ -706,6 +724,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			}
 		}
 	}
+	partsMPS := maintMPS // what the DoTs, HoTs and cooldowns cost, without the instant procs below
 	// If Nightfall fires instant Shadow Bolts alongside another filler, fold
 	// their time and mana cost into the unconstrained cycle (capped by fillerShare).
 	procShare := 0.0
@@ -722,13 +741,132 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		maintMPS += procMPS
 		maintCastsPS += procShare / procGCD
 	}
+	// When not even the maintenance is affordable, the mana goes to what does
+	// most per mana: a spell that costs nothing is cast in full, then the
+	// others in the order of their damage or healing per mana, and the last
+	// one that gets mana gets the rest of it. (Until engine 0.12 everything
+	// was cut alike, also what costs no mana.) keepAt(scale) is the share of
+	// its casts each part keeps when the mana pays for `scale` of the
+	// maintenance; nil = all of them.
+	valueOf := func(p part) float64 {
+		if metric == "dps" || metric == "ehp" || metric == "tps" {
+			return p.dps
+		}
+		return p.hps
+	}
+	var fundOrder []int
+	keepAt := func(scale float64) []float64 {
+		if scale >= 1 || partsMPS <= 0 {
+			return nil
+		}
+		if fundOrder == nil {
+			fundOrder = make([]int, 0, len(parts))
+			for i, p := range parts {
+				if i != fillerIdx && p.mps > 0 {
+					fundOrder = append(fundOrder, i)
+				}
+			}
+			// A spell without a value of its own (a debuff) is what the others
+			// were worked out under: it comes first.
+			perMana := func(i int) float64 {
+				if v := valueOf(parts[i]); v > 0 {
+					return v / parts[i].mps
+				}
+				return math.Inf(1)
+			}
+			for a := 1; a < len(fundOrder); a++ { // insertion sort: a handful of parts, stable
+				for b := a; b > 0 && perMana(fundOrder[b]) > perMana(fundOrder[b-1]); b-- {
+					fundOrder[b], fundOrder[b-1] = fundOrder[b-1], fundOrder[b]
+				}
+			}
+		}
+		keep := make([]float64, len(parts))
+		for i := range keep {
+			keep[i] = 1
+		}
+		budget := math.Max(0, scale) * partsMPS
+		for _, i := range fundOrder {
+			if need := parts[i].mps; budget >= need {
+				budget -= need
+			} else {
+				keep[i] = budget / need
+				budget = 0
+			}
+		}
+		return keep
+	}
+	// maintenance sums what everything but the filler does per second while
+	// the filler holds `share` of the timeline and the mana pays for `scale`
+	// of the maintenance.
+	maintenance := func(share, scale float64) (dps, hps, leech float64) {
+		keep := keepAt(scale)
+		for i, p := range parts {
+			if i == fillerIdx {
+				continue
+			}
+			k := 1 + share*p.haste
+			if keep != nil {
+				k *= keep[i]
+				hps += p.hps * keep[i]
+			} else {
+				hps += p.hps
+			}
+			dps += p.dps * k
+			leech += p.leech * k
+		}
+		return
+	}
+	// usedAt and castsAt are the maintenance's share of the timeline and its
+	// casts per second at that scale.
+	usedAt := func(scale float64) float64 {
+		keep := keepAt(scale)
+		if keep == nil {
+			return used
+		}
+		u := used - procShare*(1-scale)
+		for i, p := range parts {
+			if i != fillerIdx {
+				u -= p.share * (1 - keep[i])
+			}
+		}
+		return math.Max(0, u)
+	}
+	castsAt := func(scale float64) float64 {
+		keep := keepAt(scale)
+		if keep == nil {
+			return maintCastsPS
+		}
+		c := maintCastsPS
+		if procGCD > 0 {
+			c -= procShare / procGCD * (1 - scale)
+		}
+		for i, p := range parts {
+			if i != fillerIdx && p.res.ExecuteSec > 0 {
+				c -= p.share / p.res.ExecuteSec * (1 - keep[i])
+			}
+		}
+		return math.Max(0, c)
+	}
 	rotMPS := maintMPS + fillerShare*fMPS
 
 	// Mana budget: the pool spread over the fight, gear mp5, and the share
 	// of spirit regeneration that continues while casting. When the rotation
 	// runs out of mana and falls back to wanding/idling, time outside the
 	// five-second rule regenerates at the full (idle) spirit rate.
-	regenCast, regenIdle := st.Regen(fight)
+	extraRegenPct := 0.0
+	if len(st.Mods.CastRegenProcs) > 0 {
+		rates := map[int]float64{}
+		for i, p := range parts {
+			if i != fillerIdx && p.act.Spell != nil && p.res.ExecuteSec > 0 {
+				rates[p.act.Spell.BaseID] += p.share / p.res.ExecuteSec
+			}
+		}
+		if fillerIdx >= 0 && parts[fillerIdx].act.Spell != nil && fExec > 0 {
+			rates[parts[fillerIdx].act.Spell.BaseID] += fillerShare / fExec
+		}
+		extraRegenPct = st.CastRegenBonusPct(rates)
+	}
+	regenCast, regenIdle := st.RegenWithExtra(fight, extraRegenPct)
 	poolMax := st.ManaMax
 	if usesEnergy {
 		poolMax = 100
@@ -814,7 +952,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 				if c.health <= 0 || netHealth || fight.HasHealer {
 					break
 				}
-				_, _, leech := maintenance(p.share)
+				_, _, leech := maintenance(p.share, 1)
 				most := (healthPS + leech + p.share*fLeech) / c.health
 				if x <= most+1e-12 {
 					break
@@ -830,7 +968,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			p.maintScale = math.Max(0, have/maintMPS)
 			p.share = 0
 		}
-		p.wand = math.Max(0, 1-used*p.maintScale-p.share-p.rate*p.gcd)
+		p.wand = math.Max(0, 1-usedAt(p.maintScale)-p.share-p.rate*p.gcd)
 		return p
 	}
 	// solveWith5SR finds the fixed point between wand/idle time and the
@@ -843,7 +981,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		evalRegen := func(r float64) (plan, float64) {
 			b := st.ManaMax/fight.Seconds + r
 			p := solveBudget(c, b)
-			castsPS := maintCastsPS*p.maintScale + p.rate
+			castsPS := castsAt(p.maintScale) + p.rate
 			if fExec > 0 {
 				castsPS += p.share / fExec
 			}
@@ -868,8 +1006,8 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		return solveBudget(c, b), b
 	}
 	healing := func(p plan, c *converter) float64 {
-		_, hps, _ := maintenance(p.share)
-		hps = hps*p.maintScale + p.share*fHPS
+		_, hps, _ := maintenance(p.share, p.maintScale)
+		hps += p.share * fHPS
 		if c != nil && netHealth {
 			hps -= p.rate * c.health
 		}
@@ -897,8 +1035,8 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		}
 	}
 	damage := func(p plan) float64 {
-		dps, _, _ := maintenance(p.share)
-		return (dps+procDPS)*p.maintScale + p.share*fDPS + p.recover*sDPS + p.wand*wandDPS
+		dps, _, _ := maintenance(p.share, p.maintScale)
+		return dps + procDPS*p.maintScale + p.share*fDPS + p.recover*sDPS + p.wand*wandDPS
 	}
 	// A standby spell that returns health (Drain Life) next to Life Tap: when
 	// the health limits the conversions, time on it buys more of them. What
@@ -968,16 +1106,55 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	}
 	share, maintScale, wandFraction := chosen.share, chosen.maintScale, chosen.wand
 
-	_, maintHPS, maintLeech := maintenance(share)
+	_, maintHPS, maintLeech := maintenance(share, maintScale)
+	keep := keepAt(maintScale)
+	kept := func(i int) float64 { // the share of its casts a maintenance part keeps
+		if keep == nil {
+			return 1
+		}
+		return keep[i]
+	}
 	m.DPS = damage(chosen) + autoAtkDPS + autoShotDPS + petDPS
-	m.HPS = maintHPS*maintScale + share*fHPS
+	// Weapon imbues ride on the weapon hits: the white swings and the
+	// rotation's weapon abilities as often as the plan casts them.
+	var imbues []Row
+	if autoAtkDPS > 0 && (st.MainHandImbue != nil || st.OffHandImbue != nil) {
+		var yellowMH, yellowOH float64
+		for i, p := range parts {
+			if !weaponStrike(p.act.Spell) || p.res.ExecuteSec <= 0 || p.sh.DirectAvg <= 0 {
+				continue
+			}
+			casts := p.share / p.res.ExecuteSec * kept(i)
+			if i == fillerIdx {
+				casts = share / p.res.ExecuteSec
+			}
+			if p.act.Spell.OffHand {
+				yellowOH += casts * p.sh.HitChance
+			} else {
+				yellowMH += casts * p.sh.HitChance
+			}
+		}
+		imbues = imbueRows(st, tgt, yellowMH, yellowOH)
+		for _, r := range imbues {
+			m.DPS += r.Value
+		}
+	}
+	m.HPS = maintHPS + share*fHPS
 	if conv != nil && netHealth {
 		m.HPS -= chosen.rate * conv.health
 	}
-	m.SelfHealPS = maintLeech*maintScale + share*fLeech + chosen.recover*sLeech
+	m.SelfHealPS = maintLeech + share*fLeech + chosen.recover*sLeech
+	// The played fight casts by priority until the mana is gone, not by what
+	// each spell does per mana: its estimate of the health coming back takes
+	// every leech spell cut alike.
+	_, _, leechAll := maintenance(share, 1)
+	m.selfHealEven = leechAll*maintScale + share*fLeech + chosen.recover*sLeech
 
 	// Breakdown.
 	for i, p := range parts {
+		if i != fillerIdx && kept(i) <= 0 {
+			continue // the mana went to spells that do more with it: never cast
+		}
 		row := Row{SpellID: p.act.Spell.ID, BaseID: p.act.Spell.BaseID, Label: p.act.Spell.Name, Kind: p.act.Kind}
 		if p.act.Kind == "debuff" {
 			row.TakenPct = p.act.TakenPct
@@ -987,9 +1164,9 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			row.SharePct = share * 100
 			row.Leech = share * fLeech
 		} else {
-			k := (1 + share*p.haste) * maintScale
-			dps, hps = p.dps*k, p.hps*maintScale
-			row.SharePct = p.share * maintScale * 100
+			k := (1 + share*p.haste) * kept(i)
+			dps, hps = p.dps*k, p.hps*kept(i)
+			row.SharePct = p.share * kept(i) * 100
 			row.Leech = p.leech * k
 		}
 		row.Value = dps
@@ -1043,6 +1220,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if autoAtkDPS > 0 {
 		m.Breakdown = append(m.Breakdown, Row{Label: "Auto Attack", Kind: "autoattack", Value: autoAtkDPS})
 	}
+	m.Breakdown = append(m.Breakdown, imbues...)
 	if autoShotDPS > 0 {
 		m.Breakdown = append(m.Breakdown, Row{Label: "Auto Shot", Kind: "autoshot", Value: autoShotDPS})
 	}

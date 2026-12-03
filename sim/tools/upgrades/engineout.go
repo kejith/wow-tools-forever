@@ -48,6 +48,9 @@ func engineSection(eng *enginebundle.Engine, c *sv.Table, classFile string, o Op
 		if row.SharePct == 0 && (row.Kind == "autoattack" || row.Kind == "autoshot" || row.Kind == "pet") {
 			note = i18n.T("runs continuously")
 		}
+		if row.Kind == "imbue" {
+			note = i18n.T("triggers on the hits of the weapon it is on")
+		}
 		if row.Kind == "lifetap" || row.Kind == "mana" {
 			note = i18n.T("{n:.1f} casts per minute", "n", row.PerMin) + ", " + note
 			if row.ManaGain != 0 {

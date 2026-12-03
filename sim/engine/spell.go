@@ -51,6 +51,16 @@ type Spell struct {
 	Normalized bool    // AP weapon bonus uses normalized weapon speed (Effect 121)
 	APCoeff    float64 // direct attack power scaling coefficient (e.g. Bloodthirst 0.45)
 	OnSwing    bool    // replaces next white swing instead of spending GCD (Heroic Strike, Cleave)
+	// OffHand: the weapon damage is the off-hand weapon's (Lava Lash). Without
+	// a weapon in the off hand the ability does nothing.
+	OffHand bool
+	// ImbueBonusKind and ImbueBonusPct: the ability deals that much more when
+	// the weapon it strikes with carries this imbue (Lava Lash with Flametongue).
+	ImbueBonusKind string
+	ImbueBonusPct  float64
+	// CooldownGroup joins spells that share one cooldown (the shaman's shocks:
+	// SpellCategories.Category). 0 = the spell's cooldown is its own.
+	CooldownGroup int
 }
 
 // Heals reports whether the spell counts for the healer metrics: a heal or
@@ -59,8 +69,12 @@ func (sp *Spell) Heals() bool { return sp.IsHeal || sp.Absorb != nil }
 
 // Cost is what one cast takes.
 type Cost struct {
-	Mana        float64
-	PerLevel    float64
+	Mana     float64
+	PerLevel float64
+	// PctBase is the cost in percent of the class's base mana
+	// (SpellPower.PowerCostPct): what Forever's newer spells cost instead of a
+	// fixed amount (Stormstrike 8, Lava Lash 1).
+	PctBase     float64
 	Rage        float64
 	Energy      float64
 	ComboPoints bool

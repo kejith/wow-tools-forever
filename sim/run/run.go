@@ -18,7 +18,7 @@ import (
 )
 
 // Version of the engine contract; printed by --version and in the output.
-const Version = "0.11.0"
+const Version = "0.12.0"
 
 // Input is the bundle the Python side sends. Stats are the character
 // sheet's totals (gear included) from the WoW Tools Forever snapshot; deltas are
@@ -67,6 +67,30 @@ type Character struct {
 	SetBonusSpells []int               `json:"setBonusSpells,omitempty"` // active item set bonus spell ids on equipped gear
 	Procs          []engine.ProcEffect `json:"procs,omitempty"`          // item/trinket/enchant procs
 	OnUse          []engine.OnUseEffect `json:"onUse,omitempty"`         // active on-use trinkets
+	// SpellCosts are the game's own mana costs of spellbook spells (spell id
+	// -> mana): a spell that costs a share of the base mana tells the base
+	// mana, which the snapshot does not have.
+	SpellCosts map[string]float64 `json:"spellCosts,omitempty"`
+	// WeaponEnchants are the temporary weapon enchants of the snapshot
+	// (SpellItemEnchantment ids; 0 = none or not exported): the imbue a
+	// shaman had on each weapon.
+	WeaponEnchants WeaponEnchants `json:"weaponEnchants,omitempty"`
+}
+
+// WeaponEnchants are the temporary enchant ids of the two weapon slots.
+type WeaponEnchants struct {
+	MainHand int `json:"mainHand,omitempty"`
+	OffHand  int `json:"offHand,omitempty"`
+}
+
+// WeaponSwap is the weapon side of an item swap: the weapon each hand holds
+// afterwards. nil leaves a hand as it is; a zero Weapon empties it (a shield
+// or a held item in the off hand, nothing in either). Speed, damage range and
+// which hands hold a weapon are not stat deltas: a swap that touches a weapon
+// slot names the weapons.
+type WeaponSwap struct {
+	MainHand *engine.Weapon `json:"mainHand,omitempty"`
+	OffHand  *engine.Weapon `json:"offHand,omitempty"`
 }
 
 // Stats are the sheet totals the engine starts from.
@@ -121,6 +145,10 @@ type Stats struct {
 	OffHand           engine.Weapon  `json:"offHand,omitempty"`
 	Ranged            engine.Weapon  `json:"ranged,omitempty"`
 	PetDPS            float64        `json:"petDps,omitempty"`
+	// BaseMana is the class's mana without intellect, as far as the caller
+	// can tell (the pool minus what the intellect gives). Character.SpellCosts
+	// replace it where they say it exactly.
+	BaseMana float64 `json:"baseMana,omitempty"`
 }
 
 // Evaluation is one stat delta to rate (an item swap, or a package prefix).
@@ -133,6 +161,11 @@ type Evaluation struct {
 	HasProcChange  bool                 `json:"hasProcChange,omitempty"`  // true when item-sourced procs/on-use effects differ from baseline
 	Procs          []engine.ProcEffect  `json:"procs,omitempty"`          // replacement item procs when HasProcChange is true
 	OnUse          []engine.OnUseEffect `json:"onUse,omitempty"`          // replacement item on-use effects when HasProcChange is true
+	// Weapons names the weapons after a swap that touches a weapon slot. The
+	// best rotation is then picked again for this evaluation, whatever
+	// Input.Reoptimize says: with another weapon set another one may win
+	// (Lava Lash needs an off-hand weapon).
+	Weapons *WeaponSwap `json:"weapons,omitempty"`
 }
 
 // Result is the metric change of one evaluation. MC marks gains that were
@@ -421,6 +454,9 @@ func Prepare(in Input) (*Session, Output) {
 	mods.OnUse = append(mods.OnUse, in.Character.OnUse...)
 
 	st := buildState(in.Character, mods)
+	if base := baseManaFromCosts(cat, st, in.Character.SpellCosts); base > 0 {
+		st.BaseMana = base
+	}
 
 	known := map[int]bool{}
 	if len(in.Character.Spellbook) > 0 {
@@ -684,8 +720,17 @@ func Prepare(in Input) (*Session, Output) {
 // any active set bonus spell changes) so identical evaluations in one batch are
 // evaluated only once.
 func evalSignature(d map[string]float64, hasSetChange bool, setSpells []int,
-	hasProcChange bool, procs []engine.ProcEffect, onUse []engine.OnUseEffect) string {
+	hasProcChange bool, procs []engine.ProcEffect, onUse []engine.OnUseEffect, weapons *WeaponSwap) string {
 	var b []byte
+	if weapons != nil {
+		for _, w := range []*engine.Weapon{weapons.MainHand, weapons.OffHand} {
+			if w == nil {
+				b = append(b, "W-;"...)
+			} else {
+				b = fmt.Appendf(b, "W%.6g:%.6g:%.6g:%.6g:%.6g;", w.Min, w.Max, w.Speed, w.NormSpeed, w.DPS)
+			}
+		}
+	}
 	if len(d) > 0 {
 		keys := make([]string, 0, len(d))
 		for k, v := range d {
@@ -730,8 +775,18 @@ func evalSignature(d map[string]float64, hasSetChange bool, setSpells []int,
 }
 
 func (s *Session) stateFor(delta map[string]float64, hasSetChange bool, setSpells []int,
-	hasProcChange bool, procs []engine.ProcEffect, onUse []engine.OnUseEffect) *engine.State {
+	hasProcChange bool, procs []engine.ProcEffect, onUse []engine.OnUseEffect, weapons *WeaponSwap) *engine.State {
 	st := s.st
+	if weapons != nil && (weapons.MainHand != nil || weapons.OffHand != nil) {
+		cp := *st
+		if weapons.MainHand != nil {
+			cp.MainHand = *weapons.MainHand
+		}
+		if weapons.OffHand != nil {
+			cp.OffHand = *weapons.OffHand
+		}
+		st = &cp
+	}
 	if hasSetChange || hasProcChange {
 		cp := *st
 		m := s.talentMods.Clone()
@@ -776,6 +831,7 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 		hasProcChange bool
 		procs         []engine.ProcEffect
 		onUse         []engine.OnUseEffect
+		weapons       *WeaponSwap
 		res           Result
 		best          []engine.Action
 	}
@@ -783,7 +839,7 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 	uniques := make([]uniqueEval, 0, len(evals))
 	evToUniq := make([]int, len(evals))
 	for i, ev := range evals {
-		sig := evalSignature(ev.Delta, ev.HasSetChange, ev.SetBonusSpells, ev.HasProcChange, ev.Procs, ev.OnUse)
+		sig := evalSignature(ev.Delta, ev.HasSetChange, ev.SetBonusSpells, ev.HasProcChange, ev.Procs, ev.OnUse, ev.Weapons)
 		if idx, ok := sigIdx[sig]; ok {
 			evToUniq[i] = idx
 			continue
@@ -793,7 +849,7 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 		evToUniq[i] = idx
 		uniques = append(uniques, uniqueEval{
 			delta: ev.Delta, hasSetChange: ev.HasSetChange, setSpells: ev.SetBonusSpells,
-			hasProcChange: ev.HasProcChange, procs: ev.Procs, onUse: ev.OnUse,
+			hasProcChange: ev.HasProcChange, procs: ev.Procs, onUse: ev.OnUse, weapons: ev.Weapons,
 		})
 	}
 
@@ -805,14 +861,14 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 
 	evalOne := func(i int) {
 		u := &uniques[i]
-		if len(u.delta) == 0 && !u.hasSetChange && !u.hasProcChange {
+		if len(u.delta) == 0 && !u.hasSetChange && !u.hasProcChange && u.weapons == nil {
 			u.res = Result{Value: baseDetVal}
 			u.best = s.actions
 			return
 		}
-		st := s.stateFor(u.delta, u.hasSetChange, u.setSpells, u.hasProcChange, u.procs, u.onUse)
+		st := s.stateFor(u.delta, u.hasSetChange, u.setSpells, u.hasProcChange, u.procs, u.onUse, u.weapons)
 		with := s.actions
-		if reoptimize {
+		if reoptimize || u.weapons != nil {
 			top := math.Inf(-1)
 			for _, r := range s.rots {
 				if v := engine.Evaluate(st, s.fight, r, s.scoreMetric).Value; v > top {
@@ -902,13 +958,13 @@ func (s *Session) Eval(evals []Evaluation, reoptimize bool) Output {
 				continue
 			}
 			u := &uniques[c.uniq]
-			if len(u.delta) == 0 && !u.hasSetChange && !u.hasProcChange {
+			if len(u.delta) == 0 && !u.hasSetChange && !u.hasProcChange && u.weapons == nil {
 				r := Result{Value: s.mcBase.Mean, MC: true}
 				mcCache[c.uniq] = r
 				out.Results[c.key] = r
 				continue
 			}
-			m := engine.RunMC(s.stateFor(u.delta, u.hasSetChange, u.setSpells, u.hasProcChange, u.procs, u.onUse), s.fight, u.best, s.metric, s.in.Iterations, seed)
+			m := engine.RunMC(s.stateFor(u.delta, u.hasSetChange, u.setSpells, u.hasProcChange, u.procs, u.onUse, u.weapons), s.fight, u.best, s.metric, s.in.Iterations, seed)
 			r := Result{Value: m.Mean, Gain: m.Mean - s.mcBase.Mean, MC: true}
 			if s.mcBase.Mean != 0 {
 				r.GainPct = r.Gain / s.mcBase.Mean * 100
@@ -927,6 +983,28 @@ func Run(in Input) Output {
 		return out
 	}
 	return sess.Eval(in.Evaluations, in.Reoptimize)
+}
+
+// baseManaFromCosts reads the base mana off the game's own cost of a spell
+// that costs a share of it and that no talent makes cheaper: the one with
+// the biggest share, where the game's rounding matters least. 0 = no such
+// spell in the export.
+func baseManaFromCosts(cat *catalog.Catalog, st *engine.State, costs map[string]float64) float64 {
+	best, bestPct := 0.0, 0.0
+	for key, cost := range costs {
+		var id int
+		if _, err := fmt.Sscanf(key, "%d", &id); err != nil || cost <= 0 {
+			continue
+		}
+		sp := cat.Spells[id]
+		if sp == nil || sp.Cost.PctBase <= 0 || sp.Cost.Mana != 0 || engine.CostModified(sp, st) {
+			continue
+		}
+		if sp.Cost.PctBase > bestPct || (sp.Cost.PctBase == bestPct && cost/(sp.Cost.PctBase/100) > best) {
+			best, bestPct = cost/(sp.Cost.PctBase/100), sp.Cost.PctBase
+		}
+	}
+	return best
 }
 
 func buildState(ch Character, mods engine.Mods) *engine.State {
@@ -991,6 +1069,9 @@ func buildState(ch Character, mods engine.Mods) *engine.State {
 		PetDPS:            ch.Stats.PetDPS,
 		LifeTap:           ch.Stats.LifeTap,
 		Mods:              mods,
+		BaseMana:          ch.Stats.BaseMana,
+		MainHandEnchant:   ch.WeaponEnchants.MainHand,
+		OffHandEnchant:    ch.WeaponEnchants.OffHand,
 	}
 	if r, ok := regen[ch.ClassFile]; ok {
 		st.RegenBasePS, st.RegenSpiritFactor = r[0], r[1]

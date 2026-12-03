@@ -325,3 +325,24 @@ func TestTooltipRobesFallbackAndResistDedup(t *testing.T) {
 		t.Errorf("expected 1 Shadow Resistance line after dedup, got %d in %v", count, dupLines)
 	}
 }
+
+func TestArmorAllowedPhysicalFloor(t *testing.T) {
+	shaman26 := usableArmorFor("SHAMAN", 26)
+	// Physical spec (e.g. Enhancement Shaman): no non-cloak Cloth, but cloaks and Leather are allowed.
+	if armorAllowed(shaman26, 1, "INVTYPE_HEAD", true) {
+		t.Error("physical spec should reject cloth head armor")
+	}
+	if !armorAllowed(shaman26, 1, "INVTYPE_CLOAK", true) {
+		t.Error("physical spec must still allow cloaks (Class 4 Subclass 1)")
+	}
+	if !armorAllowed(shaman26, 2, "INVTYPE_HEAD", true) {
+		t.Error("physical spec level 26 shaman should allow leather head")
+	}
+	if armorAllowed(shaman26, 3, "INVTYPE_HEAD", true) {
+		t.Error("level 26 shaman cannot wear mail yet")
+	}
+	// Caster/healer spec (e.g. Elemental/Resto Shaman) keeps Cloth as an option.
+	if !armorAllowed(shaman26, 1, "INVTYPE_HEAD", false) {
+		t.Error("caster/healer spec should still allow cloth head armor")
+	}
+}

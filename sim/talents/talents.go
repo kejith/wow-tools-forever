@@ -115,6 +115,7 @@ type override struct {
 	CountsBases   []int              `json:"countsBases"`
 	Max           int                `json:"max"`
 	DurationSec   float64            `json:"durationSec"`
+	Swings        int                `json:"swings"` // kind "proc": the buff lasts for that many white swings
 	Trigger       string             `json:"trigger"`
 	ICDSec        float64            `json:"icdSec"`
 	CostRefundPct float64            `json:"costRefundPct"`
@@ -443,6 +444,24 @@ func applyRule(cat *catalog.Catalog, mods *engine.Mods, info *Info, o override) 
 		mods.ChannelHastes = append(mods.ChannelHastes, engine.ChannelHaste{
 			Channel: channel, Pct: v, Affects: bases(o.AffectsBases),
 		})
+	case "cast_regen_proc":
+		dur := o.DurationSec
+		if dur <= 0 {
+			dur = 15
+		}
+		regenPct := o.Value
+		if regenPct <= 0 {
+			regenPct = 50
+		}
+		info.Bases = bases(o.AffectsBases)
+		for _, trig := range o.AffectsBases {
+			mods.CastRegenProcs = append(mods.CastRegenProcs, engine.CastRegenProc{
+				TriggerBase:     trig,
+				ChancePct:       v,
+				DurationSec:     dur,
+				CastingRegenPct: regenPct,
+			})
+		}
 	case "kill_proc":
 		// The talent's value is the chance; the buff it triggers says what it
 		// gives and for how long. Whether it counts depends on the kills the
@@ -478,6 +497,7 @@ func applyRule(cat *catalog.Catalog, mods *engine.Mods, info *Info, o override) 
 			ChancePct:     v,
 			ICDSec:        o.ICDSec,
 			DurationSec:   o.DurationSec,
+			Swings:        o.Swings,
 			SchoolMask:    mask,
 			CostRefundPct: o.CostRefundPct,
 			DamagePct:     o.DamagePct,

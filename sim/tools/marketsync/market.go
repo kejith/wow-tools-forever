@@ -337,9 +337,13 @@ func LoadPrices(wow string) (*sv.Table, *SourceInfo, error) {
 	if realmKey != "" {
 		market, hasMarket = MarketFromAuctionator(wow, realmKey)
 	}
+	if !hasMarket {
+		// Fallback 1: detect market from empty Auctionator realm keys or WoWToolsForever.lua characters.
+		market, hasMarket = DetectPrimaryMarket(wow)
+	}
 	if !hasMarket && syncDir != "" {
-		// Fallback: if no local Auctionator.lua yet, check if there is exactly one cached market for this portal.
-		market, hasMarket = findFallbackMarket(syncDir, DetectPortal(wow))
+		// Fallback 2: match a single cached market for this portal (and primary character faction).
+		market, hasMarket = FindCachedMarket(syncDir, wow)
 	}
 	info.Market = market
 
@@ -369,7 +373,16 @@ func LoadPrices(wow string) (*sv.Table, *SourceInfo, error) {
 	return local, info, nil
 }
 
-func findFallbackMarket(syncDir, portal string) (MarketKey, bool) {
+// FindCachedMarket returns the unique cached market under syncDir matching the game's portal
+// (and, when multiple exist, the most recent character's faction).
+func FindCachedMarket(syncDir, wowDir string) (MarketKey, bool) {
+	if syncDir == "" {
+		return MarketKey{}, false
+	}
+	return findFallbackMarket(syncDir, DetectPortal(wowDir), DetectPrimaryFaction(wowDir))
+}
+
+func findFallbackMarket(syncDir, portal, faction string) (MarketKey, bool) {
 	entries, err := os.ReadDir(syncDir)
 	if err != nil {
 		return MarketKey{}, false
@@ -397,8 +410,21 @@ func findFallbackMarket(syncDir, portal string) (MarketKey, bool) {
 			}
 		}
 	}
+	if len(found) > 1 && faction != "" {
+		var filtered []MarketKey
+		for _, mk := range found {
+			if mk.Faction == faction {
+				filtered = append(filtered, mk)
+			}
+		}
+		found = filtered
+	}
 	if len(found) == 1 {
-		return found[0], true
+		mk := found[0]
+		if synced, err := ReadCache(MergedCachePath(syncDir, mk)); err == nil && synced.RealmDisplay != "" {
+			mk.RealmDisplay = synced.RealmDisplay
+		}
+		return mk, true
 	}
 	return MarketKey{}, false
 }

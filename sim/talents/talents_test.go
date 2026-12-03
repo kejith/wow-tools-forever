@@ -221,8 +221,8 @@ func TestOverridesFile(t *testing.T) {
 	}
 	kinds := map[string]bool{"life_tap_pct": true, "dot_crit": true, "healing_pct": true, "school_damage_pct": true,
 		"school_crit_bonus_pct": true, "crit_mana_refund": true,
-		"wand_pct": true, "dot_stack": true, "channel_dot_haste": true, "kill_proc": true, "stack_proc": true,
-		"crit_debuff": true, "instant_proc": true, "proc": true, "generic": true, "ignore": true}
+		"wand_pct": true, "dot_stack": true, "channel_dot_haste": true, "kill_proc": true, "cast_regen_proc": true,
+		"stack_proc": true, "crit_debuff": true, "instant_proc": true, "proc": true, "generic": true, "ignore": true}
 	for id, o := range over {
 		if o.Source == "" {
 			t.Errorf("%d (%s): no source", id, o.Name)
@@ -232,6 +232,9 @@ func TestOverridesFile(t *testing.T) {
 		}
 		if o.Kind == "dot_stack" && (len(o.AffectsBases) == 0 || len(o.CountsBases) == 0) {
 			t.Errorf("%d (%s): a dot_stack needs both lists", id, o.Name)
+		}
+		if o.Kind == "cast_regen_proc" && (len(o.AffectsBases) == 0 || o.DurationSec <= 0 || o.Value <= 0) {
+			t.Errorf("%d (%s): a cast_regen_proc needs affectsBases, durationSec, and value", id, o.Name)
 		}
 	}
 }

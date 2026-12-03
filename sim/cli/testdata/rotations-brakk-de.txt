@@ -1,4 +1,4 @@
-Brakk, Stufe 53 Hexenmeister | Kampfmodell 0.11.0
+Brakk, Stufe 53 Hexenmeister | Kampfmodell 0.12.0
 
 === Schaden ===
 Jeder Kampf wird Zauber für Zauber mit jeder Rotation durchgespielt, die du wirken könntest; das ist die beste.

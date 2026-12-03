@@ -52,10 +52,12 @@ type BiSCatalogItem struct {
 	ID       int64       `json:"-"`
 	Name     string      `json:"n"`
 	NameDE   string      `json:"nd,omitempty"`
-	Quality  int64       `json:"q"`
-	ItemLvl  int64       `json:"i"`
-	ReqLvl   int64       `json:"r"`
-	ClassID  int64       `json:"c"`
+	Quality      int64       `json:"q"`
+	ItemLvl      int64       `json:"i"`
+	ReqLvl       int64       `json:"r"`
+	ReqSkill     int64       `json:"rs,omitempty"`
+	ReqSkillRank int64       `json:"rsr,omitempty"`
+	ClassID      int64       `json:"c"`
 	SubID    int64       `json:"sc"`
 	InvType  int64       `json:"inv"`
 	Classes  []string    `json:"cl,omitempty"`

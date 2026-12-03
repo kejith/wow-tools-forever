@@ -232,3 +232,94 @@ func TestComputeBiSFilteringRankingAndLevelMode(t *testing.T) {
 		t.Fatalf("expected targetValue > setValue, got %v <= %v", pkg60.Get("targetValue"), res60.Get("setValue"))
 	}
 }
+
+func TestComputeBiSReqSkillAndPhysicalArmorFloor(t *testing.T) {
+	i18n.SetLanguage("en", "")
+	wow := t.TempDir()
+	charDir := filepath.Join(wow, "WTF", "Account", "TEST", "Realm", "Testsham", "SavedVariables")
+	if err := os.MkdirAll(charDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svLua := `WoWToolsForever_Char = {
+	["character"] = {
+		["name"] = "Testsham",
+		["class"] = "Shaman",
+		["classFile"] = "SHAMAN",
+		["faction"] = "Horde",
+		["level"] = 26,
+		["money"] = 10000,
+		["stats"] = { ["strength"] = 60, ["agility"] = 50, ["intellect"] = 50, ["stamina"] = 70, ["spirit"] = 60, ["attackPower"] = 160 },
+	},
+	["talents"] = {
+		["class"] = {
+			{ ["groups"] = {
+				{ ["name"] = "Elemental", ["spent"] = 0 },
+				{ ["name"] = "Enhancement", ["spent"] = 17 },
+				{ ["name"] = "Restoration", ["spent"] = 0 },
+			} },
+		},
+	},
+	["equipment"] = {},
+	["skills"] = {
+		["skills"] = {
+			{ ["name"] = "Leatherworking", ["rank"] = 150, ["max"] = 225 },
+		},
+	},
+}
+`
+	if err := os.WriteFile(filepath.Join(charDir, "WoWToolsForever.lua"), []byte(svLua), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	mk := func(id int64, name string, q, ilvl, req, reqSkill, reqSkillRank, cls, sub, inv int64, st string, srcs []BiSSource) *BiSCatalogItem {
+		stats, u, th, hp := parseCompactStats(st)
+		return &BiSCatalogItem{
+			ID: id, Name: name, Quality: q, ItemLvl: ilvl, ReqLvl: req,
+			ReqSkill: reqSkill, ReqSkillRank: reqSkillRank,
+			ClassID: cls, SubID: sub, InvType: inv,
+			StatStr: st, RawStats: stats, Unique: u, TwoHand: th, HasProc: hp, Sources: srcs,
+		}
+	}
+	cat := &BiSCatalog{
+		PlacesDE: map[string]string{},
+		Items: map[int64]*BiSCatalogItem{
+			// Engineering 270 goggles with ReqLvl=0: must be excluded without Engineering 270.
+			91001: mk(91001, "High-End Eng Goggles", 3, 54, 0, 202, 270, 4, 2, 1, "st20ag20in20", []BiSSource{{Kind: SrcCrafted, Label: "Engineering 270", Skill: 202, SkillRank: 270}}),
+			// Cloth head with high stats: must be excluded by physical armor floor.
+			91002: mk(91002, "Cloth Caster Hood", 3, 28, 24, 0, 0, 4, 1, 1, "st15ag15in15", []BiSSource{{Kind: SrcDungeon, Label: "Boss A, BFD"}}),
+			// Leather head: must be kept.
+			91003: mk(91003, "Leather Helm", 2, 26, 22, 0, 0, 4, 2, 1, "st8ag6", []BiSSource{{Kind: SrcDungeon, Label: "Boss B, BFD"}}),
+			// Cloak (Class 4 Sub 1, InvType 16): must NOT be filtered by physical armor floor!
+			91004: mk(91004, "Physical Cloak", 2, 26, 22, 0, 0, 4, 1, 16, "st5ag5", []BiSSource{{Kind: SrcDungeon, Label: "Boss C, BFD"}}),
+		},
+		DataSources: []string{"Test"},
+	}
+
+	res, err := ComputeBiS(wow, "Testsham", nil, BiSOptions{
+		LevelMode: "current",
+		Spec:      "enhancement",
+		Top:       10,
+		Sources:   []string{SrcDungeon, SrcCrafted},
+		Engine:    "off",
+		Catalog:   cat,
+	})
+	if err != nil {
+		t.Fatalf("ComputeBiS enhancement: %v", err)
+	}
+	gotBySlot := map[int64][]int64{}
+	for _, rawSlot := range res.Get("slots").([]any) {
+		so := rawSlot.(*pyjson.Obj)
+		slotID := so.Get("slot").(int64)
+		for _, rawCand := range so.Get("candidates").([]any) {
+			gotBySlot[slotID] = append(gotBySlot[slotID], rawCand.(*pyjson.Obj).Get("id").(int64))
+		}
+	}
+	// Head (slot 1): only Leather Helm 91003 (Eng goggles 91001 & Cloth hood 91002 excluded).
+	if head := gotBySlot[1]; len(head) != 1 || head[0] != 91003 {
+		t.Fatalf("head candidates = %v, want [91003]", head)
+	}
+	// Back (slot 15): Cloak 91004 must still be present!
+	if back := gotBySlot[15]; len(back) != 1 || back[0] != 91004 {
+		t.Fatalf("back candidates = %v, want [91004]", back)
+	}
+}

@@ -196,10 +196,11 @@
       "effect": 0,
       "perRank": 5,
       "trigger": "melee_crit",
-      "durationSec": 6,
+      "durationSec": 15,
+      "swings": 3,
       "statDelta": {"meleeHaste": 0},
       "unverified": true,
-      "source": "Warrior/Shaman talent: melee critical strikes grant +5/10/15/20/25% melee haste for the next 3 swings (approximated as 6 s buff)."
+      "source": "Warrior/Shaman talent: a melee critical strike raises the attack speed for the next 3 swings (the spell text; the shaman's buff 16257 has 3 charges and lasts 15 s). The value per rank comes from the trait tables (shaman 6/12/18/24/30%), else 5% per rank. Not checked in the game: which hits count as swings."
     },
     {
       "name": "Vengeance",
@@ -235,6 +236,18 @@
       "statDelta": {"meleeCrit": 0},
       "unverified": true,
       "source": "Shaman Elemental talent: offensive spell crits increase melee crit chance by 3/6/9% for 10 s."
+    },
+    {
+      "name": "Improved Stormstrike",
+      "spells": [1223031],
+      "kind": "cast_regen_proc",
+      "effect": 0,
+      "perRank": 50,
+      "affectsBases": [17364],
+      "value": 50,
+      "durationSec": 15,
+      "unverified": true,
+      "source": "Forever Shaman Enhancement talent: 50/100% chance on Stormstrike cast (Curve 85305) to grant 50% in-combat mana regeneration for 15 s. Defensive dodge/parry cooldown reset is not modeled for DPS."
     }
   ]
 }

@@ -368,6 +368,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 			equippedIDBySlot[s] = int64(id)
 		}
 	}
+	recByID := map[int64]*sv.Table{} // the record of every candidate, for the weapons of a swap
 	valueBatch := func(evals []eval, reoptimize bool) (map[string]float64, error) {
 		if eng != nil {
 			list := make([]enginebundle.Eval, len(evals))
@@ -394,10 +395,12 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 					}
 				}
 				swapProcs, swapOnUse, hasProcChange := eng.TrinketCat.SwapEffects(equippedIDBySlot, ev.rm, ev.addIDs)
+				weapons := engineWeapons(classFile, equipped, ev.rm, ev.addIDs, recByID, delta)
 				list[i] = enginebundle.Eval{
 					Key: ev.key, Delta: delta, NoMC: ev.noMC,
 					HasSetChange: hasSetChange, SetBonusSpells: setSpells,
 					HasProcChange: hasProcChange, Procs: swapProcs, OnUse: swapOnUse,
+					Weapons: weapons,
 				}
 			}
 			return eng.Batch(list, reoptimize)
@@ -459,6 +462,16 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 		if it.ReqLvl > int64(targetLevel) {
 			continue
 		}
+		if it.ReqSkill > 0 {
+			have := charSkills[it.ReqSkill]
+			if o.LevelMode == "60" {
+				if have == 0 {
+					continue
+				}
+			} else if have == 0 || have < it.ReqSkillRank {
+				continue
+			}
+		}
 		if it.Faction != "" && faction != "" && it.Faction != faction {
 			continue
 		}
@@ -473,7 +486,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 		if it.ClassID == 2 && !usableWep[it.SubID] {
 			continue
 		}
-		if it.ClassID == 4 && !usableArm[it.SubID] {
+		if it.ClassID == 4 && !armorAllowed(usableArm, it.SubID, eqLoc, physical) {
 			continue
 		}
 
@@ -507,6 +520,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 		}
 
 		svTab := it.ToSVTable(exportedItems[id], lang)
+		recByID[int64(it.ID)] = svTab
 		tip := tipLines(svTab)
 		ranged := len(slots) == 1 && slots[0] == 18
 		norm := normValue(svTab, ranged)

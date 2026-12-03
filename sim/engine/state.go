@@ -172,6 +172,19 @@ type State struct {
 	PetDPS            float64
 	LifeTap           LifeTap
 	Mods              Mods
+	// BaseMana is the class's mana at this level without intellect: what a
+	// cost in percent (Cost.PctBase) is a share of. 0 = unknown, such spells
+	// then cost nothing.
+	BaseMana float64
+	// MainHandEnchant and OffHandEnchant are the temporary weapon enchants of
+	// the snapshot (SpellItemEnchantment ids; 0 = none or not exported).
+	MainHandEnchant int
+	OffHandEnchant  int
+	// MainHandImbue and OffHandImbue are the weapon imbues the class module
+	// takes as active (Windfury, Flametongue). The off-hand one counts while
+	// there is a weapon in the off hand.
+	MainHandImbue *WeaponImbue
+	OffHandImbue  *WeaponImbue
 }
 
 // RegenPS is the full mana regeneration per second outside the five-second rule.
@@ -184,8 +197,14 @@ func (st *State) RegenPS() float64 {
 // through) and while idle (outside the five-second rule). Buffs from kills
 // (Spirit Tap) count for the share of the fight they are up.
 func (st *State) Regen(fight Fight) (casting, idle float64) {
+	return st.RegenWithExtra(fight, 0)
+}
+
+// RegenWithExtra is Regen with extraCastingPct additional in-combat spirit
+// regeneration percentage (e.g. from cast-triggered procs like Improved Stormstrike).
+func (st *State) RegenWithExtra(fight Fight, extraCastingPct float64) (casting, idle float64) {
 	full := st.RegenPS()
-	share := math.Min(100, st.Mods.CastingRegenPct) / 100
+	share := math.Min(100, st.Mods.CastingRegenPct+extraCastingPct) / 100
 	casting, idle = full*share, full
 	for _, p := range st.Mods.KillProcs {
 		up := p.uptime(fight)
@@ -193,11 +212,33 @@ func (st *State) Regen(fight Fight) (casting, idle float64) {
 			continue
 		}
 		boosted := st.RegenBasePS + st.Spirit*(1+p.SpiritPct/100)*st.RegenSpiritFactor
-		boostedShare := math.Min(100, st.Mods.CastingRegenPct+p.CastingRegenPct) / 100
+		boostedShare := math.Min(100, st.Mods.CastingRegenPct+extraCastingPct+p.CastingRegenPct) / 100
 		casting += up * (boosted*boostedShare - full*share)
 		idle += up * (boosted - full)
 	}
 	return st.MP5/5 + casting, st.MP5/5 + idle
+}
+
+// CastRegenBonusPct returns the expected extra in-combat spirit regeneration
+// percent from Mods.CastRegenProcs given each base spell's cast rate (casts/sec).
+func (st *State) CastRegenBonusPct(rateByBase map[int]float64) float64 {
+	var extra float64
+	for _, p := range st.Mods.CastRegenProcs {
+		rate := rateByBase[p.TriggerBase]
+		if rate <= 0 || p.ChancePct <= 0 || p.DurationSec <= 0 || p.CastingRegenPct <= 0 {
+			continue
+		}
+		chance := math.Min(1, p.ChancePct/100)
+		// Expected uptime over a periodic cast cadence: 1 - (1 - p)^(rate * dur).
+		var up float64
+		if chance >= 1 {
+			up = math.Min(1, rate*p.DurationSec)
+		} else {
+			up = 1 - math.Pow(1-chance, rate*p.DurationSec)
+		}
+		extra += up * p.CastingRegenPct
+	}
+	return extra
 }
 
 // KillProcUptime is the share of the fight (0..1) the character's kill buff
@@ -298,6 +339,25 @@ func (f Fight) Enemies() int {
 	return f.Targets
 }
 
+// DefaultCritPerAgi returns melee/ranged crit percent per point of agility when
+// the snapshot does not export critFromAgility directly. Classic/Forever scales
+// agility-per-crit linearly with level up to level 60 (20 for most classes, 29
+// for Rogue, 53 for Hunter; verified against Forever snapshots at levels 20 & 26).
+func DefaultCritPerAgi(classFile string, level int) float64 {
+	at60 := 20.0
+	switch classFile {
+	case "ROGUE":
+		at60 = 29.0
+	case "HUNTER":
+		at60 = 53.0
+	}
+	if level <= 0 || level >= 60 {
+		return 1.0 / at60
+	}
+	scale := 0.227 + 0.773*float64(level)/60.0
+	return 1.0 / (at60 * scale)
+}
+
 // magicSchools are all schools that spell power and spell crit apply to.
 var magicSchools = []School{Holy, Fire, Nature, Frost, Shadow, Arcane}
 
@@ -387,14 +447,7 @@ func (st *State) ApplyDelta(delta map[string]float64) *State {
 			s.RangedAttackPower += v * s.RAPPerAgi
 			cpa := s.CritPerAgi
 			if cpa == 0 {
-				switch s.ClassFile {
-				case "ROGUE":
-					cpa = 1.0 / 29.0
-				case "HUNTER":
-					cpa = 1.0 / 53.0
-				default:
-					cpa = 1.0 / 20.0
-				}
+				cpa = DefaultCritPerAgi(s.ClassFile, s.Level)
 			}
 			s.MeleeCrit += v * cpa
 			if s.ClassFile == "HUNTER" {

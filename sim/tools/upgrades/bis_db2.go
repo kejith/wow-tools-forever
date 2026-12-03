@@ -233,6 +233,8 @@ func enrichCatalogFromDB2(cat *BiSCatalog, build, locale, cache string) bool {
 		csBond := sparse.Col("Bonding")
 		csMax := sparse.Col("MaxCount")
 		csFlags1 := sparse.Col("Flags_1")
+		csReqSk := sparse.Col("RequiredSkill")
+		csReqSkR := sparse.Col("RequiredSkillRank")
 		var statTypeCols, statEdCols [10]int
 		for k := 0; k < 10; k++ {
 			statTypeCols[k] = sparse.Col(fmt.Sprintf("StatModifier_bonusStat_%d", k))
@@ -272,6 +274,14 @@ func enrichCatalogFromDB2(cat *BiSCatalog, build, locale, cache string) bool {
 			rl := int64(r.IntAt(csRL))
 			if it.ReqLvl == 0 && rl > 0 {
 				it.ReqLvl = rl
+			}
+			if csReqSk >= 0 && it.ReqSkill == 0 {
+				if sk := int64(r.IntAt(csReqSk)); sk > 0 {
+					it.ReqSkill = sk
+					if csReqSkR >= 0 {
+						it.ReqSkillRank = int64(r.IntAt(csReqSkR))
+					}
+				}
 			}
 			inv := int64(r.IntAt(csInv))
 			if it.InvType == 0 && inv > 0 {

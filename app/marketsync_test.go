@@ -192,3 +192,88 @@ func TestMarketSyncEndToEndPushPullAndInGameWrite(t *testing.T) {
 		t.Fatalf("expected uploads to remain 1, got %d", uploads)
 	}
 }
+
+func TestMarketSyncPullOnlyFromCharacterFallbackWithoutAuctionator(t *testing.T) {
+	wow := t.TempDir()
+	userData := t.TempDir()
+
+	// No Auctionator.lua at all — only Config.wtf and a character WoWToolsForever.lua with realm + faction.
+	if err := os.MkdirAll(filepath.Join(wow, "WTF"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wow, "WTF", "Config.wtf"), []byte("SET portal \"EU\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	charSV := filepath.Join(wow, "WTF", "Account", "12345", "93", "Tester", "SavedVariables")
+	if err := os.MkdirAll(charSV, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	charLua := "WoWToolsForever_Char = {\n[\"character\"] = {\n[\"faction\"] = \"Horde\",\n[\"ruleset\"] = \"PvP\",\n},\n}\n"
+	if err := os.WriteFile(filepath.Join(charSV, "WoWToolsForever.lua"), []byte(charLua), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dayBytes, daySHA := makeGzipBytes(t, syncDayBlob{
+		Schema:    1,
+		Market:    "eu/pvp/horde",
+		Day:       2519,
+		Rev:       1,
+		UpdatedAt: 1764060000,
+		Rows:      [][]int64{{2770, 190, 220, 400, 4, 190}},
+	})
+
+	uploads := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/markets/eu/pvp/horde/uploads":
+			uploads++
+			w.WriteHeader(http.StatusAccepted)
+		case "/v1/markets/eu/pvp/horde/manifest.json":
+			_ = json.NewEncoder(w).Encode(syncManifest{
+				Schema:       1,
+				Market:       "eu/pvp/horde",
+				RealmDisplay: "PvP",
+				Faction:      "Horde",
+				UpdatedAt:    1764060000,
+				FirstDay:     2519,
+				LatestDay:    2519,
+				TotalItems:   1,
+				Days:         []syncManifestDay{{Day: 2519, Rev: 1, URL: "/v1/markets/eu/pvp/horde/days/2519/1.json.gz", SHA256: daySHA, Bytes: len(dayBytes), Items: 1}},
+			})
+		case "/v1/markets/eu/pvp/horde/days/2519/1.json.gz":
+			_, _ = w.Write(dayBytes)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	a := &App{
+		version:  "test",
+		userData: userData,
+		settings: map[string]any{
+			"wowDir":            wow,
+			"marketSyncEnabled": true,
+			"marketSyncInGame":  false,
+			"marketSyncUrl":     srv.URL,
+			"sendToGame":        false,
+		},
+	}
+	a.syncer = &marketSyncer{app: a, client: srv.Client()}
+
+	if a.syncer.syncAll(true) {
+		t.Fatal("expected no upload without local Auctionator.lua")
+	}
+	if uploads != 0 {
+		t.Fatalf("uploads = %d, want 0", uploads)
+	}
+	st := a.syncer.getState()
+	if st.Phase != "synced" || st.MarketPath != "eu/pvp/horde" || st.TotalItems != 1 {
+		t.Fatalf("unexpected pull-only sync state: %+v", st)
+	}
+	cachePath := marketsync.MergedCachePath(a.marketSyncDir(), marketsync.MarketKey{Region: "eu", Realm: "pvp", Faction: "horde"})
+	cached, err := marketsync.ReadCache(cachePath)
+	if err != nil || len(cached.Items["2770"]) != 1 {
+		t.Fatalf("expected pulled cache for item 2770: %+v err=%v", cached, err)
+	}
+}

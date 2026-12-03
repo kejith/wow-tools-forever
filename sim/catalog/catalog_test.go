@@ -256,8 +256,33 @@ func TestShieldAndManaSpell(t *testing.T) {
 	if cat.Spells[15271] != nil {
 		t.Error("the Spirit Tap buff is outside the class's family")
 	}
-	trigger := cat.Auras[15270]
-	if len(trigger) != 1 || trigger[0].Aura != 42 || trigger[0].Trigger != 15271 {
+	if trigger := cat.Auras[15270]; len(trigger) != 1 || trigger[0].Aura != 42 || trigger[0].Trigger != 15271 {
 		t.Errorf("Spirit Tap auras = %+v", trigger)
+	}
+}
+
+// Known talent-granted active spells (such as Stormstrike, whose DB2
+// SpellLevels.Base is 40 even though Forever lets shamans learn it earlier)
+// must not be dropped by the trained-spell base-level check, while normal
+// trained spells still enforce Levels.Base <= level.
+func TestKnownRanksAllowsTalentSpellsAboveBaseLevel(t *testing.T) {
+	cat := build(t)
+	cat.Spells[99001] = &engine.Spell{
+		ID:     99001,
+		BaseID: 99001,
+		Name:   "Talent Strike",
+		Levels: engine.Levels{Base: 40},
+	}
+	cat.BaseOf[99001] = 99001
+	cat.Chains[99001] = []int{99001}
+	cat.talentSpells[99001] = true
+
+	known := map[int]bool{686: true, 695: true, 99001: true}
+	if sp := cat.BestRank(99001, known, 26); sp == nil || sp.ID != 99001 {
+		t.Fatalf("expected known talent spell 99001 at level 26, got %v", sp)
+	}
+	// Normal trained rank 2 of Shadow Bolt (base level 14) is still excluded at level 12.
+	if sp := cat.BestRank(686, known, 12); sp == nil || sp.ID != 686 {
+		t.Fatalf("expected trained rank 1 (686) at level 12, got %v", sp)
 	}
 }

@@ -155,11 +155,11 @@ Ilse-Grabeshauch  |  level 28  |  AH scan 2026-11-21
   Oil of Olaf                          +50 Armor                                   +0.0 HPS      0s 88c    
 
 === Consumables for a fight of 120 s: Damage ===
-47.8 DPS without, 62.7 DPS with the best set (+14.8, +31.0 %), to buy: 19s 94c
-  1. Geringes Arkanelixier                Elixirs                 +3.1 DPS      8s 49c  1 in bags
-  2. Manatrank                            Potions in the fight    +3.0 DPS      1s 76c  7 in bags
-  3. Salziger Meeresfrüchteeintopf        Buff food               +2.9 DPS     10s 97c  
-  4. Schwaches Zauberöl                   Weapon oil              +1.8 DPS      2s 99c  
+48.6 DPS without, 62.7 DPS with the best set (+14.1, +29.0 %), to buy: 19s 94c
+  1. Geringes Arkanelixier                Elixirs                 +3.0 DPS      8s 49c  1 in bags
+  2. Salziger Meeresfrüchteeintopf        Buff food               +2.8 DPS     10s 97c  
+  3. Manatrank                            Potions in the fight    +2.7 DPS      1s 76c  7 in bags
+  4. Schwaches Zauberöl                   Weapon oil              +1.7 DPS      2s 99c  
   5. Geringes Magierblutelixier           Elixirs                 +0.9 DPS      7s 93c  1 in bags
   6. Rolle der Intelligenz II             Scrolls                 +0.9 DPS      1s 19c  
   7. Geringes Trollblutelixier            Elixirs                 +0.8 DPS      3s 80c  
@@ -168,21 +168,21 @@ Ilse-Grabeshauch  |  level 28  |  AH scan 2026-11-21
  10. Elixier der geringen Willenskraft    Elixirs                 +0.3 DPS      5s 45c  1 in bags
 
 -- Elixirs: Elixirs for different stats work together: the game has no battle and guardian elixirs here. (Whether two elixirs for the same stat add up is not confirmed for Forever. The set takes one per stat.)
- *Geringes Arkanelixier                +15 Spell power                             +3.1 DPS      8s 49c  1 in bags  
-  Geringes Arkanelixier                +14 Spell power                             +2.9 DPS           –    not in the AH
+ *Geringes Arkanelixier                +15 Spell power                             +3.0 DPS      8s 49c  1 in bags  
+  Geringes Arkanelixier                +14 Spell power                             +2.8 DPS           –    not in the AH
   Schwaches Arkanelixier               +5 Spell power                              +1.0 DPS      1s 90c    instead: Geringes Arkanelixier
- *Geringes Magierblutelixier           +6 Mana per 5 sec.                          +0.7 DPS      7s 93c  1 in bags  
- *Geringes Trollblutelixier            +6 Health per 5 sec.                        +0.5 DPS      3s 80c    
- *Elixier der geringen Intelligenz     +6 Intellect                                +0.4 DPS      4s 00c  5 in bags  
+ *Geringes Magierblutelixier           +6 Mana per 5 sec.                          +0.6 DPS      7s 93c  1 in bags  
+ *Elixier der geringen Intelligenz     +6 Intellect                                +0.5 DPS      4s 00c  5 in bags  
  *Elixier der geringen Willenskraft    +6 Spirit                                   +0.2 DPS      5s 45c  1 in bags  
+ *Geringes Trollblutelixier            +6 Health per 5 sec.                        +0.0 DPS      3s 80c    
    … and 19 more
 
 -- Buff food: One Well Fed buff at a time: the next meal replaces it.
- *Salziger Meeresfrüchteeintopf        +14 Spell power                             +2.9 DPS     10s 97c    
-  Gegrillter Bussardflügel             +10 Intellect                               +0.9 DPS      4s 02c    instead: Salziger Meeresfrüchteeintopf
-  Gewürzter Chilikrebs                 +10 Intellect                               +0.9 DPS      4s 10c    instead: Salziger Meeresfrüchteeintopf
-  Rippchen vom tobenden Raptor         +10 Intellect                               +0.9 DPS      4s 98c    instead: Salziger Meeresfrüchteeintopf
+ *Salziger Meeresfrüchteeintopf        +14 Spell power                             +2.8 DPS     10s 97c    
   Geräucherter Weisenfisch             +4 Spell power                              +0.8 DPS      0s 70c    instead: Salziger Meeresfrüchteeintopf
+  Gegrillter Bussardflügel             +10 Intellect                               +0.8 DPS      4s 02c    instead: Salziger Meeresfrüchteeintopf
+  Gewürzter Chilikrebs                 +10 Intellect                               +0.8 DPS      4s 10c    instead: Salziger Meeresfrüchteeintopf
+  Rippchen vom tobenden Raptor         +10 Intellect                               +0.8 DPS      4s 98c    instead: Salziger Meeresfrüchteeintopf
    … and 66 more
 
 -- Weapon oil: One temporary enchantment per weapon. By their texts a warlock's Spellstone and Firestone take the same place.
@@ -190,23 +190,23 @@ Ilse-Grabeshauch  |  level 28  |  AH scan 2026-11-21
   Schwaches Manaöl                     +5 Mana per 5 sec., +10 Healing             +0.5 DPS      5s 00c  3 in bags  instead: Schwaches Zauberöl
 
 -- Scrolls: One scroll per stat. (In the original game a scroll did not add to the class buff of the same stat (Arcane Intellect, Divine Spirit, Power Word: Fortitude). Not checked for Forever: the set counts the scroll in full.)
- *Rolle der Intelligenz II             +8 Intellect                                +0.7 DPS      1s 19c    
+ *Rolle der Intelligenz II             +8 Intellect                                +0.6 DPS      1s 19c    
   Rolle der Intelligenz                +4 Intellect                                +0.3 DPS      0s 88c    instead: Rolle der Intelligenz II
- *Rolle der Willenskraft II            +7 Spirit                                   +0.2 DPS      0s 99c    
-  Rolle der Ausdauer II                +8 Stamina                                  +0.1 DPS      3s 49c    
+ *Rolle der Willenskraft II            +7 Spirit                                   +0.3 DPS      0s 99c    
   Rolle der Willenskraft               +3 Spirit                                   +0.1 DPS      0s 34c    instead: Rolle der Willenskraft II
+  Rolle des Schutzes                   +60 Armor                                   +0.0 DPS      0s 52c    
    … and 7 more
 
 -- Potions in the fight: All potions share one cooldown of 2 minutes. The gain is what the potion gives spread over the fight: its mana or health, or its buff for the seconds it lasts.
- *Manatrank                            restores 455–585 mana                       +2.9 DPS      1s 76c  7 in bags  
-  Geringer Manatrank                   restores 280–360 mana                       +1.7 DPS      0s 36c  1 in bags  instead: Manatrank
-  Schwacher Verjüngungstrank           restores 90–150 mana, restores 90–150 he    +1.0 DPS      0s 15c    instead: Manatrank
+ *Manatrank                            restores 455–585 mana                       +2.3 DPS      1s 76c  7 in bags  
+  Geringer Manatrank                   restores 280–360 mana                       +1.4 DPS      0s 36c  1 in bags  instead: Manatrank
   Trank des Zauberschlags              +16 Spell power                             +0.8 DPS      8s 00c    instead: Manatrank
-  Schwacher Manatrank                  restores 140–180 mana                       +0.8 DPS      0s 14c    instead: Manatrank
+  Schwacher Manatrank                  restores 140–180 mana                       +0.7 DPS      0s 14c    instead: Manatrank
+  Geringer Trank des Zauberschlags     +11 Spell power                             +0.5 DPS      3s 89c    instead: Manatrank
    … and 18 more
 
 -- Runes and roots: Runes and the roots from Felwood share a cooldown of 2 minutes of their own, next to the potions.
-  Dunkelrune                           restores 900–1500 mana, costs about 800     +5.1 DPS      2g 02s    costs more than half your health
+  Dunkelrune                           restores 900–1500 mana, costs about 800     +4.3 DPS      2g 02s    costs more than half your health
 
 -- Other buffs: The buffs from the Blasted Lands share a cooldown of an hour, and one Zanza potion works at a time. (For the others nothing says what they exclude: the set counts each of them on top.)
   Elixier der verschmolzenen Reue      +1 All attributes                           +0.1 DPS           –    not in the AH

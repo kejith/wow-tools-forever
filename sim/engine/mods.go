@@ -137,6 +137,9 @@ type CritDebuff struct {
 	DurationSec float64
 	TriggerBase int    // base id of the spell whose crit triggers it (Shadow Bolt)
 	SchoolMask  uint32 // schools that gain from the debuff
+	// OnHit: every hit of the trigger applies it, not only a crit (Stormstrike:
+	// the next Nature spell on the target deals more).
+	OnHit bool
 }
 
 // InstantProc makes a target spell instant-cast (GCD only) when a tick of
@@ -157,6 +160,15 @@ type CritManaRefund struct {
 	HealOnly   bool
 }
 
+// CastRegenProc is a buff triggered by casting a specific spell that lets
+// spirit mana regeneration continue while casting for a duration (Improved Stormstrike).
+type CastRegenProc struct {
+	TriggerBase     int     // base id of the spell whose cast can trigger the buff
+	ChancePct       float64 // chance per cast (0..100)
+	DurationSec     float64 // duration of the buff in seconds
+	CastingRegenPct float64 // additional percent of spirit regen active while casting
+}
+
 // Mods are the talent effects that the character sheet does NOT already
 // include. Sheet-visible auras (flat stats, flat bonus damage, spell crit,
 // hit) must not land here, or they would count twice: the snapshot has them.
@@ -172,6 +184,7 @@ type Mods struct {
 	CritDebuffs        []CritDebuff
 	InstantProcs       []InstantProc
 	CritManaRefunds    []CritManaRefund
+	CastRegenProcs     []CastRegenProc
 	Procs              []ProcEffect
 	OnUse              []OnUseEffect
 	DotCritSchools  uint32  // school mask whose DoTs may crit (e.g. Pandemic)
@@ -220,6 +233,9 @@ func (m Mods) Clone() Mods {
 	}
 	if len(m.CritManaRefunds) > 0 {
 		out.CritManaRefunds = append([]CritManaRefund(nil), m.CritManaRefunds...)
+	}
+	if len(m.CastRegenProcs) > 0 {
+		out.CastRegenProcs = append([]CastRegenProc(nil), m.CastRegenProcs...)
 	}
 	if len(m.Procs) > 0 {
 		out.Procs = append([]ProcEffect(nil), m.Procs...)

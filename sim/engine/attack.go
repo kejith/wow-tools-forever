@@ -268,7 +268,11 @@ func WeaponHitAvg(st *State, sp *Spell) float64 {
 		baseClaw := float64(st.Level) * 0.85
 		return baseClaw + EffectiveAP(st)/14.0
 	}
-	w := st.MainHand
+	w, mult := st.MainHand, 1.0
+	if sp.OffHand {
+		// The off hand strikes for half (Classic rule, unverified for Forever).
+		w, mult = st.OffHand, OffHandDamageMult
+	}
 	speed := w.Speed
 	if speed <= 0 {
 		speed = 2.4
@@ -287,7 +291,17 @@ func WeaponHitAvg(st *State, sp *Spell) float64 {
 	if sp.Normalized {
 		apSpeed = norm
 	}
-	return w.Avg() + EffectiveAP(st)/14.0*apSpeed
+	return (w.Avg() + EffectiveAP(st)/14.0*apSpeed) * mult
+}
+
+// OffHandDamageMult is the share of its damage an off-hand weapon deals.
+const OffHandDamageMult = 0.5
+
+// physicalPct is what the talents add to all physical damage (aura 79 with
+// the physical school: Weapon Mastery, Two-Handed Weapon Specialization). The
+// weapon's numbers come from the item, so the sheet has not counted it.
+func physicalPct(st *State) float64 {
+	return 1 + st.Mods.SchoolDamagePct[Physical]/100
 }
 
 // MeleeWhiteDPS returns expected white melee auto-attack DPS (main hand + off hand).
@@ -308,7 +322,7 @@ func MeleeWhiteDPS(st *State, tgt Target) float64 {
 		if mult < 0 {
 			mult = 0
 		}
-		return avg * mult * armor * haste
+		return avg * mult * armor * haste * physicalPct(st)
 	}
 	mhDmg, mhSec, ohDmg, ohSec := meleeSwingHits(st, tgt)
 	var dps float64
@@ -345,18 +359,32 @@ func rageBudgetPS(level int, autoAttackDPS float64) float64 {
 // meleeSwingHits returns expected main-hand and off-hand white swing damage and
 // swing intervals (seconds) for discrete swing-timer playback.
 func meleeSwingHits(st *State, tgt Target) (mhDmg, mhSec, ohDmg, ohSec float64) {
-	mh := st.MainHand
-	if mh.Speed <= 0 {
-		return 0, 0, 0, 0
+	mh, oh := meleeSwings(st, tgt, 0)
+	return mh.dmg, mh.sec, oh.dmg, oh.sec
+}
+
+// swing is one hand's white swing in expectation.
+type swing struct {
+	dmg  float64 // damage of one swing, misses and crits weighed in
+	sec  float64 // seconds between two swings; 0 = this hand does not swing
+	land float64 // share of the swings that connect (not missed, dodged or parried)
+}
+
+// meleeSwings is the white swing of each hand. extraAP is attack power on top
+// of the sheet's for these swings (a Windfury proc).
+func meleeSwings(st *State, tgt Target, extraAP float64) (mh, oh swing) {
+	w := st.MainHand
+	if w.Speed <= 0 {
+		return mh, oh
 	}
 	haste := 1 + st.MeleeHastePct/100
 	if haste <= 0 {
 		haste = 1
 	}
-	ap := EffectiveAP(st)
-	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
+	ap := EffectiveAP(st) + extraAP
+	scale := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen) * physicalPct(st)
 	dw := st.OffHand.Speed > 0
-	mhSkill := mh.Skill
+	mhSkill := w.Skill
 	if mhSkill <= 0 {
 		mhSkill = float64(st.Level * 5)
 	}
@@ -364,13 +392,14 @@ func meleeSwingHits(st *State, tgt Target) (mhDmg, mhSec, ohDmg, ohSec float64) 
 	mhMiss := math.Max(0, mhTbl.Miss-st.MeleeHit)
 	mhHit := math.Max(0, 100-mhMiss-mhTbl.Dodge-mhTbl.Parry-mhTbl.Block-mhTbl.Glancing-mhTbl.Crit)
 	mhFactor := (mhHit + mhTbl.Glancing*mhTbl.GlancePenalty + mhTbl.Crit*2.0) / 100.0
-	mhBase := mh.Avg() + ap/14.0*mh.Speed
-	mhDmg = mhBase * mhFactor * armor
-	mhSec = mh.Speed / haste
-
+	mh = swing{
+		dmg:  (w.Avg() + ap/14.0*w.Speed) * mhFactor * scale,
+		sec:  w.Speed / haste,
+		land: math.Max(0, 1-(mhMiss+mhTbl.Dodge+mhTbl.Parry)/100),
+	}
 	if dw {
-		oh := st.OffHand
-		ohSkill := oh.Skill
+		o := st.OffHand
+		ohSkill := o.Skill
 		if ohSkill <= 0 {
 			ohSkill = float64(st.Level * 5)
 		}
@@ -382,11 +411,13 @@ func meleeSwingHits(st *State, tgt Target) (mhDmg, mhSec, ohDmg, ohSec float64) 
 		ohMiss := math.Max(0, ohTbl.Miss-st.MeleeHit-st.OffhandHit)
 		ohHit := math.Max(0, 100-ohMiss-ohTbl.Dodge-ohTbl.Parry-ohTbl.Block-ohTbl.Glancing-ohTbl.Crit)
 		ohFactor := (ohHit + ohTbl.Glancing*ohTbl.GlancePenalty + ohTbl.Crit*2.0) / 100.0
-		ohBase := (oh.Avg() + ap/14.0*oh.Speed) * 0.5
-		ohDmg = ohBase * ohFactor * armor
-		ohSec = oh.Speed / haste
+		oh = swing{
+			dmg:  (o.Avg() + ap/14.0*o.Speed) * OffHandDamageMult * ohFactor * scale,
+			sec:  o.Speed / haste,
+			land: math.Max(0, 1-(ohMiss+ohTbl.Dodge+ohTbl.Parry)/100),
+		}
 	}
-	return mhDmg, mhSec, ohDmg, ohSec
+	return mh, oh
 }
 
 // rangedAutoShotHit returns expected damage and interval (seconds) of one Hunter Auto Shot.
@@ -407,7 +438,7 @@ func rangedAutoShotHit(st *State, tgt Target) (dmg, sec float64) {
 	crit := math.Max(0, st.RangedCrit-(tgt.Defense-skill)*0.2)
 	hit := w.Avg() + st.RangedAttackPower/14.0*w.Speed
 	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
-	return hit * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor, w.Speed / haste
+	return hit * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor * physicalPct(st), w.Speed / haste
 }
 
 // passiveSources computes passive DPS from auto-attacks, auto-shots, and pets.

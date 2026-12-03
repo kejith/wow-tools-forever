@@ -81,6 +81,19 @@ func usableArmorFor(classFile string, level float64) map[int64]bool {
 	}
 }
 
+// armorAllowed reports whether an armor item (ClassID 4) with subclass sub and
+// equipLoc should be considered for the character. Physical specs (melee, ranged,
+// tank) enforce a leather armor floor by skipping non-cloak cloth armor.
+func armorAllowed(usable map[int64]bool, sub int64, eqLoc string, physical bool) bool {
+	if !usable[sub] {
+		return false
+	}
+	if physical && sub == 1 && eqLoc != "INVTYPE_CLOAK" {
+		return false
+	}
+	return true
+}
+
 // canDualWield reports whether a character can equip a one-hand weapon in slot 17.
 func canDualWield(classFile string, level float64, spec string, stats *sv.Table) bool {
 	if stats != nil && sv.Truthy(stats.Get("dualWield")) {

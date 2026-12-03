@@ -1,4 +1,4 @@
-Ilse, level 28 Priester | combat engine 0.11.0
+Ilse, level 28 Priester | combat engine 0.12.0
 
 === Healing ===
 How to heal a given amount per second for the least mana. The levels are shares of the most you can heal.

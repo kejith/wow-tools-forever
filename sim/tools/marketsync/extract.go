@@ -1,7 +1,9 @@
 package marketsync
 
 import (
+	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/kejith/wow-tools-forever/sim/internal/game"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyfmt"
@@ -19,17 +21,109 @@ type RealmScan struct {
 	Entries      [][6]int64 // [itemId, day, low, high, offers, lastPriceOr0]
 }
 
-// DetectPrimaryMarket returns the MarketKey of the largest realm in Auctionator.lua, if present.
+// DetectPrimaryMarket returns the MarketKey of the largest realm in Auctionator.lua, falling back to
+// empty Auctionator realm entries and finally character metadata in WoWToolsForever.lua.
 func DetectPrimaryMarket(wowDir string) (MarketKey, bool) {
-	path := game.FindAuctionator(wowDir)
-	if path == "" {
+	if path := game.FindAuctionator(wowDir); path != "" {
+		if realmKey, _, err := sv.PricesWithRealm(path); err == nil && realmKey != "" {
+			if mk, ok := MarketFromAuctionator(wowDir, realmKey); ok {
+				return mk, true
+			}
+		}
+		if keys, err := sv.RealmKeys(path); err == nil {
+			for _, k := range keys {
+				if mk, ok := MarketFromAuctionator(wowDir, k); ok {
+					return mk, true
+				}
+			}
+		}
+	}
+	return DetectMarketFromChars(wowDir)
+}
+
+// DetectMarketFromChars derives a MarketKey from Config.wtf portal and the most recently updated
+// character's WoWToolsForever.lua (using character.ruleset, character.realm, or a non-numeric realm folder).
+func DetectMarketFromChars(wowDir string) (MarketKey, bool) {
+	region := DetectPortal(wowDir)
+	if region == "" {
 		return MarketKey{}, false
 	}
-	realmKey, _, err := sv.PricesWithRealm(path)
-	if err != nil || realmKey == "" {
-		return MarketKey{}, false
+	for _, p := range game.FindChars(wowDir, "") {
+		root, err := sv.LoadTable(p, "WoWToolsForever_Char")
+		if err != nil {
+			continue
+		}
+		ch := root.Tab("character")
+		if ch == nil {
+			continue
+		}
+		faction := normalizeFaction(ch.Str("faction"))
+		if faction == "" {
+			continue
+		}
+		display := strings.TrimSpace(ch.Str("ruleset"))
+		if display == "" {
+			display = normalizeCharRealm(ch.Str("realm"))
+		}
+		if display == "" {
+			// Path layout: .../WTF/Account/<acc>/<realmDir>/<char>/SavedVariables/WoWToolsForever.lua
+			realmDir := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(p))))
+			if realmDir != "" && !isAllDigits(realmDir) && !strings.EqualFold(realmDir, "SavedVariables") {
+				display = realmDir
+			}
+		}
+		slug := Slug(display)
+		if slug == "" {
+			continue
+		}
+		mk := MarketKey{Region: region, Realm: slug, RealmDisplay: display, Faction: faction}
+		if mk.Valid() {
+			return mk, true
+		}
 	}
-	return MarketFromAuctionator(wowDir, realmKey)
+	return MarketKey{}, false
+}
+
+// DetectPrimaryFaction returns the normalized faction ("horde" or "alliance") of the most recently
+// updated character in WoWToolsForever.lua, or "" if unavailable.
+func DetectPrimaryFaction(wowDir string) string {
+	for _, p := range game.FindChars(wowDir, "") {
+		root, err := sv.LoadTable(p, "WoWToolsForever_Char")
+		if err != nil {
+			continue
+		}
+		if f := normalizeFaction(root.Tab("character").Str("faction")); f != "" {
+			return f
+		}
+	}
+	return ""
+}
+
+func normalizeFaction(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "horde":
+		return "horde"
+	case "alliance":
+		return "alliance"
+	}
+	return ""
+}
+
+// normalizeCharRealm extracts the regional ruleset name from WoW Forever's compound realm strings
+// (e.g. "CAMWOW EU5 Realm 4 PvP" -> "PvP"), or returns the trimmed realm name unchanged.
+func normalizeCharRealm(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	lower := strings.ToLower(s)
+	for _, rule := range []string{"RPPvP", "PvP", "PvE", "RP", "HC"} {
+		rl := strings.ToLower(rule)
+		if lower == rl || strings.HasSuffix(lower, " "+rl) {
+			return rule
+		}
+	}
+	return s
 }
 
 // ExtractAuctionatorScans reads all realms from local Auctionator.lua and extracts numeric item-day tuples

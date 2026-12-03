@@ -28,6 +28,10 @@ type ProcEffect struct {
 	PPM           float64            `json:"ppm,omitempty"`           // procs per minute (uses weapon/cast speed)
 	ICDSec        float64            `json:"icdSec,omitempty"`        // internal cooldown in seconds
 	DurationSec   float64            `json:"durationSec,omitempty"`   // buff duration (0 = instant proc)
+	// Swings > 0: the buff lasts for that many of the character's next white
+	// swings instead of a time (Flurry: the next 3); DurationSec then only
+	// bounds it.
+	Swings        int                `json:"swings,omitempty"`
 	SchoolMask    uint32             `json:"schoolMask,omitempty"`    // 0 = any school
 	StatDelta     map[string]float64 `json:"statDelta,omitempty"`     // temporary stats while buff is active
 	DamagePct     float64            `json:"damagePct,omitempty"`     // +% damage while active (e.g. Vengeance)
@@ -174,7 +178,14 @@ func EvaluateProcs(st *State, fight Fight, castRatePS, critRatePS, tickRatePS, m
 		if rate <= 0 {
 			continue
 		}
-		if p.DurationSec > 0 {
+		if p.Swings > 0 {
+			// A buff counted in swings: weighed by the swings it is on.
+			w := swingProcWeight(p, meleeRatePS, meleeCritRatePS)
+			addDelta(p.StatDelta, w)
+			if p.DamagePct != 0 {
+				sum.DamageMult *= 1 + w*p.DamagePct/100
+			}
+		} else if p.DurationSec > 0 {
 			up := ProcUptime(rate, p.ChancePct, p.PPM, speedSec, p.ICDSec, p.DurationSec)
 			addDelta(p.StatDelta, up)
 			if p.DamagePct != 0 {
@@ -217,8 +228,12 @@ type procRuntime struct {
 	procEnd        []float64
 	procICD        []float64
 	procAcc        []float64 // deterministic fractional accumulator
+	procSwings     []int     // swings a buff counted in swings (Flurry) still lasts
 	freeNextCast   float64   // cost refund percent on next cast (Clearcasting)
 }
+
+// swingProcSec bounds a buff counted in swings that names no duration.
+const swingProcSec = 15.0
 
 func newProcRuntime(mods Mods) *procRuntime {
 	if len(mods.OnUse) == 0 && len(mods.Procs) == 0 {
@@ -232,6 +247,22 @@ func newProcRuntime(mods Mods) *procRuntime {
 		procEnd:  make([]float64, len(mods.Procs)),
 		procICD:  make([]float64, len(mods.Procs)),
 		procAcc:  make([]float64, len(mods.Procs)),
+		procSwings: make([]int, len(mods.Procs)),
+	}
+}
+
+// swingDone counts one white swing off the buffs that last for a number of
+// swings. Call it after the swing's own haste has been read.
+func (pr *procRuntime) swingDone(now float64) {
+	if pr == nil {
+		return
+	}
+	for i, p := range pr.procs {
+		if p.Swings > 0 && pr.procSwings[i] > 0 && pr.procEnd[i] > now+1e-9 {
+			if pr.procSwings[i]--; pr.procSwings[i] == 0 {
+				pr.procEnd[i] = now
+			}
+		}
 	}
 }
 
@@ -245,6 +276,7 @@ func (pr *procRuntime) reset() {
 	clear(pr.procEnd)
 	clear(pr.procICD)
 	clear(pr.procAcc)
+	clear(pr.procSwings)
 	pr.freeNextCast = 0
 }
 
@@ -326,7 +358,14 @@ func (pr *procRuntime) onEvent(trig ProcTrigger, sc School, now, weight float64,
 		if p.ICDSec > 0 {
 			pr.procICD[i] = now + p.ICDSec
 		}
-		if p.DurationSec > 0 {
+		if p.Swings > 0 {
+			pr.procSwings[i] = p.Swings
+			dur := p.DurationSec
+			if dur <= 0 {
+				dur = swingProcSec
+			}
+			pr.procEnd[i] = now + dur
+		} else if p.DurationSec > 0 {
 			pr.procEnd[i] = now + p.DurationSec
 		}
 		if p.CostRefundPct > pr.freeNextCast {

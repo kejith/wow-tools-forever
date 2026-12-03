@@ -99,6 +99,12 @@ var classRegistry = map[string]classHandler{
 		choices:     shaman.ChoicesForSpec,
 		healSources: shaman.HealSources,
 		areaSpells:  shaman.AreaSpells,
+		selfBuffs:   shaman.SelfBuffs,
+		cooldowns: []engine.OnUseEffect{
+			// The talent's spell text: attack speed +30% for 25 s, 3 min cooldown.
+			{Name: "Rage of the Farseer", SpellID: shaman.RageOfTheFarseer, CooldownSec: 180, DurationSec: 25,
+				StatDelta: map[string]float64{"meleeHaste": 30}},
+		},
 	},
 	"PALADIN": {
 		defaultMetric: func(spec string) string {

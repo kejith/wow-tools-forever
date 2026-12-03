@@ -202,6 +202,19 @@ func Shape(sp *Spell, st *State, tgt Target) CastShape {
 	return ShapeIn(sp, st, tgt, nil)
 }
 
+// CostModified reports whether a talent changes what the spell costs. The
+// game's own cost of a spell without such a talent tells the base mana.
+func CostModified(sp *Spell, st *State) bool {
+	return st.Mods.flat(OpCost, sp) != 0 || st.Mods.pct(OpCost, sp) != 1 || st.Mods.SchoolCostPct[bestSchool(sp, st)] != 0
+}
+
+// EffectPoints is an effect's base value at the character's level with the
+// talents that change its points: what a class module reads for an effect the
+// catalog does not decode (the attack power of a Windfury proc).
+func EffectPoints(sp *Spell, e *Effect, st *State) float64 {
+	return st.Mods.points(e.avgBase(st.Level, sp.Levels), e, sp)
+}
+
 // CooldownSec is a spell's cooldown after the talents (Soul Warding).
 func CooldownSec(sp *Spell, st *State) float64 {
 	ms := float64(sp.CooldownMs) + st.Mods.flat(OpCooldown, sp)
@@ -273,8 +286,8 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 	}
 	s.CooldownSec = CooldownSec(sp, st)
 
-	// Cost.
-	cost := sp.Cost.Mana + st.Mods.flat(OpCost, sp)
+	// Cost: a fixed amount, or a share of the base mana.
+	cost := sp.Cost.Mana + sp.Cost.PctBase/100*st.BaseMana + st.Mods.flat(OpCost, sp)
 	cost *= st.Mods.pct(OpCost, sp) * (1 + st.Mods.SchoolCostPct[sc]/100)
 	if cost < 0 {
 		cost = 0
@@ -322,11 +335,15 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 		if s.CritPct < 0 {
 			s.CritPct = 0
 		}
-		if sp.Direct != nil {
+		// An off-hand strike needs a weapon there (a shield or nothing: no hit).
+		if sp.Direct != nil && !(sp.OffHand && st.OffHand.Speed <= 0) {
 			base := st.Mods.points(sp.Direct.avgBase(st.Level, sp.Levels), sp.Direct, sp)
 			wep := 0.0
 			if sp.WeaponPct > 0 {
 				wep = WeaponHitAvg(st, sp) * (sp.WeaponPct / 100)
+			}
+			if sp.OffHand && sp.ImbueBonusPct != 0 && st.OffHandImbue != nil && st.OffHandImbue.Kind == sp.ImbueBonusKind {
+				directPct *= 1 + sp.ImbueBonusPct/100
 			}
 			ap := EffectiveAP(st)
 			if sp.IsRanged {

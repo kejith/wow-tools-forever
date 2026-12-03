@@ -2,6 +2,7 @@ package enginebundle
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"regexp"
 	"sort"
@@ -250,6 +251,7 @@ type Eval struct {
 	HasProcChange  bool
 	Procs          []engine.ProcEffect
 	OnUse          []engine.OnUseEffect
+	Weapons        *run.WeaponSwap // the weapons after a swap that touches a weapon slot (see WeaponSwapFor)
 }
 
 // Batch evaluates deltas and returns the metric gain per key. With reoptimize the engine picks the best
@@ -262,6 +264,7 @@ func (e *Engine) Batch(evals []Eval, reoptimize bool) (map[string]float64, error
 			Key: ev.Key, Delta: ev.Delta, NoMC: ev.NoMC,
 			HasSetChange: ev.HasSetChange, SetBonusSpells: ev.SetBonusSpells,
 			HasProcChange: ev.HasProcChange, Procs: ev.Procs, OnUse: ev.OnUse,
+			Weapons: ev.Weapons,
 		}
 	}
 	in.Reoptimize = reoptimize
@@ -419,9 +422,18 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 		}
 	}
 	var spellbook []int
-	for _, k := range c.Tab("spellbook").Tab("spells").Keys() {
+	// The game's own mana cost per spell (addon 1.12): the engine reads the
+	// base mana off a spell that costs a share of it.
+	spellCosts := map[string]float64{}
+	book := c.Tab("spellbook").Tab("spells")
+	for _, k := range book.Keys() {
 		if id, err := strconv.Atoi(sv.KeyString(k)); err == nil {
 			spellbook = append(spellbook, id)
+			if e := book.Tab(k); e != nil && !sv.Truthy(e.Get("costType")) {
+				if cost, ok := e.Num("cost"); ok && cost > 0 {
+					spellCosts[strconv.Itoa(id)] = cost
+				}
+			}
 		}
 	}
 	sort.Ints(spellbook)
@@ -437,10 +449,16 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 	if cfa, ok := st.Num("critFromAgility"); agility > 0 && ok {
 		critPerAgi = cfa / agility
 	}
+	enchants := ch.Tab("weaponEnchants")
 	in := run.Input{
 		CacheDir: cache, Build: build, Locale: locale,
 		Character: run.Character{
 			ClassFile: classFile, Level: level, SpecOverride: spec,
+			SpellCosts: spellCosts,
+			WeaponEnchants: run.WeaponEnchants{
+				MainHand: int(num(enchants.Tab("mainHand"), "id")),
+				OffHand:  int(num(enchants.Tab("offHand"), "id")),
+			},
 			Stats: run.Stats{
 				SpellDamage:       numMap(st.Tab("spellDamage")),
 				SpellCrit:         numMap(st.Tab("spellCrit")),
@@ -473,6 +491,7 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 				OffHand:           oh,
 				Ranged:            rangedWep,
 				PetDPS:            petDPS,
+				BaseMana:          baseMana(st, intellect),
 				MP5:               gearMp5, HP5: gearHp5,
 				HealthMax:         num(st, "healthMax"), ManaMax: num(st, "powerMax"),
 				CritPerInt:        critPerInt,
@@ -540,24 +559,166 @@ func parseWeaponRange(wep *sv.Table) (minDmg, maxDmg float64) {
 func weaponFromSlot(c *sv.Table, slotID int64) engine.Weapon {
 	for _, e := range c.Tab("equipment").Tables() {
 		if slot, _ := e.Num("slot"); int64(slot) == slotID {
-			dps, _ := e.Tab("stats").Num("ITEM_MOD_DAMAGE_PER_SECOND_SHORT")
-			spd := parseWandSpeed(e)
-			lo, hi := parseWeaponRange(e)
-			if dps > 0 || hi > 0 {
-				if spd <= 0 {
-					spd = 2.4
-				}
-				if hi <= 0 {
-					lo, hi = dps*spd*0.85, dps*spd*1.15
-				}
-				if dps <= 0 {
-					dps = (lo + hi) / 2 / spd
-				}
-				return engine.Weapon{DPS: dps, Speed: spd, Min: lo, Max: hi}
+			if w := WeaponOf(e); w.DPS > 0 {
+				return w
 			}
 		}
 	}
 	return engine.Weapon{}
+}
+
+// Speeds the engine normalizes an instant weapon attack with, by the kind of weapon.
+const (
+	normSpeedTwoHand = 3.3
+	normSpeedOneHand = 2.4
+	normSpeedDagger  = 1.7
+	daggerSubclass   = 15 // ItemSubclassWeapon
+)
+
+// WeaponOf reads a weapon off an item record (an equipped item of the snapshot or an item of the export):
+// the damage per second from its stats, the range and the speed from its tooltip. The zero Weapon for an
+// item that is none (a shield, a held item) or whose numbers are missing. Without the speed line the speed
+// comes from range and damage per second, else it is the usual one of the weapon's kind.
+func WeaponOf(rec *sv.Table) engine.Weapon {
+	if rec == nil {
+		return engine.Weapon{}
+	}
+	dps, _ := rec.Tab("stats").Num("ITEM_MOD_DAMAGE_PER_SECOND_SHORT")
+	spd := parseWandSpeed(rec)
+	lo, hi := parseWeaponRange(rec)
+	if dps <= 0 && hi <= 0 {
+		return engine.Weapon{}
+	}
+	loc := rec.Str("equipLoc")
+	twoHand := loc == "INVTYPE_2HWEAPON"
+	if spd <= 0 && hi > 0 && dps > 0 {
+		spd = (lo + hi) / 2 / dps
+	}
+	if spd <= 0 {
+		spd = normSpeedOneHand
+		if twoHand {
+			spd = normSpeedTwoHand
+		}
+	}
+	if hi <= 0 {
+		lo, hi = dps*spd*0.85, dps*spd*1.15
+	}
+	if dps <= 0 {
+		dps = (lo + hi) / 2 / spd
+	}
+	w := engine.Weapon{DPS: dps, Speed: spd, Min: lo, Max: hi}
+	switch loc {
+	case "INVTYPE_2HWEAPON":
+		w.NormSpeed = normSpeedTwoHand
+	case "INVTYPE_WEAPON", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND":
+		w.NormSpeed = normSpeedOneHand
+		if sub, ok := rec.Num("subclassID"); ok && int(sub) == daggerSubclass {
+			w.NormSpeed = normSpeedDagger
+		}
+	}
+	return w
+}
+
+// Unarmed is what swings when the main hand holds nothing: the fists.
+var Unarmed = engine.Weapon{Min: 1, Max: 2, Speed: 2.0, DPS: 0.75, NormSpeed: normSpeedOneHand}
+
+// slotOfWeapon says which hands an item's equipLoc takes: main hand, off hand, both (a two-hander), or
+// neither (not an item of the weapon slots). either is a one-hander that goes where there is room.
+func slotOfWeapon(loc string) (main, off, either bool) {
+	switch loc {
+	case "INVTYPE_2HWEAPON":
+		return true, true, false
+	case "INVTYPE_WEAPONMAINHAND":
+		return true, false, false
+	case "INVTYPE_WEAPONOFFHAND", "INVTYPE_SHIELD", "INVTYPE_HOLDABLE":
+		return false, true, false
+	case "INVTYPE_WEAPON":
+		return false, false, true
+	}
+	return false, false, false
+}
+
+// WeaponSwapFor names the weapons after an item swap, for the engine: a swap that touches a weapon slot
+// changes the speed, the damage range and which hands hold a weapon, and none of that is a stat delta.
+// mainHand and offHand are the items in slots 16 and 17 now (nil = empty), removed the slots the swap
+// empties, added the items it puts on, in their order. nil when no weapon slot is touched. A hand the swap
+// leaves alone stays nil in the answer, so the engine keeps what it has.
+func WeaponSwapFor(mainHand, offHand *sv.Table, removed []int64, added []*sv.Table) *run.WeaponSwap {
+	mh, oh := mainHand, offHand
+	rmMain, rmOff := false, false
+	for _, s := range removed {
+		switch s {
+		case 16:
+			mh, rmMain = nil, true
+		case 17:
+			oh, rmOff = nil, true
+		}
+	}
+	touched := rmMain || rmOff
+	filledMain, filledOff := false, false
+	for _, rec := range added {
+		if rec == nil {
+			continue
+		}
+		main, off, either := slotOfWeapon(rec.Str("equipLoc"))
+		switch {
+		case main && off: // a two-hander takes both hands
+			mh, oh, filledMain, filledOff = rec, nil, true, true
+		case main:
+			mh, filledMain = rec, true
+		case off:
+			oh, filledOff = rec, true
+			if mh != nil && mh.Str("equipLoc") == "INVTYPE_2HWEAPON" {
+				mh = nil // an off-hand item means giving up the two-hander
+			}
+		case either:
+			// A one-hander goes into the hand the swap emptied: the main hand first.
+			if (rmMain || mh == nil) && !filledMain {
+				mh, filledMain = rec, true
+			} else if !filledOff {
+				oh, filledOff = rec, true
+				if mh != nil && mh.Str("equipLoc") == "INVTYPE_2HWEAPON" {
+					mh = nil
+				}
+			} else {
+				continue
+			}
+		default:
+			continue
+		}
+		touched = true
+	}
+	if !touched {
+		return nil
+	}
+	out := &run.WeaponSwap{}
+	if mh != mainHand {
+		w := WeaponOf(mh)
+		if w.Speed <= 0 {
+			w = Unarmed
+		}
+		out.MainHand = &w
+	}
+	if oh != offHand {
+		w := WeaponOf(oh)
+		out.OffHand = &w
+	}
+	if out.MainHand == nil && out.OffHand == nil {
+		return nil
+	}
+	return out
+}
+
+// baseMana estimates the class's mana without intellect from the sheet: the pool minus what the intellect
+// gives (the Classic rule: 1 mana for each of the first 20 points, then manaPerIntellect each; unverified
+// for Forever). 0 for a character whose power is not mana at the snapshot (a druid in a form). The engine
+// replaces it by the exact value where the spellbook export has the cost of a spell that names it.
+func baseMana(st *sv.Table, intellect float64) float64 {
+	if token := st.Str("powerType"); token != "" && token != "MANA" {
+		return 0
+	}
+	fromInt := math.Min(intellect, 20) + math.Max(0, intellect-20)*orNum(st, "manaPerIntellect", 15)
+	return math.Max(0, num(st, "powerMax")-fromInt)
 }
 
 // fallbackSheetWeapon derives base (unhasted, pre-AP) weapon stats from character sheet
@@ -585,9 +746,14 @@ func fallbackSheetWeapon(st *sv.Table, spdKey, dmgKey string, ap, hastePct, ohMu
 	return engine.Weapon{Min: lo, Max: hi, Speed: baseSpd, DPS: (lo + hi) / 2 / baseSpd}
 }
 
+// ModelsWeapons tells whether the engine gets the class's melee and ranged weapons: not for the cloth
+// casters, whose bundles and deltas stay as they were.
+func ModelsWeapons(classFile string) bool {
+	return classFile != "WARLOCK" && classFile != "PRIEST" && classFile != "MAGE"
+}
+
 func physicalWeapons(c, ch, st *sv.Table, classFile string) (mh, oh, ranged engine.Weapon, petDPS float64) {
-	// Skip for pure cloth casters so their bundles and deltas remain untouched.
-	if classFile == "WARLOCK" || classFile == "PRIEST" || classFile == "MAGE" {
+	if !ModelsWeapons(classFile) {
 		return mh, oh, ranged, 0
 	}
 	meleeAP := num(st, "attackPower")

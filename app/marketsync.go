@@ -304,7 +304,11 @@ func (s *marketSyncer) emit(st marketSyncState) {
 }
 
 func (s *marketSyncer) detectPrimaryMarket() (marketsync.MarketKey, bool) {
-	return marketsync.DetectPrimaryMarket(s.app.wowDir())
+	wow := s.app.wowDir()
+	if mk, ok := marketsync.DetectPrimaryMarket(wow); ok {
+		return mk, true
+	}
+	return marketsync.FindCachedMarket(s.app.marketSyncDir(), wow)
 }
 
 func (s *marketSyncer) requestContext() context.Context {
@@ -414,6 +418,9 @@ func (s *marketSyncer) syncAll(push bool) bool {
 				}
 			}
 		}
+	}
+	if !hasMarket {
+		market, hasMarket = s.detectPrimaryMarket()
 	}
 
 	if !hasMarket {

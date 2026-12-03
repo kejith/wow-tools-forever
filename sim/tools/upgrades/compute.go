@@ -442,6 +442,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 			equippedIDBySlot[s] = int64(id)
 		}
 	}
+	recByID := map[int64]*sv.Table{} // the record of every candidate, for the weapons of a swap
 	valueBatch := func(evals []eval, reoptimize bool) (map[string]float64, error) {
 		if eng != nil {
 			list := make([]enginebundle.Eval, len(evals))
@@ -468,10 +469,12 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 					}
 				}
 				swapProcs, swapOnUse, hasProcChange := eng.TrinketCat.SwapEffects(equippedIDBySlot, ev.rm, ev.addIDs)
+				weapons := engineWeapons(classFile, equipped, ev.rm, ev.addIDs, recByID, delta)
 				list[i] = enginebundle.Eval{
 					Key: ev.key, Delta: delta, NoMC: ev.noMC,
 					HasSetChange: hasSetChange, SetBonusSpells: setSpells,
 					HasProcChange: hasProcChange, Procs: swapProcs, OnUse: swapOnUse,
+					Weapons: weapons,
 				}
 			}
 			return eng.Batch(list, reoptimize)
@@ -508,7 +511,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 		if hasClass && classID == 2 && (!hasSub || !usableWep[int64(subclass)] || subclass != float64(int64(subclass))) {
 			return false
 		}
-		if hasClass && classID == 4 && (!hasSub || !usableArm[int64(subclass)] || subclass != float64(int64(subclass))) {
+		if hasClass && classID == 4 && (!hasSub || subclass != float64(int64(subclass)) || !armorAllowed(usableArm, int64(subclass), it.Str("equipLoc"), physical)) {
 			return false
 		}
 		tip := tipLines(it)
@@ -572,6 +575,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 		default:
 			slot, variants = slots[0], [][]int64{{slots[0]}}
 		}
+		recByID[iid] = it
 		pool = append(pool, &cand{id: iid, it: it, price: price, slot: slot, variants: variants, norm: n,
 			extra: SpecialEffectsFor(tip, physical), soon: req > level, source: source, owner: owner})
 		return true
