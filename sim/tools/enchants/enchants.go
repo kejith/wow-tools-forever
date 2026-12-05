@@ -145,7 +145,7 @@ func Compute(wow, char string, o Options) (*pyjson.Obj, error) {
 			fight.KillsPerMinute = o.KillsPerMinute
 		}
 		var errEng error
-		eng, errEng = enginebundle.Start(c, totals["mp5"], totals["hp5"], fight, metric, lifeTap, enginebundle.Options{Spec: spec})
+		eng, errEng = enginebundle.Start(c, totals.Gear(), fight, metric, lifeTap, enginebundle.Options{Spec: spec})
 		if errEng != nil {
 			if o.Engine == "on" {
 				return nil, errEng

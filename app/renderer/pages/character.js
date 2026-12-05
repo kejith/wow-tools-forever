@@ -86,6 +86,13 @@ export async function renderCharacter(token = nextRenderToken()) {
   const xpPct = c.xpMax ? Math.round((c.xp / c.xpMax) * 100) : 0;
   const value = (v, digits = 0) => (v === undefined || v === null ? '–' : num(v, digits));
   const pct = (v) => (v === undefined || v === null ? '–' : percent(num(v, 2)));
+  // Hit as the game's character window shows it: the snapshot's number is the talents and auras, the hit
+  // rating of the gear comes from the bridge (gearHit).
+  const hit = (v) => {
+    if (v === undefined || v === null) return '–';
+    const total = v + (d.gearHit || 0);
+    return percent(num(total, Number.isInteger(total) ? 0 : 1));
+  };
 
   // Paper doll in the layout of the in-game character window: left and right columns, weapons below.
   const bySlot = Object.fromEntries(d.equipment.map((e) => [e.slot, e]));
@@ -118,7 +125,8 @@ export async function renderCharacter(token = nextRenderToken()) {
   const lowest = durs.length ? Math.min(...durs) : null;
   const school = topSpellSchool(st);
   const talents = [...(d.talents || []), ...(d.legacy || [])].map(talentLine).filter(Boolean).join('<br>');
-  const buffs = (c.buffs || []).filter((b) => b?.name);
+  // A character saved without a buff has an empty Lua table here, which arrives as an object, not a list.
+  const buffs = (Array.isArray(c.buffs) ? c.buffs : []).filter((b) => b?.name);
   const weBuffs = (d.weaponEnchants || []).map((w) => ({ name: w.name }));
   const allBuffs = [...weBuffs, ...buffs];
   const buffsBox = allBuffs.length ? `<div class="pd-stats"><h4>${esc(t('Active buffs'))}</h4>
@@ -136,21 +144,21 @@ export async function renderCharacter(token = nextRenderToken()) {
     ? statBox(t('Melee'), [
       [t('Attack power'), value(st.attackPower)],
       [t('Melee crit'), pct(st.meleeCrit)],
-      [t('Hit'), st.meleeHit !== undefined ? percent(value(st.meleeHit)) : '–'],
+      [t('Hit'), hit(st.meleeHit)],
       [t('Weapon speed'), formatSpeed(st.meleeSpeed, st.offhandSpeed)],
     ])
     : role === 'ranged'
       ? statBox(t('Ranged'), [
         [t('Ranged attack power'), value(st.rangedAttackPower)],
         [t('Ranged crit'), pct(st.rangedCrit)],
-        [t('Hit'), st.meleeHit !== undefined ? percent(value(st.meleeHit)) : '–'],
+        [t('Hit'), hit(st.meleeHit)],
         [t('Weapon speed'), formatSpeed(st.rangedSpeed)],
       ])
       : statBox(t('Spells'), [
         [school.label, value(school.value)],
         [t('Healing'), value(st.healing)],
         [t('Spell crit'), pct(school.crit)],
-        [t('Spell hit'), st.spellHit !== undefined ? percent(value(st.spellHit)) : '–'],
+        [t('Spell hit'), hit(st.spellHit)],
       ]);
   const defenseRows = [
     [t('Health'), value(st.healthMax)],

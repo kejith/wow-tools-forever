@@ -174,7 +174,7 @@ export async function renderBiSTab(o, token, rerender) {
       <table><thead><tr>${th([t('Slot')], [t('Gain'), 'num'], [t('Item')], [t('Source')], [t('replaces')],
         [t('up to here'), 'num', esc(t('Total gain and resulting value if you equip from the top down to this row.'))], ['', 'act-col'])}</tr></thead><tbody>
       ${pk.items.map((c) => `<tr><td class="muted">${esc(c.slotName)}</td>
-        <td class="num"><b class="${c.gain < 0 ? 'warn-text' : 'good'}">${signed(c.gain)}</b>${c.gain < 0 ? `<div class="small muted"${hintAttr(t('Only pays together with its paired main hand or ring further down in the list (replaces a two-hander on its own).'))}>${esc(t('paired swap'))}</div>` : ''}</td>
+        <td class="num"><b class="${c.gain < 0 ? 'warn-text' : 'good'}">${signed(c.gain)}</b>${c.gain < 0 ? `<div class="small muted"${hintAttr(t('Lowers the value on its own: it pays together with the off hand in the row below (the two replace a two-hander).'))}>${esc(t('paired swap'))}</div>` : ''}</td>
         <td>${bisItemCell(c, c.compareTip)}</td>
         <td>${sourceCell(c)}</td>
         <td class="small muted">${esc((c.replaces || []).join(' + ') || '–')}</td>

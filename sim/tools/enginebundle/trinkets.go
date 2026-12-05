@@ -37,6 +37,15 @@ var (
 	trinketMemo = map[string]*TrinketCatalog{}
 )
 
+// sitDown are the cooldown categories of eating (11) and drinking (59), as tools/consumables knows them.
+// Their regeneration ends when the character stands up, so it is nothing a fight has, also when an
+// equippable item carries the spell with a cooldown of its own (a tankard that never runs empty: the
+// spell is the drink of its level, the category is on the spell and not on the item).
+var sitDown = map[int]bool{11: true, 59: true}
+
+// TrinketTables are the tables LoadTrinkets reads that no other part of the engine asks for.
+var TrinketTables = []string{"SpellCategories"}
+
 // applyCurated overlays sim/data/procs.json entries onto cat, replacing any
 // conservative DB2 fallback heuristics for curated items and populating EnchantProcs.
 func (c *TrinketCatalog) applyCurated() {
@@ -140,6 +149,17 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 	}
 	sc, _ := db2.Load(cacheDir, "SpellCooldowns", build, locale)
 	sn, _ := db2.Load(cacheDir, "SpellName", build, locale)
+	// The cooldown category of a spell tells a meal or a drink from a buff (sitDown).
+	cats, _ := db2.Load(cacheDir, "SpellCategories", build, locale)
+	spellCat := map[int]int{}
+	if cats != nil {
+		for i := 0; i < cats.Len(); i++ {
+			r := cats.Row(i)
+			if c := r.Int("Category"); c > 0 {
+				spellCat[r.Int("SpellID")] = c
+			}
+		}
+	}
 
 	durMs := map[int]int{}
 	for i := 0; i < sd.Len(); i++ {
@@ -264,6 +284,7 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 		spellID     int
 		triggerType int
 		cdMs        int
+		category    int
 	}
 	ieByID := map[int]effectRec{}
 	for i := 0; i < ie.Len(); i++ {
@@ -276,6 +297,7 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 			spellID:     r.Int("SpellID"),
 			triggerType: r.Int("TriggerType"),
 			cdMs:        cd,
+			category:    r.Int("SpellCategoryID"),
 		}
 	}
 
@@ -296,7 +318,15 @@ func LoadTrinkets(cacheDir, build, locale string) *TrinketCatalog {
 			if dur <= 0 || cd <= 0 {
 				continue
 			}
+			if sitDown[eff.category] || sitDown[spellCat[eff.spellID]] {
+				continue
+			}
 			delta, dmgPct := decodeBuffStats(eff.spellID)
+			if cats == nil {
+				// Without the categories a drink cannot be told from a buff, and a drink's regeneration
+				// is ten times a trinket's: leave the regeneration out.
+				delete(delta, "mp5")
+			}
 			if len(delta) == 0 && dmgPct == 0 {
 				continue
 			}

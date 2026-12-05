@@ -145,6 +145,12 @@ type pick struct {
 	remove []int64
 }
 
+// packageRounds bounds the local search over the package. A round takes the one best move, and a move
+// either raises the value or lowers the cost without lowering the value, so the search ends by itself;
+// the bound is for the time it may take. Two rounds, the bound until 3.16.0, stopped it early: a healer's
+// package came out 5 gold dearer and 0.2 HPS weaker than the one the search reaches when it runs on.
+const packageRounds = 12
+
 type state struct {
 	cost  int64
 	gain  float64
@@ -928,10 +934,11 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	picks := bestPackage(groupList, budget).picks
 
 	// Drop units that add nothing on top of the rest (e.g. redundant hit past
-	// cap) and run up to 2 rounds of exact 1-opt + multi-piece set-bundle local
-	// search so freed budget, non-additive interactions (hit cap, mana
-	// thresholds) and set-bonus synergies (e.g. Devilsaur 2pc, Bloodvine 3pc)
-	// are scored accurately as a complete gear set.
+	// cap) and run an exact 1-opt + multi-piece set-bundle local search until
+	// no move improves the package (packageRounds at most), so freed budget,
+	// non-additive interactions (hit cap, mana thresholds) and set-bonus
+	// synergies (e.g. Devilsaur 2pc, Bloodvine 3pc) are scored accurately as a
+	// complete gear set.
 	evalSet := func(ps []pick) ([]Stats, []int64, []int64) {
 		var adds []Stats
 		var addIDs []int64
@@ -1013,7 +1020,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 			}
 			topOpts[k] = opts
 		}
-		for range 2 {
+		for range packageRounds {
 			curCost := int64(0)
 			byGrp := map[string][]pick{}
 			for _, p := range picks {
@@ -1107,26 +1114,101 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 		}
 	}
 
-	// Sort picks into final buying order (owned first, then best gain per gold)
-	// BEFORE computing prefix gains so each row's step gain and cumGain match
-	// stopping at that exact point in the shopping list.
-	sort.SliceStable(picks, func(a, b int) bool {
-		pa, pb := picks[a].x.price, picks[b].x.price
-		if (pa > 0) != (pb > 0) {
-			return pb > 0
+	// The buying order, BEFORE the prefix gains, so each row's step gain and cumGain are those of stopping
+	// at that row. The list is built from the top: what is owned first, then always the purchase that adds
+	// the most per gold on top of the rows above it, valued as a set. The gain of the single swap does not
+	// do for that: gains do not add up (the hit cap, a mana budget one item already fills). A main hand
+	// and an off hand that replace a two-hander go together: the off hand never comes before the main
+	// hand (alone it would stand for a character without a weapon), and the two are also offered as one
+	// purchase, the main hand first, since the main hand alone is often worse than the two-hander. Sorted
+	// by their halves they ended up at the two ends of the list.
+	if len(picks) > 1 {
+		rest := append([]pick(nil), picks...)
+		pairOf := func() (mh, oh int) { // the pair that replaces a two-hander, as indices of rest
+			mh, oh = -1, -1
+			if !twoHanded {
+				return
+			}
+			for i, p := range rest {
+				switch {
+				case groupOf(p.x.slot) != "weapon" || len(p.remove) != 1:
+				case p.remove[0] == 16:
+					mh = i
+				case p.remove[0] == 17:
+					oh = i
+				}
+			}
+			return
 		}
-		ka, kb := picks[a].x.gain, picks[b].x.gain
-		if pa > 0 {
-			ka = ka / (float64(pa) / 10000)
+		unitCost := func(u []int) int64 {
+			c := int64(0)
+			for _, i := range u {
+				c += rest[i].x.price
+			}
+			return c
 		}
-		if pb > 0 {
-			kb = kb / (float64(pb) / 10000)
+		// before: is a purchase of gain ga and cost ca to be bought before one of gb and cb?
+		before := func(ga float64, ca int64, gb float64, cb int64) bool {
+			if (ca > 0) != (cb > 0) {
+				return cb > 0
+			}
+			if ca > 0 {
+				ga, gb = ga/float64(ca), gb/float64(cb)
+			}
+			if ga != gb {
+				return ga > gb
+			}
+			return ca < cb
 		}
-		if ka != kb {
-			return ka > kb
+		ordered := make([]pick, 0, len(picks))
+		value := 0.0
+		for len(rest) > 1 {
+			mh, oh := pairOf()
+			var units [][]int
+			for i := range rest {
+				if i != oh || mh < 0 {
+					units = append(units, []int{i})
+				}
+			}
+			if mh >= 0 && oh >= 0 {
+				units = append(units, []int{mh, oh})
+			}
+			orderEvals := make([]eval, len(units))
+			for i, u := range units {
+				set := append([]pick(nil), ordered...)
+				for _, j := range u {
+					set = append(set, rest[j])
+				}
+				adds, addIDs, rm := evalSet(set)
+				orderEvals[i] = eval{key: fmt.Sprintf("bo:%d", i), adds: adds, addIDs: addIDs, rm: rm, noMC: true}
+			}
+			ovals, err := valueBatch(orderEvals, eng != nil)
+			if err != nil {
+				return nil, err
+			}
+			best := 0
+			for i := 1; i < len(units); i++ {
+				if before(ovals[fmt.Sprintf("bo:%d", i)]-value, unitCost(units[i]),
+					ovals[fmt.Sprintf("bo:%d", best)]-value, unitCost(units[best])) {
+					best = i
+				}
+			}
+			value = ovals[fmt.Sprintf("bo:%d", best)]
+			taken := map[int]bool{}
+			for _, j := range units[best] {
+				ordered = append(ordered, rest[j])
+				taken[j] = true
+			}
+			var left []pick
+			for i, p := range rest {
+				if !taken[i] {
+					left = append(left, p)
+				}
+			}
+			rest = left
 		}
-		return pa < pb
-	})
+		picks = append(ordered, rest...)
+	}
 
 	var pvals map[string]float64
 	stepSetChanges := make([][]SetChange, len(picks))
@@ -1335,7 +1417,7 @@ func startEngine(c *sv.Table, classFile string, totals Stats, scale *Scale, o Op
 	if consumed != nil {
 		buffs = consumed.Delta
 	}
-	eng, err := enginebundle.Start(c, totals["mp5"], totals["hp5"], fight, o.Metric, lifeTap,
+	eng, err := enginebundle.Start(c, totals.Gear(), fight, o.Metric, lifeTap,
 		enginebundle.Options{Method: o.Method, Iterations: o.Iterations, Spec: o.Spec, Buffs: buffs})
 	return eng, consumed, err
 }

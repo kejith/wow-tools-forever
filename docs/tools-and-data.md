@@ -19,6 +19,12 @@ All desktop app calculations are exposed as both JSON bridge commands (`wowtools
 | `sim/tools/ingame` | Generates `Interface\AddOns\WoWToolsForever\AppData.lua` with per-character in-game lists, tooltips, Auctionator shopping lists, and vendor alerts. |
 | `sim/tools/icons` | Resolves and caches WoW item/spell icons from DB2/wago.tools. |
 
+### The upgrade package (`sim/tools/upgrades/compute.go`)
+
+- **Choice:** a knapsack over one option per slot group (`bestPackage`: ring and trinket pairs, main hand + off hand as a combination), then units that add nothing on top of the rest are dropped, then a local search valued as a whole set: per round the one best move (another option of a group, a group dropped, a set bundle), until no move improves the package, `packageRounds` at most. A move raises the value or lowers the cost without lowering the value.
+- **Buying order:** built from the top. What is owned comes first, then always the purchase that adds the most per gold on top of the rows above it, valued as a set (gains of single swaps do not add up: the hit cap, a mana budget). When a main hand and an off hand replace a two-hander, the off hand never comes before the main hand, and the two are also offered as one purchase (the main hand alone is often worse than the two-hander, so its row can be negative; the window marks it "paired swap"). Each row's `gain` and `cumGain` are those of stopping at that row.
+- **Not in it:** the BiS package (`bis_package.go`) keeps its own order (biggest gain first) and its own three search rounds.
+
 ## Shared Foundations (`sim/internal/`)
 
 - **`sim/internal/game`:** Locates `_forever_`, account folders, SavedVariables (`WoWToolsForever.lua`, `Auctionator.lua`, `GoldPerHour.lua`), and parses `Config.wtf`.

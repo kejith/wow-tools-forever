@@ -630,7 +630,7 @@ func Character(wow, char string, fightSeconds float64, targetDelta int, killsPer
 		if seconds != 0 {
 			f.Seconds = seconds
 		}
-		return enginebundle.Start(c, totals["mp5"], totals["hp5"], f, metric, lifeTap,
+		return enginebundle.Start(c, totals.Gear(), f, metric, lifeTap,
 			enginebundle.Options{Spec: setup.Spec, Buffs: buffs})
 	}
 	return setup, nil

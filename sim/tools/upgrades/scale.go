@@ -218,6 +218,12 @@ func (total Stats) Add(n Stats, sign float64) {
 	}
 }
 
+// Gear is what the combat engine needs of the equipped items' sum next to the character sheet
+// (enginebundle.Gear): the regeneration and the hit of the hit rating, which the sheet's numbers lack.
+func (total Stats) Gear() enginebundle.Gear {
+	return enginebundle.Gear{MP5: total["mp5"], HP5: total["hp5"], Hit: total["hit"]}
+}
+
 // Copy is dict(stats).
 func (total Stats) Copy() Stats {
 	out := Stats{}

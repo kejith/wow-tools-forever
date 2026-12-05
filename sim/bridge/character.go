@@ -90,7 +90,10 @@ func character(a *Args) (*pyjson.Obj, error) {
 		// Whether the window should ask for the heal table (command "healing") and for the damage analysis
 		// (command "damage"), and which of the two is the spec's own.
 		"heals", enginebundle.HasMetric(classFile, "hps"), "deals", enginebundle.HasMetric(classFile, "dps"),
-		"metric", enginebundle.DefaultMetric(classFile, spec))
+		"metric", enginebundle.DefaultMetric(classFile, spec),
+		// The percent of hit from the gear's hit rating: the snapshot's meleeHit and spellHit are without it
+		// (enginebundle.Gear), and the page shows the sum, as the game's character window does.
+		"gearHit", pyfmt.Round(totals["hit"], 2))
 	if sets := upgrades.SummariesJSON(tracker.ActiveSummaries()); len(sets) > 0 {
 		out.Set("sets", sets)
 	}

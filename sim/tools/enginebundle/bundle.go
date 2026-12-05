@@ -334,11 +334,22 @@ func numMap(t *sv.Table) map[string]float64 {
 	return m
 }
 
+// Gear is what the equipped items give and the snapshot's character sheet leaves out; the caller sums it
+// from the items (upgrades.EquippedStats).
+type Gear struct {
+	MP5, HP5 float64
+	// Hit is the percent of hit from the items' hit rating. The addon exports spellHit and meleeHit from
+	// GetSpellHitModifier and GetHitModifier, which are the talents and auras only: the game's own sheet
+	// adds GetCombatRatingBonus on top. Forever's hit rating counts for melee, ranged and spells alike.
+	Hit float64
+}
+
 // Start is simengine.start: builds the bundle from a WoW Tools Forever snapshot and returns a ready Engine. lifeTap is
 // parsed from the spell text by the caller; fight has negative kills for automatic (the answer has the
 // fight as evaluated, Engine.Fight).
-func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric string, lifeTap engine.LifeTap,
+func Start(c *sv.Table, gear Gear, fight engine.Fight, metric string, lifeTap engine.LifeTap,
 	opt Options) (*Engine, error) {
+	gearMp5, gearHp5 := gear.MP5, gear.HP5
 	ch := c.Tab("character")
 	st := ch.Tab("stats")
 	spec := ResolveSpec(c, opt.Spec)
@@ -393,6 +404,9 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 	setCat := itemsets.Load(cache, build, locale)
 	activeBonuses := setCat.ActiveBonuses(equippedIDs, skillRanks)
 	setBonusSpells := itemsets.AllSpellIDs(activeBonuses)
+	for _, t := range TrinketTables {
+		tables.Ensure(cache, t, build, locale)
+	}
 	trinketCat := LoadTrinkets(cache, build, locale)
 	var eqProcs []engine.ProcEffect
 	var eqOnUse []engine.OnUseEffect
@@ -462,7 +476,7 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 			Stats: run.Stats{
 				SpellDamage:       numMap(st.Tab("spellDamage")),
 				SpellCrit:         numMap(st.Tab("spellCrit")),
-				SpellHit:          num(st, "spellHit"),
+				SpellHit:          num(st, "spellHit") + gear.Hit,
 				Healing:           num(st, "healing"),
 				Strength:          num(st, "strength"),
 				Agility:           agility,
@@ -470,7 +484,7 @@ func Start(c *sv.Table, gearMp5, gearHp5 float64, fight engine.Fight, metric str
 				AttackPower:       num(st, "attackPower"),
 				RangedAttackPower: num(st, "rangedAttackPower"),
 				MeleeCrit:         num(st, "meleeCrit"),
-				MeleeHit:          num(st, "meleeHit"),
+				MeleeHit:          num(st, "meleeHit") + gear.Hit,
 				OffhandHit:        num(st, "offhandHit"),
 				Expertise:         num(st, "expertise"),
 				OffhandExpertise:  num(st, "offhandExpertise"),

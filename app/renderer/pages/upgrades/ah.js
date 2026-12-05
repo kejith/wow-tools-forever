@@ -213,14 +213,14 @@ export async function renderAHTab(o, token, rerender, opts = {}) {
         ${pk.items.map((c) => `<tr${onShop(c.id) ? ' class="shop-item-row"' : ''}>
           ${upgradeShopCheckbox(c, onShop(c.id))}
           <td class="muted">${esc(c.slotName)}</td>
-          <td class="num"><b class="${c.gain < 0 ? 'warn-text' : 'good'}">${signed(c.gain)}</b>${c.gain < 0 ? `<div class="small muted"${hintAttr(t('Only pays together with its paired main hand or ring further down in the list (replaces a two-hander on its own).'))}>${esc(t('paired swap'))}</div>` : ''}</td>
+          <td class="num"><b class="${c.gain < 0 ? 'warn-text' : 'good'}">${signed(c.gain)}</b>${c.gain < 0 ? `<div class="small muted"${hintAttr(t('Lowers the value on its own: it pays together with the off hand in the row below (the two replace a two-hander).'))}>${esc(t('paired swap'))}</div>` : ''}</td>
           <td class="num">${priceCell(c)}</td><td class="num muted">${perGoldCell(c)}</td>
           <td>${itemCell(c, c.compareTip)}</td><td class="small muted">${esc(c.replaces.join(' + ') || '–')}</td>
           <td class="num small">${money(c.cumCost)}<div class="muted">${signed(c.cumGain)}</div></td>
           <td class="act-col">${excludeBtn(c)}</td></tr>`).join('')}</tbody></table>`
       : `<p class="muted">${esc(t('No automatic package within this budget. Check individual items below to build a custom shopping list.'))}</p>`;
     packageHtml = `<div class="section"><h2 class="heading">${t('Shopping list: best package for {money}', { money: money(d.budget) })}
-      ${help(esc(t('Best combination across all slots that fits the budget (rings as a pair, main hand + off hand against two-hand, no items above your level). Sorted by gain per gold: buy from top to bottom and stop where it gets too expensive for you. Gear you already have comes first and costs nothing.')))}</h2><div class="card">
+      ${help(esc(t('Best combination across all slots that fits the budget (rings as a pair, main hand + off hand against two-hand, no items above your level). In buying order: each row is the purchase that adds the most per gold on top of the rows above it, so buy from top to bottom and stop where it gets too expensive for you. Gear you already have comes first and costs nothing.')))}</h2><div class="card">
       ${pk.items.length ? `<div class="row" style="gap:36px;align-items:flex-start;margin-bottom:10px">
         <div><h2>${esc(t('Gain'))}</h2><div class="big good">${signed(pk.gain)}${pk.gainPct === null ? ''
           : ` <span class="small muted">(${esc(eng ? t('+{pct} {unit}', { pct: percent(pk.gainPct), unit }) : t('+{pct} gear value', { pct: percent(pk.gainPct) }))})</span>`}</div></div>

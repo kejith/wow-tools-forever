@@ -399,6 +399,10 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 	total := pyfmt.Sum(fightDamage...)
 	stats := snapshot.Tab("character").Tab("stats")
 	spellHit, _ := stats.Num("spellHit")
+	if snapshot.Len() > 0 { // the sheet's number is without the gear's hit rating (enginebundle.Gear)
+		_, totals := upgrades.EquippedStats(snapshot, nil)
+		spellHit += totals["hit"]
+	}
 	var deltas []int64
 	for d := range byDelta {
 		deltas = append(deltas, d)
