@@ -10,6 +10,11 @@ with "Restart and update" on the "Connection" page.
 the old "WoW Forever Tools" under Windows Settings > Apps; settings and downloaded data stay. Installing the
 `WoWToolsForever` addon from the "Connection" page removes the old `WoWMCP` addon folder automatically.
 
+**Community price sync:** since 3.18.0 the app shares anonymous daily auction house prices of your realm and
+faction (item IDs, lowest and highest buyout, offers; no account or character names) with ah.sane.run and
+downloads the combined history of all players. Turn it off with the switch "share and sync AH price history for my
+realm" on the "Connection" page.
+
 The app brings everything it needs; nothing else is installed or downloaded on the first start. Its window is
 Microsoft Edge WebView2, which is part of Windows 10 and 11. It fetches game tables and item icons from
 wago.tools when a page first needs them. The addons WoWToolsForever and GoldPerHour are installed from the

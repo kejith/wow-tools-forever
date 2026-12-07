@@ -277,3 +277,22 @@ func TestMarketSyncPullOnlyFromCharacterFallbackWithoutAuctionator(t *testing.T)
 		t.Fatalf("expected pulled cache for item 2770: %+v err=%v", cached, err)
 	}
 }
+
+// The sync is opt-out: on without a setting, off only when the user turned it off.
+func TestMarketSyncEnabledByDefault(t *testing.T) {
+	cases := []struct {
+		name     string
+		settings map[string]any
+		want     bool
+	}{
+		{"no setting", map[string]any{}, true},
+		{"turned on", map[string]any{"marketSyncEnabled": true}, true},
+		{"turned off", map[string]any{"marketSyncEnabled": false}, false},
+	}
+	for _, c := range cases {
+		a := &App{settings: c.settings}
+		if got := a.marketSyncEnabled(); got != c.want {
+			t.Errorf("%s: marketSyncEnabled() = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

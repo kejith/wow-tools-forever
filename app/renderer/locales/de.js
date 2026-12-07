@@ -1086,7 +1086,7 @@ export default {
   '{n} entries': '{n} Einträge',
   'In-game history': 'Historie im Spiel',
   '{n} items in SyncHistory.lua': '{n} Items in SyncHistory.lua',
-  'Opt in to combine Auctionator scans with other players on your realm and keep unlimited price history.': 'Aktiviere den Sync, um Auctionator-Scans mit anderen Spielern auf deinem Realm zusammenzuführen und unbegrenzte Preishistorie zu behalten.',
+  'The sync is off. Turn it on to combine Auctionator scans with other players on your realm and keep unlimited price history.': 'Der Sync ist aus. Schalte ihn ein, um Auctionator-Scans mit anderen Spielern auf deinem Realm zusammenzuführen und unbegrenzte Preishistorie zu behalten.',
   'share and sync AH price history for my realm': 'AH-Preishistorie für meinen Realm teilen und synchronisieren',
   'Sync now': 'Jetzt synchronisieren',
   'write SyncHistory.lua for in-game /wtf price': 'SyncHistory.lua für /wtf price im Spiel schreiben',

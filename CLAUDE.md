@@ -14,7 +14,7 @@ Workspace for World of Warcraft: Forever tools: the Wails desktop app (`app/`), 
 | --- | --- | --- |
 | `sim/` | Go module (`wowtools`): combat engine (`engine/`, `catalog/`, `classes/*`, `run/`), DB2 loader (`db2/`), SavedVariables parser (`internal/sv`), i18n (`internal/i18n`), all analytical tools (`tools/*`), bridge (`bridge/`), CLI (`cli/`). | [docs/combat-engine.md](docs/combat-engine.md), [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `app/` | Go + Wails Windows desktop app (`app/*.go`, `app/installer/installer.nsi`) and plain-JS ES module UI (`app/renderer/`). Embeds `sim/bridge` directly into the single `.exe`. | [docs/desktop-app.md](docs/desktop-app.md) |
-| `syncserver/` | Standalone Go + PostgreSQL service for opt-in community AH price history sync (`ah.sane.run`). | [docs/syncserver.md](docs/syncserver.md) |
+| `syncserver/` | Standalone Go + PostgreSQL service for community AH price history sync (on by default in the app, opt-out) (`ah.sane.run`). | [docs/syncserver.md](docs/syncserver.md) |
 | `server/` | Python (`uv`) MCP server (`wow_mcp.py`) serving exported `WoWToolsForever.lua` character snapshots. | [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `scripts/` | Build/utility scripts (e.g. `build_bis_catalog.py`), test fixtures (`scripts/fixtures/`), and local DB2 cache (`scripts/cache/`, gitignored). | [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `docs/` | Modular architecture documentation and archived migration notes (`docs/archive/go-migration.md`). | — |

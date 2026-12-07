@@ -175,7 +175,7 @@ function marketSyncCard() {
       <dt>${esc(t('Last synced'))}</dt><dd>${m.lastSyncAt ? `${when(m.lastSyncAt)} (${esc(ago(m.lastSyncAt))})` : '–'}</dd>
       <dt>${esc(t('Last upload'))}</dt><dd>${m.lastUploadAt ? `${when(m.lastUploadAt)} (${esc(t('{n} entries', { n: num(m.lastUploadItems || 0) }))})` : '–'}</dd>
       ${m.inGame ? `<dt>${esc(t('In-game history'))}</dt><dd>${m.inGameWritten ? esc(t('{n} items in SyncHistory.lua', { n: num(m.inGameItems || 0) })) : '–'}</dd>` : ''}
-    </dl>` : `<p class="small muted">${esc(t('Opt in to combine Auctionator scans with other players on your realm and keep unlimited price history.'))}</p>`}
+    </dl>` : `<p class="small muted">${esc(t('The sync is off. Turn it on to combine Auctionator scans with other players on your realm and keep unlimited price history.'))}</p>`}
     ${m.error ? `<div class="notice small" style="margin:10px 0 0"><span class="badge warn">${esc(t('not possible right now'))}</span> ${esc(m.error)}</div>` : ''}
     <div class="row" style="margin-top:10px; flex-wrap:wrap; gap:12px">
       <label class="check"><input type="checkbox" id="ms-enable" ${m.enabled ? 'checked' : ''}> ${esc(t('share and sync AH price history for my realm'))}</label>

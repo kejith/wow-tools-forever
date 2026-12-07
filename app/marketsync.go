@@ -136,10 +136,12 @@ func (a *App) marketSyncDir() string {
 	return filepath.Join(a.userData, "market-sync")
 }
 
+// marketSyncEnabled says whether the community price sync runs: on unless the user turned it off
+// (opt-out since 3.18.0; settings.json then holds "marketSyncEnabled": false).
 func (a *App) marketSyncEnabled() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.settings["marketSyncEnabled"] == true
+	return a.settings["marketSyncEnabled"] != false
 }
 
 func (a *App) marketSyncInGame() bool {

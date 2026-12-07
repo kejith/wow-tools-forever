@@ -25,7 +25,7 @@
     installUpdate: () => call('InstallUpdate'),
     openReleaseNotes: () => call('OpenReleaseNotes'),
     onUpdate: on('app-update'),
-    // Community AH price history sync: opt-in realm+faction sync with ah.sane.run.
+    // Community AH price history sync: realm+faction sync with ah.sane.run, on unless the user turns it off.
     marketSyncState: () => call('MarketSyncState'),
     syncMarketNow: () => call('SyncMarketNow'),
     onMarketSync: on('market-sync'),

@@ -1,6 +1,6 @@
 # Community AH Sync Server (`syncserver/`)
 
-`syncserver/` is a standalone Go + PostgreSQL service (`ah.sane.run`) that aggregates anonymous Auctionator price scans from opt-in desktop app clients and publishes merged daily price histories as gzipped JSON blobs.
+`syncserver/` is a standalone Go + PostgreSQL service (`ah.sane.run`) that aggregates anonymous Auctionator price scans from desktop app clients (the sync is on by default and can be turned off in the app) and publishes merged daily price histories as gzipped JSON blobs.
 
 ## Endpoints (`syncserver/internal/api`)
 
