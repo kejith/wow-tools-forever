@@ -61,8 +61,13 @@ const prices = `{
   ["version"] = 2,
 }`
 
-// 500: equipment only the item export names; 600: only in a bag; 700: nobody knows its name; 800: no day left.
-const names = `{"2447": ["Friedensblume", 1, 7], "500": [null, null, 4], "600": [null, null, 7], "700": [null, null, null]}`
+// 500: equipment only the item export names (and gives its subclass and slot: the entry is one of version 1);
+// 600: only in a bag; 700: nobody knows its name; 800: no day left.
+const names = `{"2447": ["Friedensblume", 1, 7, 9, 0], "500": [null, null, 4], "600": [null, null, 7, 5, 0], "700": [null, null, null, null, null]}`
+
+// subclasses is the table ItemSubClass: the auction house's name where there is one, else the short one.
+const subclasses = "DisplayName_lang,VerboseName_lang,ID,ClassID,SubClassID\n" +
+	"Kraut,,1,7,9\nStoff,Stoff,2,4,1\nAxt,Einhandäxte,3,2,0\n\"Stoff\",,4,7,5\n"
 
 const char = `WoWToolsForever_Char = {
   ["client"] = { ["version"] = "1.60.1", ["build"] = "70938", ["locale"] = "deDE" },
@@ -71,7 +76,7 @@ const char = `WoWToolsForever_Char = {
 `
 
 const account = `WoWToolsForever_Items = { ["locale"] = "deDE", ["items"] = {
-  [500] = { ["name"] = "Robe der Tests", ["quality"] = 3, ["classID"] = 4 },
+  [500] = { ["name"] = "Robe der Tests", ["quality"] = 3, ["classID"] = 4, ["subclassID"] = 1, ["equipLoc"] = "INVTYPE_ROBE" },
 } }
 `
 
@@ -97,7 +102,8 @@ func wowFolder(t *testing.T, acct string) string {
 // withCache makes a cache folder with the names of the build and points the tables at it.
 func withCache(t *testing.T) {
 	cache := t.TempDir()
-	write(t, filepath.Join(cache, "itemnames-"+build+"-deDE.json"), `{"version": 1, "items": `+names+`}`)
+	write(t, filepath.Join(cache, "itemnames-"+build+"-deDE.json"), `{"version": 2, "items": `+names+`}`)
+	write(t, filepath.Join(cache, "ItemSubClass-"+build+"-deDE.csv"), subclasses)
 	t.Setenv("WOW_TOOLS_CACHE", cache)
 	i18n.SetLanguage("en", "")
 }
@@ -145,6 +151,17 @@ func TestDaysAndNames(t *testing.T) {
 		}
 	}
 	check(2447, "Friedensblume", 1.0, 7.0, 158.0)
+	// Subclass and slot: from the tables, else from the item export (equipLoc as the table's number).
+	for id, want := range map[float64][2]any{2447: {9.0, 0.0}, 500: {1.0, 20.0}, 600: {5.0, 0.0}, 700: {nil, nil}} {
+		if it := items[id]; it["sub"] != want[0] || it["inv"] != want[1] {
+			t.Errorf("item %v: sub %v inv %v, want %v", id, it["sub"], it["inv"], want)
+		}
+	}
+	// The names of the subclasses the items have, in the client's language.
+	wantSub := map[string]any{"7": map[string]any{"9": "Kraut", "5": "Stoff"}, "4": map[string]any{"1": "Stoff"}}
+	if !reflect.DeepEqual(r["subclasses"], wantSub) {
+		t.Errorf("subclasses %v", r["subclasses"])
+	}
 	// Names the game tables lack: the item export, then the bags; quality and class from there too.
 	check(500, "Robe der Tests", 3.0, 4.0, 90000.0)
 	check(600, "Leinenstoff", 1.0, 7.0, nil)
@@ -195,13 +212,13 @@ func TestExportOfAnotherLanguageIsIgnored(t *testing.T) {
 
 func TestNamesAreBuiltFromTheTablesAndCached(t *testing.T) {
 	cache := t.TempDir()
-	write(t, filepath.Join(cache, "Item-"+build+".csv"), "ID,ClassID\n2447,7\n500,4\n")
+	write(t, filepath.Join(cache, "Item-"+build+".csv"), "ID,ClassID,SubclassID,InventoryType\n2447,7,9,0\n500,4,1,20\n")
 	write(t, filepath.Join(cache, "ItemSparse-"+build+"-enUS.csv"), "ID,Display_lang,OverallQualityID\n2447,Peacebloom,1\n")
 	n, err := LoadNames(cache, build, "enUS")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.Len() != 2 || n.Get("2447") != [3]any{"Peacebloom", int64(1), int64(7)} || n.Get("500") != [3]any{nil, nil, int64(4)} {
+	if n.Len() != 2 || n.Get("2447") != [5]any{"Peacebloom", int64(1), int64(7), int64(9), int64(0)} || n.Get("500") != [5]any{nil, nil, int64(4), int64(1), int64(20)} {
 		t.Fatalf("names %v %v", n.Get("2447"), n.Get("500"))
 	}
 	data, err := os.ReadFile(filepath.Join(cache, "itemnames-"+build+"-enUS.json"))
@@ -209,7 +226,7 @@ func TestNamesAreBuiltFromTheTablesAndCached(t *testing.T) {
 		t.Fatal(err)
 	}
 	// json.dump(..., ensure_ascii=False): Python's separators, the order of the tables.
-	if want := `{"version": 1, "items": {"2447": ["Peacebloom", 1, 7], "500": [null, null, 4]}}`; string(data) != want {
+	if want := `{"version": 2, "items": {"2447": ["Peacebloom", 1, 7, 9, 0], "500": [null, null, 4, 1, 20]}}`; string(data) != want {
 		t.Errorf("cache file %s", data)
 	}
 	// The second time comes from the cache, also without a build.
@@ -217,7 +234,7 @@ func TestNamesAreBuiltFromTheTablesAndCached(t *testing.T) {
 	_ = os.Remove(filepath.Join(cache, "ItemSparse-"+build+"-enUS.csv"))
 	for _, b := range []string{build, ""} {
 		n, err := LoadNames(cache, b, "enUS")
-		if err != nil || n.Len() != 2 || n.Get("2447") != [3]any{"Peacebloom", int64(1), int64(7)} {
+		if err != nil || n.Len() != 2 || n.Get("2447") != [5]any{"Peacebloom", int64(1), int64(7), int64(9), int64(0)} {
 			t.Errorf("from the cache (build %q): %v %v", b, n, err)
 		}
 	}

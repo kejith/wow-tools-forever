@@ -221,6 +221,25 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 			a.captureHelp(shot, "#content th .help", "help")
 		case "pricehistory":
 			a.captureHelp(shot, ".ph-chart .hit:last-of-type", "pricehistory-day")
+			// Three items of the list in one chart, then the same as the change since their first day.
+			a.runJS(`(() => { for (let i = 0; i < 3; i++) document.querySelectorAll("#ph-results [data-ph-pick]")[i]?.click(); })()`)
+			wait(400)
+			shot("pricehistory-compare")
+			a.runJS(`document.querySelector("[data-ph-scale=change]")?.click()`)
+			wait(300)
+			shot("pricehistory-compare-change")
+			a.runJS(`document.querySelector("[data-ph-clear]")?.click()`)
+			// The auction house's categories: armor, cloth, and its slots.
+			pick := func(sel, v string) {
+				a.runJS(`(() => { const s = document.querySelector("` + sel + `"); if (s) { s.value = "` + v + `"; s.dispatchEvent(new Event("change", { bubbles: true })); } })()`)
+				wait(300)
+			}
+			pick("#ph-cls", "4")
+			pick("#ph-sub", "1")
+			a.runJS(`document.querySelector(".controls")?.scrollIntoView()`)
+			wait(200)
+			shot("pricehistory-category")
+			pick("#ph-cls", "-1")
 		case "consumables":
 			if a.clickTab(`#page-tabs [data-tab="kinds"]`) {
 				shot("consumables-kinds")

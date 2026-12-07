@@ -36,7 +36,7 @@ The app brings everything it needs; nothing else is installed. Its window is Mic
 - **Consumables:** what flasks, elixirs, buff food, weapon oils, scrolls, potions and runes add to your DPS or HPS in a fight, which of them exclude each other, and the best set of those you can get now; below that the strongest potions, food, drinks, bandages and buffs for the level (`sim/tools/consumables`). The Character page shows the same set, and the pages "Upgrades" and "Rotations" can rate with it ("with consumables").
 - **Writs:** the cheapest crafting writ per tier, net of the coin pouch, and the trade crates by silver per Merchant's Favor (`sim/tools/writs`).
 - **Professions:** profit per craft of the recipes you know, and missing recipes that pay more, with the source and price of the recipe (`sim/tools/recipes`).
-- **Price history:** historical auction house prices per item from local Auctionator scans and optional community price sync (`sim/tools/pricehistory`, `sim/tools/marketsync`).
+- **Price history:** historical auction house prices per item from local Auctionator scans and optional community price sync (`sim/tools/pricehistory`, `sim/tools/marketsync`). Filter by the auction house's categories (class, subclass from the game's `ItemSubClass` table, slot) and compare up to eight items in one chart, in prices or as the change since each one's first day.
 - **Combat log:** compares your real fights from `WoWCombatLog*.txt` against the combat engine (`sim/tools/combatlog`).
 - **Gold per hour:** live sessions, account & character wealth history, always-on loot/farm zones, dungeon runs, top drops, auction house sales, cashflow balance, and addon settings (`sim/tools/goldperhour`).
 

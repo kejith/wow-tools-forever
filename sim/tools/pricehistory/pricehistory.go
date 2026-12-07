@@ -18,11 +18,11 @@ import (
 
 	"github.com/kejith/wow-tools-forever/sim/internal/game"
 	"github.com/kejith/wow-tools-forever/sim/internal/i18n"
-	"github.com/kejith/wow-tools-forever/sim/tools/marketsync"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyfmt"
 	"github.com/kejith/wow-tools-forever/sim/internal/pyjson"
 	"github.com/kejith/wow-tools-forever/sim/internal/sv"
 	"github.com/kejith/wow-tools-forever/sim/internal/tables"
+	"github.com/kejith/wow-tools-forever/sim/tools/marketsync"
 	"github.com/kejith/wow-tools-forever/sim/tools/upgrades"
 )
 
@@ -133,7 +133,18 @@ func DaysOf(entry *sv.Table) []Day {
 }
 
 // known is what the addon saw of an item in the game.
-type known struct{ name, q, cls any }
+type known struct{ name, q, cls, sub, inv any }
+
+// inventoryTypes is the game's INVTYPE_* text of an item's equip location as the number the table Item has
+// in InventoryType.
+var inventoryTypes = map[string]int64{
+	"INVTYPE_HEAD": 1, "INVTYPE_NECK": 2, "INVTYPE_SHOULDER": 3, "INVTYPE_BODY": 4, "INVTYPE_CHEST": 5,
+	"INVTYPE_WAIST": 6, "INVTYPE_LEGS": 7, "INVTYPE_FEET": 8, "INVTYPE_WRIST": 9, "INVTYPE_HAND": 10,
+	"INVTYPE_FINGER": 11, "INVTYPE_TRINKET": 12, "INVTYPE_WEAPON": 13, "INVTYPE_SHIELD": 14,
+	"INVTYPE_RANGED": 15, "INVTYPE_CLOAK": 16, "INVTYPE_2HWEAPON": 17, "INVTYPE_BAG": 18, "INVTYPE_TABARD": 19,
+	"INVTYPE_ROBE": 20, "INVTYPE_WEAPONMAINHAND": 21, "INVTYPE_WEAPONOFFHAND": 22, "INVTYPE_HOLDABLE": 23,
+	"INVTYPE_AMMO": 24, "INVTYPE_THROWN": 25, "INVTYPE_RANGEDRIGHT": 26, "INVTYPE_QUIVER": 27, "INVTYPE_RELIC": 28,
+}
 
 // intKey is int() of a table key.
 func intKey(k any) (int64, error) {
@@ -186,7 +197,11 @@ func KnownItems(wow, locale string) (map[int64]known, error) {
 			if err != nil {
 				return nil, err
 			}
-			out[id] = known{rec.Get("name"), rec.Get("quality"), rec.Get("classID")}
+			var inv any
+			if n, ok := inventoryTypes[rec.Str("equipLoc")]; ok {
+				inv = n
+			}
+			out[id] = known{rec.Get("name"), rec.Get("quality"), rec.Get("classID"), rec.Get("subclassID"), inv}
 		}
 	}
 	for _, path := range game.FindChars(wow, "") {
@@ -225,7 +240,7 @@ func KnownItems(wow, locale string) (map[int64]known, error) {
 					continue
 				}
 				if _, there := out[id]; !there {
-					out[id] = known{it.Get("name"), it.Get("quality"), nil}
+					out[id] = known{it.Get("name"), it.Get("quality"), nil, nil, nil}
 				}
 			}
 		}
@@ -308,10 +323,10 @@ func Compute(wow string, prices *sv.Table) (*pyjson.Obj, error) {
 	}
 
 	type item struct {
-		id           int64
-		name, q, cls any
-		m            int64
-		days         []Day
+		id                     int64
+		name, q, cls, sub, inv any
+		m                      int64
+		days                   []Day
 	}
 	var items []item
 	var lastDay int64
@@ -329,7 +344,7 @@ func Compute(wow string, prices *sv.Table) (*pyjson.Obj, error) {
 		iid, _ := pyfmt.ParseInt(key)
 		it := item{id: iid, days: days}
 		e := names.Get(key)
-		it.name, it.q, it.cls = e[0], e[1], e[2]
+		it.name, it.q, it.cls, it.sub, it.inv = e[0], e[1], e[2], e[3], e[4]
 		own := seen[iid]
 		if !sv.Truthy(it.name) {
 			it.name = own.name
@@ -339,6 +354,12 @@ func Compute(wow string, prices *sv.Table) (*pyjson.Obj, error) {
 		}
 		if it.cls == nil {
 			it.cls = own.cls
+		}
+		if it.sub == nil {
+			it.sub = own.sub
+		}
+		if it.inv == nil {
+			it.inv = own.inv
 		}
 		if !sv.Truthy(it.name) {
 			unnamed++
@@ -413,11 +434,24 @@ func Compute(wow string, prices *sv.Table) (*pyjson.Obj, error) {
 		for j, d := range it.days {
 			days[j] = d.json()
 		}
-		list[i] = pyjson.New("id", it.id, "name", it.name, "q", it.q, "cls", it.cls, "m", it.m, "days", days)
+		list[i] = pyjson.New("id", it.id, "name", it.name, "q", it.q, "cls", it.cls, "sub", it.sub, "inv", it.inv,
+			"m", it.m, "days", days)
+	}
+	used := map[[2]int64]bool{}
+	for _, it := range items {
+		cls, okC := it.cls.(int64)
+		sub, okS := it.sub.(int64)
+		if okC && okS {
+			used[[2]int64{cls, sub}] = true
+		}
+	}
+	subclasses, err := SubclassNames(tables.CacheDir(), tables.ClientBuild(wow), locale, used)
+	if err != nil {
+		return nil, err
 	}
 	out := pyjson.New("day0", Day0.Format("2006-01-02"), "lastDay", lastDay, "lastDate", DayDate(lastDay),
 		"firstDay", firstDay, "lastScanDay", lastScan, "lastScanDate", DayDate(lastScan), "items", list,
-		"count", len(items), "unnamed", unnamed, "locale", locale, "modified", modified)
+		"count", len(items), "unnamed", unnamed, "locale", locale, "modified", modified, "subclasses", subclasses)
 	if srcInfo != nil && srcInfo.Synced {
 		out.Set("synced", true)
 		out.Set("market", srcInfo.Market.Display())

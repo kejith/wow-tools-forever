@@ -15,18 +15,20 @@ import (
 	"github.com/kejith/wow-tools-forever/sim/internal/tables"
 )
 
-// NamesVersion is NAMES_VERSION: the format of the names cache. Python and Go share the file.
-const NamesVersion = 1
+// NamesVersion is the format of the names cache. Version 2 added the subclass and the inventory type, which
+// the price history's categories need; a cache of version 1 is built again.
+const NamesVersion = 2
 
-// Names is item ID (as text) -> [name or nil, quality, class ID] from ItemSparse and Item.
+// Names is item ID (as text) -> [name or nil, quality, class ID, subclass ID, inventory type] from ItemSparse
+// and Item.
 type Names struct {
 	raw   map[string]json.RawMessage // read from the cache, decoded on demand
 	built map[string][]any
 	keys  []string // the order of built (for the cache file)
 }
 
-// Get is (names.get(key) or [None, None, None])[:3].
-func (n *Names) Get(key string) [3]any {
+// Get is the entry of an item, missing fields nil (an entry of version 1 has three).
+func (n *Names) Get(key string) [5]any {
 	var e []any
 	if n != nil && n.built != nil {
 		e = n.built[key]
@@ -35,7 +37,7 @@ func (n *Names) Get(key string) [3]any {
 			e, _ = decode(raw).([]any)
 		}
 	}
-	var out [3]any
+	var out [5]any
 	copy(out[:], e)
 	return out
 }
@@ -165,18 +167,36 @@ func LoadNames(cache, build, locale string) (*Names, error) {
 		return nil, err
 	}
 	if item != nil {
+		num := func(r tables.Row, col string) (any, error) {
+			v := r.Str(col)
+			if v == "" {
+				return nil, nil
+			}
+			c, ok := pyfmt.ParseInt(v)
+			if !ok {
+				return nil, fmt.Errorf("invalid literal for int() with base 10: '%s'", v)
+			}
+			return c, nil
+		}
 		for _, r := range item.Rows() {
-			cls := int64(0)
-			if v := r.Str("ClassID"); v != "" {
-				c, ok := pyfmt.ParseInt(v)
-				if !ok {
-					return nil, fmt.Errorf("invalid literal for int() with base 10: '%s'", v)
-				}
-				cls = c
+			cls, err := num(r, "ClassID")
+			if err != nil {
+				return nil, err
+			}
+			if cls == nil {
+				cls = int64(0)
+			}
+			sub, err := num(r, "SubclassID")
+			if err != nil {
+				return nil, err
+			}
+			inv, err := num(r, "InventoryType")
+			if err != nil {
+				return nil, err
 			}
 			id := r.Str("ID")
-			e := add(id, []any{nil, nil, cls})
-			e[0], e[1], e[2] = nil, nil, cls // a row of the same ID again replaces the entry
+			e := add(id, []any{nil, nil, cls, sub, inv})
+			e[0], e[1], e[2], e[3], e[4] = nil, nil, cls, sub, inv // a row of the same ID again replaces the entry
 		}
 	}
 	sparse, err := tables.Read(cache, "ItemSparse", build, locale)
@@ -185,7 +205,7 @@ func LoadNames(cache, build, locale string) (*Names, error) {
 	}
 	if sparse != nil {
 		for _, r := range sparse.Rows() {
-			e := add(r.Str("ID"), []any{nil, nil, nil})
+			e := add(r.Str("ID"), []any{nil, nil, nil, nil, nil})
 			e[0] = nil
 			if name := r.Str("Display_lang"); name != "" {
 				e[0] = name

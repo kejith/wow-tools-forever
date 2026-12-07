@@ -34,7 +34,7 @@ export const state = {
   recipes: { skillLine: null, minListed: 3, onlyProfit: true, onlyLearnable: false, query: '', tab: 'learned' },
   consumables: { top: 5, onlyAvailable: false, allBuffs: false, fight: 60, target: '', set: 'best', budget: '', tab: 'fight' },
   rotations: { fight: 60, target: '', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none', adds: '0', bloodlust: false, pi: false, healer: false, consumables: false },
-  prices: { query: '', item: null, cls: -1, sort: 'offers', recent: false, range: 0 },
+  prices: { query: '', item: null, cls: -1, sub: -1, inv: -1, sort: 'offers', recent: false, range: 0, picks: [], view: 'item', scale: 'price' },
   character: { tab: 'gear' },
   specByChar: {},
   gph: {
