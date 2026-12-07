@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/kejith/wow-tools-forever/sim/internal/pyjson"
+	"github.com/kejith/wow-tools-forever/sim/tools/icons"
 )
 
 // TestGolden runs every bridge command the app uses, with the options the app passes, on a copy of the test
@@ -38,6 +39,9 @@ func TestGolden(t *testing.T) {
 	}
 	t.Setenv("WOW_FOREVER_DIR", "")
 	t.Setenv("WOW_TOOLS_LANG", "")
+	// The icons case compares the lookup item -> FileDataID, not wago.tools' uptime: the pictures count as
+	// downloaded (the download has its own tests in tools/icons).
+	defer icons.StubFetch()()
 	wow := filepath.Join(t.TempDir(), "_forever_")
 	if err := copyFixture(filepath.Join(root, "scripts", "fixtures", "forever"), wow); err != nil {
 		t.Fatal(err)

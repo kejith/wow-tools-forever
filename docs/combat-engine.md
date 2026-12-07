@@ -51,6 +51,6 @@ go vet ./...
 go test -race -count=1 ./...
 ```
 
-- `sim/bridge/golden_test.go` verifies every bridge command against `sim/bridge/testdata/golden.json.gz`.
+- `sim/bridge/golden_test.go` verifies every bridge command against `sim/bridge/testdata/golden.json.gz`. It reads the DB2 tables from the cache (downloaded once) but downloads no icon pictures: the icons case stubs the download (`icons.StubFetch`), so its answer does not depend on wago.tools.
 - `sim/internal/i18n/i18n_test.go` walks the Go AST to verify 100% English/German translation parity and placeholder consistency.
 - Real-cache integration tests (`sim/run/casters_test.go`, `sim/run/physical_test.go`) automatically select the newest cached DB2 build in `scripts/cache` when present and skip cleanly otherwise.

@@ -168,6 +168,18 @@ func Fetch(cache string, fdid int64) bool {
 	return true
 }
 
+// fetch is what Resolve downloads with: Fetch, unless a test stubbed it (StubFetch).
+var fetch = Fetch
+
+// StubFetch makes Resolve take every icon as downloaded, without asking wago.tools or writing a file, until
+// the returned function is called. It is for the tests of the callers (the bridge's golden test), whose
+// answers would otherwise depend on the network: on 2026-12-07 wago.tools did not answer the Windows runner
+// of CI within the 30 s timeout, and the answer had null icons. The download itself is tested here.
+func StubFetch() (restore func()) {
+	fetch = func(string, int64) bool { return true }
+	return func() { fetch = Fetch }
+}
+
 // Resolve is icons.resolve: {"icons": {itemId: FileDataID or null}, "fallback", "dir"}; downloads what is
 // not cached yet, four at a time (wago.tools throttles more).
 func Resolve(wow string, itemIDs []int64) (*pyjson.Obj, error) {
@@ -199,7 +211,7 @@ func Resolve(wow string, itemIDs []int64) (*pyjson.Obj, error) {
 		go func(icon int64) {
 			defer wg.Done()
 			slots <- struct{}{}
-			got := Fetch(cache, icon)
+			got := fetch(cache, icon)
 			<-slots
 			mu.Lock()
 			ok[icon] = got
