@@ -19,9 +19,6 @@ sim/simforever.exe
 # The Go reports' local build (go build -o wowtools ./cmd/wowtools)
 sim/wowtools
 sim/wowtools.exe
-# The AH sync server's local build & deployment secrets
-syncserver/ahsync
-syncserver/deploy/.env
 
 # Local agent settings and workspace rules (may contain local paths)
 .claude/settings.local.json

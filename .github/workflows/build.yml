@@ -44,17 +44,6 @@ jobs:
           else
             go test ./...
           fi
-      - name: Syncserver tests (syncserver/)
-        working-directory: syncserver
-        shell: bash
-        run: |
-          go vet ./...
-          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
-            go test -race ./...
-          else
-            go test ./...
-          fi
-          go build ./cmd/ahsync
       - name: Game tables for the Go tests
         # The bridge's golden test and the tool packages read the DB2 tables of the test folder's client build;
         # the first run downloads them from wago.tools (about 100 MB), later runs take them from the cache.

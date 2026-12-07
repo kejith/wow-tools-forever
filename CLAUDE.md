@@ -1,6 +1,6 @@
 # WoW Tools Forever
 
-Workspace for World of Warcraft: Forever tools: the Wails desktop app (`app/`), the Go combat engine & calculation CLI (`sim/`), the community AH sync server (`syncserver/`), and the character MCP server (`server/`).
+Workspace for World of Warcraft: Forever tools: the Wails desktop app (`app/`), the Go combat engine & calculation CLI (`sim/`), and the character MCP server (`server/`). The community AH sync server the app talks to (`ah.sane.run`, client in `app/marketsync.go`) is not part of this repository; see `CLAUDE.local.md`.
 
 ## Core Rules
 
@@ -14,7 +14,6 @@ Workspace for World of Warcraft: Forever tools: the Wails desktop app (`app/`), 
 | --- | --- | --- |
 | `sim/` | Go module (`wowtools`): combat engine (`engine/`, `catalog/`, `classes/*`, `run/`), DB2 loader (`db2/`), SavedVariables parser (`internal/sv`), i18n (`internal/i18n`), all analytical tools (`tools/*`), bridge (`bridge/`), CLI (`cli/`). | [docs/combat-engine.md](docs/combat-engine.md), [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `app/` | Go + Wails Windows desktop app (`app/*.go`, `app/installer/installer.nsi`) and plain-JS ES module UI (`app/renderer/`). Embeds `sim/bridge` directly into the single `.exe`. | [docs/desktop-app.md](docs/desktop-app.md) |
-| `syncserver/` | Standalone Go + PostgreSQL service for community AH price history sync (on by default in the app, opt-out) (`ah.sane.run`). | [docs/syncserver.md](docs/syncserver.md) |
 | `server/` | Python (`uv`) MCP server (`wow_mcp.py`) serving exported `WoWToolsForever.lua` character snapshots. | [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `scripts/` | Build/utility scripts (e.g. `build_bis_catalog.py`), test fixtures (`scripts/fixtures/`), and local DB2 cache (`scripts/cache/`, gitignored). | [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `docs/` | Modular architecture documentation and archived migration notes (`docs/archive/go-migration.md`). | — |
@@ -63,9 +62,6 @@ cd app && find renderer -name '*.js' -print0 | xargs -0 -n1 node --check && node
 # Windows executable cross-compile (from Linux/WSL or Git Bash)
 cd app && ./build.sh --source
 
-# Community AH sync server
-cd syncserver && go vet ./... && go test -race -count=1 ./... && go build -o /tmp/ahsync ./cmd/ahsync && rm -f /tmp/ahsync
-
 # MCP server
 uv run server/test_wow_mcp.py
 ```
@@ -73,5 +69,5 @@ uv run server/test_wow_mcp.py
 ## CI & Releases
 
 - `.github/workflows/ci.yml` runs `.github/workflows/build.yml` on every push to `main` and every pull request. On `main`, if `app/VERSION` has no matching `v<version>` tag yet, CI creates the tag and triggers `release.yml`.
-- `.github/workflows/build.yml` tests `app/`, `sim/`, `syncserver/`, `app/renderer/` (`node --check` + `renderer.test.js`), and `server/test_wow_mcp.py` on Ubuntu (with `-race`) and Windows, builds the NSIS Windows installer (`app/build.sh --installer`), runs a silent install/capture smoke test, and uploads artifacts.
+- `.github/workflows/build.yml` tests `app/`, `sim/`, `app/renderer/` (`node --check` + `renderer.test.js`), and `server/test_wow_mcp.py` on Ubuntu (with `-race`) and Windows, builds the NSIS Windows installer (`app/build.sh --installer`), runs a silent install/capture smoke test, and uploads artifacts.
 - Companion addons (`kejith/WoWToolsForever`, `kejith/GoldPerHour`) are packaged via `BigWigsMods/packager` and released from their own repositories.

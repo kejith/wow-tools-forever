@@ -164,7 +164,6 @@ The app is one Windows exe built with Go and [Wails](https://wails.io): its wind
 | App: addon install, release download, update, translations | `cd app && go vet ./... && go test -race ./...` |
 | Page: syntax, translations, the calls into the app | `cd app && find renderer -name '*.js' -print0 \| xargs -0 -n1 node --check && node --test renderer.test.js` (Node, no packages) |
 | wowtools: calculations, reports, the app's JSON, translations, combat engine | `cd sim && go vet ./... && go test -race ./...` |
-| Community AH sync server | `cd syncserver && go vet ./... && go test -race ./...` |
 | MCP server | `uv run server/test_wow_mcp.py` |
 | Screenshots of every page | `"app/build/bin/WoW Tools Forever.exe" --capture=captures` (into `app/captures`; add `--lang=de` for German) |
 | The Windows installer | `cd app && ./build.sh --installer` (needs NSIS 3) |
