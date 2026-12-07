@@ -24,3 +24,6 @@ sim/wowtools.exe
 .claude/settings.local.json
 CLAUDE.local.md
 GEMINI.md
+
+# Cache of the Cloudflare CLI (account details)
+.cloudflare/
