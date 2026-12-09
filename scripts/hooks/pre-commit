@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Shared git pre-commit hook for WoW Tools Forever public repositories.
+# Checks:
+#   1. Privacy guard (account IDs, OS user paths, webhooks, local secrets)
+#   2. Staged JS syntax & renderer i18n parity (in wow/)
+#   3. Staged Go i18n parity (in wow/)
+#   4. Staged Lua syntax check via lupa (in addon repos)
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+WOW_SCRIPTS=""
+if [ -f "$REPO_ROOT/scripts/privacy_check.py" ]; then
+  WOW_SCRIPTS="$REPO_ROOT/scripts"
+elif [ -f "$REPO_ROOT/../wow/scripts/privacy_check.py" ]; then
+  WOW_SCRIPTS="$REPO_ROOT/../wow/scripts"
+fi
+
+# 1. Privacy check on staged files
+if [ -n "$WOW_SCRIPTS" ]; then
+  python3 "$WOW_SCRIPTS/privacy_check.py" --repo "$REPO_ROOT" --staged
+fi
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -z "$STAGED" ] && exit 0
+
+# 2. JS syntax + renderer tests if app/renderer files changed
+if echo "$STAGED" | grep -q '^app/renderer/.*\.js$'; then
+  if command -v node >/dev/null 2>&1; then
+    echo "$STAGED" | grep '^app/renderer/.*\.js$' | while read -r f; do
+      node --check "$REPO_ROOT/$f"
+    done
+    (cd "$REPO_ROOT/app" && node --test renderer.test.js >/dev/null)
+    echo "pre-commit: renderer syntax & i18n OK"
+  fi
+fi
+
+# 3. Go i18n check if sim/ or app/ Go/locale files changed
+if echo "$STAGED" | grep -qE '^sim/.*(\.go|locale_de\.json)$'; then
+  if command -v go >/dev/null 2>&1; then
+    (cd "$REPO_ROOT/sim" && go test ./internal/i18n >/dev/null)
+    echo "pre-commit: sim i18n OK"
+  fi
+fi
+if echo "$STAGED" | grep -qE '^app/.*\.go$'; then
+  if command -v go >/dev/null 2>&1; then
+    (cd "$REPO_ROOT/app" && go test -run 'Test.*German|Test.*I18n|Test.*Locale' . >/dev/null)
+    echo "pre-commit: app i18n OK"
+  fi
+fi
+
+# 4. Lua addon tests if .lua/.toc files changed in an addon repo
+if [ -f "$REPO_ROOT/tests/test_addon.py" ] && echo "$STAGED" | grep -qE '\.(lua|toc)$'; then
+  if command -v uv >/dev/null 2>&1; then
+    (cd "$REPO_ROOT" && uv run tests/test_addon.py >/dev/null)
+    echo "pre-commit: addon Lua tests OK"
+  fi
+fi

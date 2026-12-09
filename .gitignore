@@ -19,6 +19,9 @@ sim/simforever.exe
 # The Go reports' local build (go build -o wowtools ./cmd/wowtools)
 sim/wowtools
 sim/wowtools.exe
+# The dev diagnostic CLI local build (go build -o wowdev ./cmd/wowdev)
+sim/wowdev
+sim/wowdev.exe
 
 # Local agent settings and workspace rules (may contain local paths)
 .claude/settings.local.json

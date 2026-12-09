@@ -12,11 +12,11 @@ Workspace for World of Warcraft: Forever tools: the Wails desktop app (`app/`), 
 
 | Directory | Contents | Reference Doc |
 | --- | --- | --- |
-| `sim/` | Go module (`wowtools`): combat engine (`engine/`, `catalog/`, `classes/*`, `run/`), DB2 loader (`db2/`), SavedVariables parser (`internal/sv`), i18n (`internal/i18n`), all analytical tools (`tools/*`), bridge (`bridge/`), CLI (`cli/`). | [docs/combat-engine.md](docs/combat-engine.md), [docs/tools-and-data.md](docs/tools-and-data.md) |
+| `sim/` | Go module (`wowtools`): combat engine (`engine/`, `catalog/`, `classes/*`, `run/`), DB2 loader (`db2/`), SavedVariables parser (`internal/sv`), i18n (`internal/i18n`), all analytical tools (`tools/*`), bridge (`bridge/`), CLI (`cli/`, `cmd/wowtools`, `cmd/wowdev`). | [docs/combat-engine.md](docs/combat-engine.md), [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `app/` | Go + Wails Windows desktop app (`app/*.go`, `app/installer/installer.nsi`) and plain-JS ES module UI (`app/renderer/`). Embeds `sim/bridge` directly into the single `.exe`. | [docs/desktop-app.md](docs/desktop-app.md) |
 | `server/` | Python (`uv`) MCP server (`wow_mcp.py`) serving exported `WoWToolsForever.lua` character snapshots. | [docs/tools-and-data.md](docs/tools-and-data.md) |
-| `scripts/` | Build/utility scripts (e.g. `build_bis_catalog.py`), test fixtures (`scripts/fixtures/`), and local DB2 cache (`scripts/cache/`, gitignored). | [docs/tools-and-data.md](docs/tools-and-data.md) |
-| `docs/` | Modular architecture documentation and archived migration notes (`docs/archive/go-migration.md`). | — |
+| `scripts/` | Build/utility scripts (`build_bis_catalog.py`, `screenshots.py`, `symbols.py`, `privacy_check.py`, `addon_kit/`), test fixtures (`scripts/fixtures/`), and local DB2 cache (`scripts/cache/`, gitignored). | [docs/tools-and-data.md](docs/tools-and-data.md) |
+| `docs/` | Modular architecture documentation, shared agent playbook ([docs/agent-knowledge.md](docs/agent-knowledge.md)), and archived migration notes (`docs/archive/go-migration.md`). | [docs/agent-knowledge.md](docs/agent-knowledge.md) |
 
 ## Game Paths & Environment
 
@@ -45,24 +45,42 @@ Every localization test fails on missing German entries, unused entries, placeho
 | `everloot` | Forever game knowledge (items, NPCs, quests, vendors, maps, AH market values, talents, guilds). Start with `answer_sources`. |
 | `wow` | Addon development reference (`WOW_DEFAULT_FLAVOR=forever`): Lua API, Blizzard UI, CVars, icons/atlas, Lua lint, TOC/XML validation. |
 
-## Verification Commands
+## Developer Tooling & Verification Commands
 
-Run the relevant checks before finishing changes:
+Prefer the task runner (`justfile`) and the `wowdev` diagnostic CLI over manual shell chains or ad-hoc Python one-liners. See [docs/agent-knowledge.md](docs/agent-knowledge.md) for WoW Forever DB2/theorycraft rules and token-saving workflows.
 
 ```bash
-# Combat engine, tools, bridge golden tests, i18n
-cd sim && go vet ./... && go test -race -count=1 ./...
+# Fast iteration check (<5s: skips TestGolden & -race)
+just check-fast
 
-# Desktop app Go backend & i18n
+# Full verification (sim + app with -race, renderer checks, MCP server, privacy scan)
+just check
+
+# Full verification across this repo + companion addons & sync server
+just check-all
+
+# Cross-compile Windows executable from source & print/run launch command
+just build-win
+
+# Diagnostic CLI (DB2, SavedVariables, combat engine explain/audit/diff, i18n)
+just dev db2 spell "Shadow Bolt"
+just dev db2 talent "Shadow Mastery"
+just dev sim explain --char <Char> --item <ID> [--vs <ID>]
+just dev sim audit --char <Char>
+just dev i18n check
+
+# Symbol outline (Go/Lua/JS) before reading large files
+python3 scripts/symbols.py sim/engine/play.go
+```
+
+Manual equivalents if `just` is unavailable:
+
+```bash
+cd sim && go vet ./... && go test -short ./...           # fast (skips 87s TestGolden)
+cd sim && go vet ./... && go test -race -count=1 ./...   # full (includes TestGolden)
 cd app && go vet ./... && go test -race -count=1 ./...
-
-# Desktop app renderer syntax, i18n parity, Wails bindings & helpers
 cd app && find renderer -name '*.js' -print0 | xargs -0 -n1 node --check && node --test renderer.test.js
-
-# Windows executable cross-compile (from Linux/WSL or Git Bash)
 cd app && ./build.sh --source
-
-# MCP server
 uv run server/test_wow_mcp.py
 ```
 
