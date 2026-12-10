@@ -456,6 +456,9 @@ func gphSettingsLua(s map[string]any) []string {
 	if p, _ := s["priceSource"].(string); p == "auctionator" || p == "vendor" {
 		out = append(out, fmt.Sprintf(`priceSource = "%s"`, p))
 	}
+	if lang, _ := s["language"].(string); lang == "auto" || lang == "en" || lang == "de" {
+		out = append(out, fmt.Sprintf(`language = "%s"`, lang))
+	}
 	for _, listKey := range []string{"herbSpells", "miningSpells"} {
 		if list, ok := s[listKey].([]any); ok {
 			ids := []string{}

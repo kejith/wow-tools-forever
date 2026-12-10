@@ -8,6 +8,7 @@ export function gphSettingsCard(d) {
   const disabled = state.gphAddon?.installed ? '' : 'disabled';
   const check = (id, on, label) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
   const dropQualOpts = QUALITY_OPTIONS.map(([q, lbl]) => selectOption(q, t(lbl), s.minDropQuality ?? 3)).join('');
+  const lang = s.language === 'en' || s.language === 'de' ? s.language : 'auto';
   return `<div class="card" id="gph-settings"><h2>${esc(t('Settings in the addon'))}</h2>
     <div class="gph-form-checks">
       ${check('gph-shown', s.shown, t('Show the window'))}
@@ -23,6 +24,10 @@ export function gphSettingsCard(d) {
       <label><span class="label">${esc(t('Prices'))} ${help(esc(t('Applies to newly looted items; what was looted before keeps its value.')))}</span><select id="gph-price">
         ${selectOption('auctionator', t('Auctionator, otherwise vendor'), s.priceSource === 'vendor' ? 'vendor' : 'auctionator')}
         ${selectOption('vendor', t('vendor price only'), s.priceSource === 'vendor' ? 'vendor' : 'auctionator')}</select></label>
+      <label><span class="label">${esc(t('Addon language'))}</span><select id="gph-lang">
+        ${selectOption('auto', t('Automatic (game client)'), lang)}
+        ${selectOption('en', 'English', lang)}
+        ${selectOption('de', 'Deutsch', lang)}</select></label>
       <label><span class="label">${esc(t('BoE min AH value (gold)'))} ${help(esc(t('Weapons and armor whose AH price is below this value count at vendor price instead. 0 disables this filter.')))}</span>
         <input type="number" id="gph-ahmin" min="0" step="0.5" value="${esc((s.ahMinValue || 0) / 10000)}"></label>
       <label><span class="label">${esc(t('Wealth snapshot interval (min)'))}</span>
@@ -57,6 +62,7 @@ export function gphFormSettings() {
     scale: Number(v('gph-scale').value),
     tooltipItems: Number(v('gph-tooltip').value),
     priceSource: v('gph-price').value,
+    language: v('gph-lang').value,
     ahMinValue: Math.round(Math.max(0, Number(v('gph-ahmin').value) || 0) * 10000),
     wealthInterval: Math.round(Math.max(1, Number(v('gph-wint').value) || 5) * 60),
     minDropQuality: Number(v('gph-dropq').value),

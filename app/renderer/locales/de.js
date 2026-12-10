@@ -1269,4 +1269,6 @@ export default {
   'No items on the shopping list. Check items in “All slots” below or switch back to the recommended package.': 'Keine Items auf der Einkaufsliste. Hake unten unter „Alle Plätze“ Items an oder wechsle zurück zum empfohlenen Paket.',
   'Your custom AH upgrades shopping list. Changes sync automatically with the WoW Tools Forever addon and Auctionator (and edits made in-game sync back after /reload).': 'Deine eigene AH-Upgrades-Einkaufsliste. Änderungen werden automatisch mit dem Addon WoW Tools Forever und Auctionator synchronisiert (und Änderungen im Spiel kommen nach /reload zurück).',
   'No automatic package within this budget. Check individual items below to build a custom shopping list.': 'Kein automatisches Paket in diesem Budget. Hake unten einzelne Items an, um eine eigene Einkaufsliste zusammenzustellen.',
+  'Addon language': 'Addon-Sprache',
+  'Automatic (game client)': 'Automatisch (Spielclient)',
 };

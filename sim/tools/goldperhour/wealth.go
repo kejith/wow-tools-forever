@@ -384,12 +384,12 @@ func dailySummary(db *sv.Table, refTs int64) ([]any, *pyjson.Obj) {
 	}
 	sort.Slice(days, func(i, j int) bool { return days[i].key > days[j].key })
 
-	anchorTime := time.Unix(refTs, 0).UTC()
+	anchorTime := time.Unix(refTs, 0).In(time.Local)
 	if refTs == 0 {
-		if parsed, err := time.Parse("2006-01-02", days[0].key); err == nil {
+		if parsed, err := time.ParseInLocation("2006-01-02", days[0].key, time.Local); err == nil {
 			anchorTime = parsed
 		} else {
-			anchorTime = time.Now().UTC()
+			anchorTime = time.Now().In(time.Local)
 		}
 	}
 	todayStr := anchorTime.Format("2006-01-02")

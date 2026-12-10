@@ -240,7 +240,7 @@ GoldPerHourDB = {
 	["lastRequest"] = {
 		["action"] = "explode",
 		["done"] = 1763400720,
-		["error"] = "[string \"GoldPerHour.lua\"]:881: unknown action explode",
+		["error"] = "[string \"GoldPerHour.lua\"]:965: unknown action explode",
 		["id"] = 8,
 	},
 	["lastRequestId"] = 8,
@@ -347,13 +347,14 @@ GoldPerHourDB = {
 	["settings"] = {
 		["autoStart"] = true,
 		["deductAhCut"] = false,
+		["language"] = "auto",
 		["priceSource"] = "vendor",
 		["scale"] = 2,
 		["tooltipItems"] = 3,
 		["wealthInterval"] = 120,
 	},
 	["updated"] = 1763400720,
-	["version"] = "0.6.0",
+	["version"] = "0.7.0",
 	["wealth"] = {
 		["accountBank"] = {
 			["history"] = {

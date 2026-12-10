@@ -106,7 +106,7 @@ func TestSavedByAddon(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := plain(t, out).(map[string]any)
-	if o["found"] != true || o["legacy"] != false || o["version"] != "0.6.0" {
+	if o["found"] != true || o["legacy"] != false || o["version"] != "0.7.0" {
 		t.Errorf("found %v legacy %v version %v", o["found"], o["legacy"], o["version"])
 	}
 	if !strings.HasSuffix(o["file"].(string), "GoldPerHour.lua") || o["updated"] == nil {
@@ -114,6 +114,7 @@ func TestSavedByAddon(t *testing.T) {
 	}
 	settings := o["settings"].(map[string]any)
 	if settings["scale"] != 2.0 || settings["tooltipItems"] != 3.0 || settings["priceSource"] != "vendor" ||
+		settings["language"] != "auto" ||
 		settings["deductAhCut"] != false || settings["wealthInterval"] != 120.0 ||
 		!reflect.DeepEqual(settings["herbSpells"], []any{1234.0}) ||
 		!reflect.DeepEqual(settings["miningSpells"], []any{9876.0}) {
@@ -300,5 +301,32 @@ func TestDynamicCategoriesAndSamples(t *testing.T) {
 	dynCats := dyn["cats"].(map[string]any)
 	if dynCats["raid"] != 50000.0 || dynCats["enchanting"] != 2400.0 || dynCats["archaeology"] != 1200.0 {
 		t.Errorf("dynamic sample cats %v", dynCats)
+	}
+}
+
+func TestAHNetExcludesDepositAndGroupsByItemID(t *testing.T) {
+	db := parseDB(t, `GoldPerHourDB = {
+	  settings = { language = "de" },
+	  ledger = {
+	    { t = 1000, kind = "ah", dir = "in", amount = 9700, item = "Peacebloom", itemID = 2447, count = 10, gross = 10000, cut = 500, deposit = 200 },
+	    { t = 2000, kind = "ah", dir = "in", amount = 19400, item = "Friedensblume", itemID = 2447, count = 20, gross = 20000, cut = 1000, deposit = 400 },
+	  },
+	}`)
+	out, err := FromDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := plain(t, out).(map[string]any)
+	if o["settings"].(map[string]any)["language"] != "de" {
+		t.Fatalf("settings language: %v", o["settings"])
+	}
+	top := o["auctionHouse"].(map[string]any)["topItems"].([]any)
+	if len(top) != 1 {
+		t.Fatalf("expected EN+DE sales with same itemID to merge, got %v", top)
+	}
+	it := top[0].(map[string]any)
+	// Gross 30000 - cut 1500 = net 28500 (excluding 600 refunded deposit), avgUnit = 28500 / 30 = 950.
+	if it["count"] != 30.0 || it["net"] != 28500.0 || it["avgUnit"] != 950.0 {
+		t.Fatalf("unexpected top item stats: %v", it)
 	}
 }

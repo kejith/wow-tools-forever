@@ -46,6 +46,7 @@ var defaults = []struct {
 	{"minDropQuality", int64(3)},
 	{"minDropValue", int64(50000)},
 	{"trackAlways", true},
+	{"language", "auto"},
 }
 
 var (

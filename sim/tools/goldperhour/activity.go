@@ -53,23 +53,43 @@ func ledgerAndAH(db *sv.Table, periods *pyjson.Obj) (*pyjson.Obj, []any) {
 			if name == "" {
 				name = "?"
 			}
-			agg := topMap[name]
-			if agg == nil {
-				agg = &ahItemAgg{item: name, itemID: e.Get("itemID")}
-				topMap[name] = agg
+			itemID := e.Get("itemID")
+			aggKey := "n:" + name
+			if itemID != nil {
+				aggKey = fmt.Sprintf("id:%d", round(itemID))
 			}
-			if agg.itemID == nil && e.Get("itemID") != nil {
-				agg.itemID = e.Get("itemID")
+			agg := topMap[aggKey]
+			if agg == nil {
+				agg = &ahItemAgg{item: name, itemID: itemID}
+				topMap[aggKey] = agg
+			}
+			if agg.item == "?" && name != "?" {
+				agg.item = name
+			}
+			if agg.itemID == nil && itemID != nil {
+				agg.itemID = itemID
 			}
 			cnt := round(or(e.Get("count"), int64(1)))
 			if cnt <= 0 {
 				cnt = 1
 			}
+			gross := round(or(e.Get("gross"), int64(0)))
+			cut := round(or(e.Get("cut"), int64(0)))
+			dep := round(or(e.Get("deposit"), int64(0)))
+			saleNet := amt - dep
+			if gross > 0 {
+				saleNet = gross - cut
+			} else {
+				gross = amt
+			}
+			if saleNet < 0 {
+				saleNet = 0
+			}
 			agg.sales++
 			agg.count += cnt
-			agg.gross += round(or(e.Get("gross"), amt))
-			agg.cut += round(or(e.Get("cut"), int64(0)))
-			agg.net += amt
+			agg.gross += gross
+			agg.cut += cut
+			agg.net += saleNet
 		}
 	}
 
