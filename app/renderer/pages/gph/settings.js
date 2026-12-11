@@ -14,7 +14,10 @@ export function gphSettingsCard(d) {
       ${check('gph-shown', s.shown, t('Show the window'))}
       ${check('gph-resume', s.resumeAfterReload, t('keeps running after /reload'))}
       ${check('gph-auto', s.autoStart, t('starts with the first loot'))}
-      ${check('gph-always', s.trackAlways !== false, t('always record loot, AH & cashflow in background'))}
+      ${check('gph-always', s.trackAlways !== false, t('always record loot, AH, cashflow, XP, honor & rep in background'))}
+      ${check('gph-hudxp', s.showHudXp !== false, t('show XP / hour bar on HUD'))}
+      ${check('gph-hudhonor', s.showHudHonor !== false, t('show Honor / hour bar on HUD'))}
+      ${check('gph-hudrep', s.showHudRep !== false, t('show Reputation / hour bar on HUD'))}
       ${check('gph-ahcut', s.deductAhCut !== false, t('deduct 5% AH fee from loot values'))}
       ${check('gph-vfloor', s.vendorFloor !== false, t('use vendor price whenever higher than AH'))}
     </div>
@@ -28,6 +31,11 @@ export function gphSettingsCard(d) {
         ${selectOption('auto', t('Automatic (game client)'), lang)}
         ${selectOption('en', 'English', lang)}
         ${selectOption('de', 'Deutsch', lang)}</select></label>
+      <label><span class="label">${esc(t('HUD headline metric'))}</span><select id="gph-hudmetric">
+        ${selectOption('gold', t('Gold'), s.hudMetric || 'gold')}
+        ${selectOption('xp', t('XP'), s.hudMetric || 'gold')}
+        ${selectOption('honor', t('Honor'), s.hudMetric || 'gold')}
+        ${selectOption('rep', t('Reputation'), s.hudMetric || 'gold')}</select></label>
       <label><span class="label">${esc(t('BoE min AH value (gold)'))} ${help(esc(t('Weapons and armor whose AH price is below this value count at vendor price instead. 0 disables this filter.')))}</span>
         <input type="number" id="gph-ahmin" min="0" step="0.5" value="${esc((s.ahMinValue || 0) / 10000)}"></label>
       <label><span class="label">${esc(t('Wealth snapshot interval (min)'))}</span>
@@ -57,6 +65,10 @@ export function gphFormSettings() {
     resumeAfterReload: v('gph-resume').checked,
     autoStart: v('gph-auto').checked,
     trackAlways: v('gph-always').checked,
+    showHudXp: v('gph-hudxp').checked,
+    showHudHonor: v('gph-hudhonor').checked,
+    showHudRep: v('gph-hudrep').checked,
+    hudMetric: v('gph-hudmetric').value,
     deductAhCut: v('gph-ahcut').checked,
     vendorFloor: v('gph-vfloor').checked,
     scale: Number(v('gph-scale').value),

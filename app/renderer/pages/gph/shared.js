@@ -49,7 +49,28 @@ export function activeCategories(categoriesObj) {
     })
     .map(([k]) => k);
 }
-export const ACTIONS = { start: mark('Start'), stop: mark('Stop'), reset: mark('Reset') };
+export const ACTIONS = {
+  start: mark('Start'), stop: mark('Stop'), reset: mark('Reset'), resetglobal: mark('Reset Global'),
+  editsession: mark('Edit session'), deletesession: mark('Delete session'),
+};
+
+export const SESSION_CATS = [
+  ['farming', mark('Farming'), '#ffd100'],
+  ['gathering', mark('Gathering'), '#4ce64c'],
+  ['questing', mark('Questing'), '#66b8ff'],
+  ['grinding', mark('Grinding'), '#d48844'],
+  ['dungeon', mark('Dungeon'), '#a882e6'],
+  ['raid', mark('Raid'), '#e65c5c'],
+  ['pvp', mark('PvP / BG'), '#f05454'],
+  ['reputation', mark('Reputation'), '#42d4ba'],
+  ['leveling', mark('Leveling'), '#b87aff'],
+  ['other', mark('Other'), '#9e9589'],
+];
+const SESSION_CAT_LABEL = Object.fromEntries(SESSION_CATS.map(([k, lbl]) => [k, lbl]));
+const SESSION_CAT_COLOR = Object.fromEntries(SESSION_CATS.map(([k, , col]) => [k, col]));
+export const sessionCatLabel = (k) => (!k ? t('Uncategorized') : (SESSION_CAT_LABEL[k] ? t(SESSION_CAT_LABEL[k]) : k));
+export const sessionCatColor = (k) => SESSION_CAT_COLOR[k] || '#66b8ff';
+export const sessionKey = (h) => String(h?.id || h?.started || h?.archived || '');
 
 export const PERIODS = [
   ['today', mark('Today')],

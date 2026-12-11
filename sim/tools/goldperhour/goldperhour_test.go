@@ -330,3 +330,118 @@ func TestAHNetExcludesDepositAndGroupsByItemID(t *testing.T) {
 		t.Fatalf("unexpected top item stats: %v", it)
 	}
 }
+
+func TestGlobalAndPerHourMetrics(t *testing.T) {
+	db := parseDB(t, `GoldPerHourDB = {
+	  version = "0.8.0",
+	  updated = 1763403600,
+	  elapsed = 1800,
+	  gold = { loot = 10000 },
+	  session = {
+	    id = 7,
+	    name = "Evening Grind",
+	    category = "farming",
+	    started = 1763401800,
+	    lastActive = 1763403600,
+	    xp = 36000,
+	    xpSources = { mob = 24000, quest = 12000 },
+	    levels = 1,
+	    honor = 1800,
+	    honorSources = { hk = 600, bonus = 1200 },
+	    hk = 9,
+	    rep = 900,
+	    repFactions = {
+	      [529] = { id = 529, name = "Argent Dawn", gained = 900, net = 900, reaction = 6, standing = "Honored", current = 12000, threshold = 9000, nextThreshold = 21000 },
+	    },
+	    samples = {
+	      { t = 0, ts = 1763401800, c = {}, xp = 0, h = 0, r = 0 },
+	      { t = 1800, ts = 1763403600, c = { loot = 10000 }, xp = 36000, h = 1800, r = 900 },
+	    },
+	  },
+	  global = {
+	    activeChar = "Tester-Everlook",
+	    chars = {
+	      ["Tester-Everlook"] = {
+	        started = 1763400000,
+	        lastActive = 1763403600,
+	        elapsed = 3600,
+	        gold = { loot = 25000 },
+	        xp = 72000,
+	        xpSources = { mob = 50000, quest = 22000 },
+	        level = 58,
+	        xpCurrent = 40000,
+	        xpMax = 112000,
+	        xpRested = 15000,
+	        maxLevel = 60,
+	        honor = 3000,
+	        honorSources = { hk = 1000, bonus = 2000 },
+	        hk = 15,
+	        pvpRank = 4,
+	        pvpRankPoints = 2200,
+	        pvpRankThreshold = 5000,
+	        rep = 1500,
+	        repFactions = {
+	          [529] = { id = 529, name = "Argent Dawn", gained = 1500, net = 1500, reaction = 6, standing = "Honored", current = 12000, threshold = 9000, nextThreshold = 21000 },
+	        },
+	        samples = {
+	          { t = 0, ts = 1763400000, g = 0, c = {} },
+	          { t = 3600, ts = 1763403600, g = 25000, c = { loot = 25000 }, xp = 72000, h = 3000, r = 1500 },
+	        },
+	      },
+	    },
+	  },
+	  daily = {
+	    ["2025-11-17"] = {
+	      activeTime = 3600,
+	      loot = { loot = { v = 25000, vv = 5000, c = 1000 } },
+	      xp = 72000,
+	      xpSources = { mob = 50000, quest = 22000 },
+	      honor = 3000,
+	      honorSources = { hk = 1000, bonus = 2000 },
+	      hk = 15,
+	      rep = 1500,
+	      repFactions = {
+	        [529] = { id = 529, name = "Argent Dawn", gained = 1500, net = 1500, standing = "Honored" },
+	      },
+	    },
+	  },
+	  settings = { showHudXp = true, showHudHonor = false, hudMetric = "xp" },
+	}`)
+	out, err := FromDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := plain(t, out).(map[string]any)
+	cur := o["current"].(map[string]any)
+	if cur["id"] != 7.0 || cur["name"] != "Evening Grind" || cur["category"] != "farming" {
+		t.Fatalf("unexpected session metadata: %v", cur)
+	}
+	if cur["xp"] != 36000.0 || cur["xpPerHour"] != 72000.0 || cur["honor"] != 1800.0 || cur["honorPerHour"] != 3600.0 || cur["rep"] != 900.0 || cur["repPerHour"] != 1800.0 {
+		t.Fatalf("unexpected current metrics: %v", cur)
+	}
+	samps := cur["samples"].([]any)
+	if len(samps) != 2 || samps[1].(map[string]any)["xp"] != 36000.0 || samps[1].(map[string]any)["honor"] != 1800.0 || samps[1].(map[string]any)["rep"] != 900.0 {
+		t.Fatalf("unexpected sample metrics: %v", samps)
+	}
+	glob := o["global"].(map[string]any)
+	if glob["activeChar"] != "Tester-Everlook" {
+		t.Fatalf("unexpected global activeChar: %v", glob)
+	}
+	gchar := glob["chars"].([]any)[0].(map[string]any)
+	// TTL = (112000 - 40000) / 72000 * 3600 = 3600s
+	if gchar["xpPerHour"] != 72000.0 || gchar["ttlSeconds"] != 3600.0 || gchar["honorPerHour"] != 3000.0 || gchar["repPerHour"] != 1500.0 {
+		t.Fatalf("unexpected global char metrics: %v", gchar)
+	}
+	facs := gchar["repFactions"].([]any)
+	if len(facs) != 1 || facs[0].(map[string]any)["etaSeconds"] != 21600.0 {
+		t.Fatalf("unexpected global repFactions: %v", facs)
+	}
+	day := o["daily"].([]any)[0].(map[string]any)
+	if day["activeTime"] != 3600.0 || day["xpPerHour"] != 72000.0 || day["honorPerHour"] != 3000.0 || day["repPerHour"] != 1500.0 {
+		t.Fatalf("unexpected daily metrics: %v", day)
+	}
+	s := o["settings"].(map[string]any)
+	if s["showHudXp"] != true || s["showHudHonor"] != false || s["showHudRep"] != true || s["hudMetric"] != "xp" {
+		t.Fatalf("unexpected settings: %v", s)
+	}
+}

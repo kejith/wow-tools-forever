@@ -2,40 +2,143 @@
 import { CLASS_COLORS, DASH, ago, esc, help, itemIcon, money, num, percent, quality, selectOption, state, th, when } from '../../core.js';
 import { mark, t } from '../../i18n.js';
 import {
-  ACTIONS, EXPENSE_LABELS, INCOME_LABELS, WEALTH_RANGES,
+  ACTIONS, EXPENSE_LABELS, INCOME_LABELS, SESSION_CATS, WEALTH_RANGES,
   activeCategories, cashflowTable, catColor, catLabel, dailyNetChart, duration, gphChart, gphItemsTable,
-  gphRequestState, gphSignedMoney, periodButtons, rate, shareBar, wealthChart,
+  gphRequestState, gphSignedMoney, periodButtons, rate, sessionCatColor, sessionCatLabel, sessionKey, shareBar, wealthChart,
 } from './shared.js';
+import { fmtCompact, fmtMetricRate, metricLineChart } from './rates.js';
 
-function gphHistoryTable(d) {
-  if (!d.history.length) {
-    return `<p class="muted small">${esc(t('No finished session yet. Resetting (in the game or here) moves the session into the history, at most 100.'))}</p>`;
+function sessionCatOptions(selected) {
+  const opts = [selectOption('', t('No category'), selected || '')];
+  const seen = new Set(['']);
+  for (const [k, lbl] of SESSION_CATS) {
+    seen.add(k);
+    opts.push(selectOption(k, t(lbl), selected || ''));
   }
+  if (selected && !seen.has(selected)) {
+    opts.push(selectOption(selected, selected, selected));
+  }
+  return opts.join('');
+}
+
+function sessionMetaEditor(h, isCurrent, disabled) {
+  const key = isCurrent ? 'current' : sessionKey(h);
+  const sid = isCurrent ? 0 : (h.id || 0);
+  const sts = isCurrent ? 0 : (h.started || h.archived || 0);
+  return `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+    <input type="text" maxlength="80" class="gph-sess-name" data-gph-sname="${esc(key)}"
+      value="${esc(h.name || '')}" placeholder="${esc(t('Optional session name …'))}" style="min-width:190px">
+    <select class="gph-sess-cat" data-gph-scat="${esc(key)}">${sessionCatOptions(h.category || '')}</select>
+    <button type="button" class="ghost" data-gph-editsession="${esc(key)}" data-gph-sid="${esc(sid)}" data-gph-sts="${esc(sts)}" ${disabled}>${esc(t('Save'))}</button>
+    ${!isCurrent ? `<button type="button" class="ghost" data-gph-inspect="${esc(key)}">${esc(t('All 4 graphs'))}</button>
+      <button type="button" class="ghost" data-gph-deletesession="${esc(key)}" data-gph-sid="${esc(sid)}" data-gph-sts="${esc(sts)}" ${disabled}>${esc(t('Delete'))}</button>` : ''}
+  </div>`;
+}
+
+function sessionMiniCurves(h) {
+  const samps = h.samples || [];
+  const charts = [`<div><div class="small muted" style="margin-bottom:4px">${esc(t('Gold over time'))}</div>${gphChart(samps)}</div>`];
+  const toPts = (field) => samps.map((s) => {
+    const tSec = Number(s.t) || 0;
+    const val = Number(s[field]) || 0;
+    return { x: tSec, xLabel: duration(tSec), v: val, rate: tSec >= 60 ? (val / tSec) * 3600 : null };
+  });
+  if ((h.xp || 0) > 0) {
+    charts.push(`<div><div class="small muted" style="margin-bottom:4px">${esc(t('XP over time'))} (${esc(fmtCompact(h.xp))} · ${fmtMetricRate(h.xpPerHour)})</div>
+      ${metricLineChart(toPts('xp'), { color: '#b87aff', label: t('XP over time'), height: 110 })}</div>`);
+  }
+  if ((h.honor || 0) > 0) {
+    charts.push(`<div><div class="small muted" style="margin-bottom:4px">${esc(t('Honor over time'))} (${esc(fmtCompact(h.honor))} · ${fmtMetricRate(h.honorPerHour)})</div>
+      ${metricLineChart(toPts('honor'), { color: '#f05454', label: t('Honor over time'), height: 110 })}</div>`);
+  }
+  if ((h.rep || 0) > 0) {
+    charts.push(`<div><div class="small muted" style="margin-bottom:4px">${esc(t('Reputation over time'))} (${esc(fmtCompact(h.rep))} · ${fmtMetricRate(h.repPerHour)})</div>
+      ${metricLineChart(toPts('rep'), { color: '#42d4ba', label: t('Reputation over time'), height: 110 })}</div>`);
+  }
+  return charts.join('<div style="height:10px"></div>');
+}
+
+function gphHistoryTable(d, disabled) {
+  if (!d.history.length) {
+    return `<p class="muted small">${esc(t('No finished session yet. Resetting (in the game or here) moves the session into the history, at most 200.'))}</p>`;
+  }
+  const catFilter = state.gph.historyCat || 'all';
+  const query = (state.gph.historyQuery || '').trim().toLowerCase();
+  const knownCats = new Set(SESSION_CATS.map(([k]) => k));
+  const extraCats = [...new Set(d.history.map((h) => h.category).filter((c) => c && !knownCats.has(c)))].sort();
+  const filterOpts = [
+    selectOption('all', t('All categories'), catFilter),
+    selectOption('none', t('Uncategorized'), catFilter),
+    ...SESSION_CATS.map(([k, lbl]) => selectOption(k, t(lbl), catFilter)),
+    ...extraCats.map((k) => selectOption(k, k, catFilter)),
+  ].join('');
+  const filterBar = `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    <select id="gph-history-cat">${filterOpts}</select>
+    <input type="search" id="gph-history-search" value="${esc(state.gph.historyQuery || '')}" placeholder="${esc(t('Filter sessions by name, zone or character …'))}" style="min-width:240px">
+  </div>`;
+
+  const filtered = d.history.filter((h) => {
+    if (catFilter === 'none' && h.category) return false;
+    if (catFilter !== 'all' && catFilter !== 'none' && h.category !== catFilter) return false;
+    if (query) {
+      const hay = [
+        h.name || '',
+        sessionCatLabel(h.category || ''),
+        ...(h.chars || []),
+        ...(h.zones || []).map((z) => z.zone || ''),
+      ].join(' ').toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    return `${filterBar}<p class="muted small">${esc(t('No sessions match the current filter.'))}</p>`;
+  }
+
   const best = d.summary.best;
-  const rows = d.history.map((h) => {
-    const id = h.started || h.archived;
-    const open = state.gph.open === id;
+  const rows = filtered.map((h) => {
+    const key = sessionKey(h);
+    const open = String(state.gph.open || '') === key;
     const zones = h.zones.slice(0, 2).map((z) => esc(z.zone)).join(', ') + (h.zones.length > 2 ? ` <span class="muted">+${h.zones.length - 2}</span>` : '');
+    const catBadge = h.category
+      ? `<span class="badge small" style="border-left:2px solid ${sessionCatColor(h.category)}">${esc(sessionCatLabel(h.category))}</span> `
+      : '';
+    const titleCell = h.name
+      ? `${catBadge}<b>${esc(h.name)}</b>${zones ? `<div class="muted small">${zones}</div>` : ''}`
+      : `${catBadge}${zones || DASH}`;
     const activeCats = activeCategories(h.categories);
-    const catBadges = activeCats.slice(0, 3)
-      .map((k) => `<span class="badge small" style="border-left:2px solid ${catColor(k)}">${esc(catLabel(k))}: ${money(h.categories[k]?.gold || 0)}</span>`)
-      .join(' ') + (activeCats.length > 3 ? ` <span class="muted small">+${activeCats.length - 3}</span>` : '');
-    const row = `<tr class="clickable${open ? ' open' : ''}" data-gph-open="${esc(id)}">
-      <td class="nowrap">${when(h.started || h.archived)}</td><td class="nowrap">${duration(h.elapsed)}</td>
-      <td>${esc(h.chars.join(', ')) || DASH}</td><td>${zones || DASH}</td>
-      <td>${catBadges || DASH}</td>
+    const mBadges = [];
+    if ((h.xp || 0) > 0) mBadges.push(`<span class="badge small" style="border-left:2px solid #b87aff">${esc(fmtCompact(h.xp))} ${esc(t('XP'))}</span>`);
+    if ((h.honor || 0) > 0) mBadges.push(`<span class="badge small" style="border-left:2px solid #f05454">${esc(fmtCompact(h.honor))} ${esc(t('Honor'))}</span>`);
+    if ((h.rep || 0) > 0) mBadges.push(`<span class="badge small" style="border-left:2px solid #42d4ba">${esc(fmtCompact(h.rep))} ${esc(t('Reputation'))}</span>`);
+    const metricsCell = mBadges.length ? mBadges.join(' ') : DASH;
+
+    const row = `<tr class="clickable${open ? ' open' : ''}" data-gph-open="${esc(key)}">
+      <td class="nowrap">${when(h.started || h.archived)}</td>
+      <td>${titleCell}</td>
+      <td class="nowrap">${duration(h.elapsed)}</td>
+      <td>${esc(h.chars.join(', ')) || DASH}</td>
+      <td>${metricsCell}</td>
       <td class="num"><b>${money(h.total)}</b></td>
-      <td class="num">${rate(h.perHour)}${id === best ? ` <span class="badge new">${esc(t('best'))}</span>` : ''}</td>
+      <td class="num">${rate(h.perHour)}${(h.started || h.archived) === best ? ` <span class="badge new">${esc(t('best'))}</span>` : ''}</td>
       <td>${gphChart(h.samples, { width: 110, height: 26, small: true })}</td></tr>`;
     if (!open) return row;
     const detailItems = activeCats.length
       ? activeCats.map((k) => gphItemsTable(h.categories[k], catLabel(k), 8)).join('<div style="height:10px"></div>')
       : `<p class="muted small">${esc(t('Nothing looted yet.'))}</p>`;
-    return `${row}<tr class="detail"><td colspan="8"><div class="gph-detail">
-      <div>${detailItems}</div>
-      <div>${gphChart(h.samples)}</div></div></td></tr>`;
+    const repList = (h.repFactions || []).length
+      ? `<div style="margin-top:10px"><div class="small muted" style="margin-bottom:4px">${esc(t('Reputation by faction'))}</div>
+          <table class="compact"><tbody>${h.repFactions.map((f) => `<tr><td>${esc(f.name)}</td><td class="num">+${esc(fmtCompact(f.gained || 0))}</td><td class="num muted">${fmtMetricRate(f.perHour)}</td></tr>`).join('')}</tbody></table></div>`
+      : '';
+    return `${row}<tr class="detail"><td colspan="8">
+      ${sessionMetaEditor(h, false, disabled)}
+      <div class="gph-detail">
+        <div>${detailItems}${repList}</div>
+        <div>${sessionMiniCurves(h)}</div>
+      </div></td></tr>`;
   }).join('');
-  return `<table><thead><tr>${th([t('Started')], [t('Duration')], [t('Character')], [t('Zones')], [t('Categories')],
+  return `${filterBar}<table><thead><tr>${th([t('Started')], [t('Session / Zones')], [t('Duration')], [t('Character')], [t('XP · Honor · Rep')],
     [t('Total'), 'num'], [t('per hour'), 'num'], [t('Curve')])}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
@@ -74,10 +177,28 @@ export function renderSessionTab(d, a) {
       <button class="ghost" data-action="gph-stop" ${disabled}>${esc(t(ACTIONS.stop))}</button>
       <button class="ghost" data-action="gph-reset" ${disabled}>${esc(t(ACTIONS.reset))}</button>
     </div>`;
-  const emptySession = !c.elapsed && !c.total && !activeCats.length;
+  const emptySession = !c.elapsed && !c.total && !activeCats.length && !(c.xp > 0) && !(c.honor > 0) && !(c.hk > 0) && !(c.rep > 0);
   const sessionItemsHtml = activeCats.length
     ? activeCats.map((k) => gphItemsTable(c.categories[k], catLabel(k), 10, k)).join('<div style="height:12px"></div>')
     : `<p class="muted small">${esc(t('Nothing looted yet.'))}</p>`;
+  const extraMetrics = [];
+  if (c.xp > 0) {
+    extraMetrics.push(`<div class="card" style="border-top:2px solid #b87aff"><h2>${esc(t('XP'))}</h2>
+      <div class="big" style="color:#b87aff">${esc(fmtCompact(c.xp))}</div>
+      <dl class="kv small"><dt>${esc(t('per hour'))}</dt><dd>${fmtMetricRate(c.xpPerHour)}</dd></dl></div>`);
+  }
+  if (c.honor > 0 || c.hk > 0) {
+    extraMetrics.push(`<div class="card" style="border-top:2px solid #f05454"><h2>${esc(t('Honor'))}</h2>
+      <div class="big" style="color:#f05454">${esc(fmtCompact(c.honor || 0))}</div>
+      <dl class="kv small"><dt>${esc(t('per hour'))}</dt><dd>${fmtMetricRate(c.honorPerHour)}</dd>
+        ${c.hk ? `<dt>${esc(t('Honorable Kills'))}</dt><dd>${num(c.hk)}</dd>` : ''}</dl></div>`);
+  }
+  if (c.rep > 0) {
+    extraMetrics.push(`<div class="card" style="border-top:2px solid #42d4ba"><h2>${esc(t('Reputation'))}</h2>
+      <div class="big" style="color:#42d4ba">${esc(fmtCompact(c.rep))}</div>
+      <dl class="kv small"><dt>${esc(t('per hour'))}</dt><dd>${fmtMetricRate(c.repPerHour)}</dd>
+        ${c.repFactions?.length ? `<dt>${esc(t('Faction'))}</dt><dd>${esc(c.repFactions[0].name)}</dd>` : ''}</dl></div>`);
+  }
   const sessionBody = emptySession
     ? `<div class="card"><h2>${esc(t('Current session'))} ${sessionHelp}</h2>
         <div class="gph-empty-bar">
@@ -92,7 +213,9 @@ export function renderSessionTab(d, a) {
           ${c.started ? `<dt>${esc(t('Started at'))}</dt><dd>${when(c.started)}</dd>` : ''}
           ${c.chars.length ? `<dt>${esc(t('Character'))}</dt><dd>${esc(c.chars.join(', '))}</dd>` : ''}</dl>
         <div style="margin-top:12px">${sessionBtns}</div>
+        <div style="margin-top:10px">${sessionMetaEditor(c, true, disabled)}</div>
         ${gphRequestState(d)}</div>
+      ${extraMetrics.join('')}
       ${activeCats.map(catCard).join('')}
     </div>
     <div class="section"><h2>${esc(t('Gold over the session'))}</h2><div class="card">${gphChart(c.samples)}</div></div>
@@ -108,7 +231,7 @@ export function renderSessionTab(d, a) {
       ${sum.sessions ? `<p class="small muted" style="margin-top:0">${t(sum.sessions === 1 ? mark('1 session, {duration} and {money} in total, {rate} per hour on average.')
         : mark('{n} sessions, {duration} and {money} in total, {rate} per hour on average.'),
       { n: sum.sessions, duration: duration(sum.elapsed), money: money(sum.total), rate: rate(sum.perHour) })}</p>` : ''}
-      <div class="card">${gphHistoryTable(d)}</div></div>`;
+      <div class="card">${gphHistoryTable(d, disabled)}</div></div>`;
 }
 
 export function renderWealthTab(d) {

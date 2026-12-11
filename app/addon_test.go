@@ -532,4 +532,34 @@ func TestReleaseSource(t *testing.T) {
 	}
 	_, err = writeGphRequest(wow2, "explode", nil)
 	wantErr(t, err, "Unbekannte Aktion: explode")
+
+	// Per-hour metric settings & resetglobal action serialize cleanly.
+	req := must(writeGphRequest(wow2, "resetglobal", map[string]any{
+		"showHudXp": true, "showHudHonor": false, "showHudRep": true, "hudMetric": "honor",
+	}))
+	if deref(req.Action) != "resetglobal" || !req.Settings {
+		t.Fatalf("unexpected resetglobal request: %+v", req)
+	}
+	rawReq := string(must(os.ReadFile(filepath.Join(installedAddonDir(wow2, "goldperhour"), requestFile))))
+	for _, want := range []string{`action = "resetglobal"`, "showHudXp = true", "showHudHonor = false", "showHudRep = true", `hudMetric = "honor"`} {
+		if !strings.Contains(rawReq, want) {
+			t.Fatalf("AppRequest.lua missing %q:\n%s", want, rawReq)
+		}
+	}
+
+	// Retroactive session rename/categorize & delete serialize safely.
+	editReq := must(writeGphRequestMap(wow2, map[string]any{
+		"action": "editsession", "sessionId": float64(4), "sessionStarted": float64(1763400000),
+		"name": "Felwood \"Herbs\"\nRun", "category": "gathering",
+	}))
+	if deref(editReq.Action) != "editsession" {
+		t.Fatalf("unexpected editsession request: %+v", editReq)
+	}
+	rawEdit := string(must(os.ReadFile(filepath.Join(installedAddonDir(wow2, "goldperhour"), requestFile))))
+	for _, want := range []string{`action = "editsession"`, "sessionId = 4", "sessionStarted = 1763400000", `name = "Felwood \"Herbs\" Run"`, `category = "gathering"`} {
+		if !strings.Contains(rawEdit, want) {
+			t.Fatalf("AppRequest.lua missing %q:\n%s", want, rawEdit)
+		}
+	}
+	must(writeGphRequestMap(wow2, map[string]any{"action": "deletesession", "sessionId": float64(4)}))
 }

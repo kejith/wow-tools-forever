@@ -40,13 +40,14 @@ export const state = {
   gph: {
     tab: 'session', open: null, notice: null, more: {},
     range: 'days30', wealthChar: 'account', wealthRange: 30, ahRange: 'days30', ahQuery: '', cashflowRange: 'days30',
+    ratesScope: 'global', ratesChar: '', ratesSession: 'current', historyCat: 'all', historyQuery: '',
   },
 };
 
 // What the user chose survives a restart: the open page, the character and the options of the pages.
 const VIEW_KEY = 'wow-tools-forever:view';
 const VIEW = ['writs', 'upgrades', 'recipes', 'consumables', 'rotations', 'prices', 'character', 'gph'];
-const VIEW_SKIP = { gph: new Set(['open', 'notice', 'more', 'ahQuery']) };
+const VIEW_SKIP = { gph: new Set(['open', 'notice', 'more', 'ahQuery', 'historyQuery']) };
 
 export function saveView() {
   try {

@@ -385,7 +385,25 @@ func writeRequest(wowDir, action string, full bool) (*requestResult, error) {
 
 // ---------- GoldPerHour ----------
 
-var gphActions = []string{"start", "stop", "reset"}
+var gphActions = []string{"start", "stop", "reset", "resetglobal", "editsession", "deletesession"}
+
+func luaString(s string, maxLen int) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			b.WriteByte(' ')
+			continue
+		}
+		b.WriteRune(r)
+	}
+	clean := strings.TrimSpace(b.String())
+	if maxLen > 0 && len(clean) > maxLen {
+		clean = strings.TrimSpace(clean[:maxLen])
+	}
+	clean = strings.ReplaceAll(clean, `\`, `\\`)
+	clean = strings.ReplaceAll(clean, `"`, `\"`)
+	return `"` + clean + `"`
+}
 
 // jsNumber is what JavaScript's Number() makes of a value the page sent; ok is false for NaN.
 func jsNumber(v any) (float64, bool) {
@@ -418,7 +436,7 @@ func luaNumber(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
 // values, so nothing from the page can end up as Lua code.
 func gphSettingsLua(s map[string]any) []string {
 	var out []string
-	for _, key := range []string{"shown", "resumeAfterReload", "autoStart", "deductAhCut", "vendorFloor", "trackAlways"} {
+	for _, key := range []string{"shown", "resumeAfterReload", "autoStart", "deductAhCut", "vendorFloor", "trackAlways", "showHudGold", "showHudXp", "showHudHonor", "showHudRep"} {
 		if b, ok := s[key].(bool); ok {
 			out = append(out, fmt.Sprintf("%s = %t", key, b))
 		}
@@ -459,6 +477,9 @@ func gphSettingsLua(s map[string]any) []string {
 	if lang, _ := s["language"].(string); lang == "auto" || lang == "en" || lang == "de" {
 		out = append(out, fmt.Sprintf(`language = "%s"`, lang))
 	}
+	if hm, _ := s["hudMetric"].(string); hm == "gold" || hm == "xp" || hm == "honor" || hm == "rep" {
+		out = append(out, fmt.Sprintf(`hudMetric = "%s"`, hm))
+	}
 	for _, listKey := range []string{"herbSpells", "miningSpells"} {
 		if list, ok := s[listKey].([]any); ok {
 			ids := []string{}
@@ -485,8 +506,19 @@ type gphResult struct {
 
 // writeGphRequest asks GoldPerHour to start, stop or reset its session and/or to take new settings.
 func writeGphRequest(wowDir string, action any, settings map[string]any) (*gphResult, error) {
-	var act string
+	req := map[string]any{}
 	if action != nil {
+		req["action"] = action
+	}
+	if settings != nil {
+		req["settings"] = settings
+	}
+	return writeGphRequestMap(wowDir, req)
+}
+
+func writeGphRequestMap(wowDir string, req map[string]any) (*gphResult, error) {
+	var act string
+	if action, present := req["action"]; present && action != nil {
 		a, ok := action.(string)
 		known := false
 		for _, x := range gphActions {
@@ -498,7 +530,7 @@ func writeGphRequest(wowDir string, action any, settings map[string]any) (*gphRe
 		act = a
 	}
 	var lua []string
-	if settings != nil {
+	if settings, ok := req["settings"].(map[string]any); ok && settings != nil {
 		lua = gphSettingsLua(settings)
 	}
 	if act == "" && len(lua) == 0 {
@@ -508,6 +540,22 @@ func writeGphRequest(wowDir string, action any, settings map[string]any) (*gphRe
 	fields := []string{fmt.Sprintf("id = %d", id)}
 	if act != "" {
 		fields = append(fields, fmt.Sprintf(`action = "%s"`, act))
+	}
+	if act == "editsession" || act == "deletesession" {
+		if sid, ok := jsNumber(req["sessionId"]); ok && !math.IsInf(sid, 0) {
+			fields = append(fields, "sessionId = "+luaNumber(math.Max(0, jsRound(sid))))
+		}
+		if sts, ok := jsNumber(req["sessionStarted"]); ok && !math.IsInf(sts, 0) && sts > 0 {
+			fields = append(fields, "sessionStarted = "+luaNumber(jsRound(sts)))
+		}
+		if act == "editsession" {
+			if name, ok := req["name"].(string); ok {
+				fields = append(fields, "name = "+luaString(name, 80))
+			}
+			if cat, ok := req["category"].(string); ok {
+				fields = append(fields, "category = "+luaString(cat, 32))
+			}
+		}
 	}
 	if len(lua) > 0 {
 		fields = append(fields, "settings = { "+strings.Join(lua, ", ")+" }")

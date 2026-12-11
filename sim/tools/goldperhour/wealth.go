@@ -242,6 +242,7 @@ type zoneAgg struct {
 
 type periodAcc struct {
 	days          int
+	activeTime    int64
 	lootTotal     int64
 	vendorTotal   int64
 	lootByCat     map[string]int64
@@ -259,6 +260,13 @@ type periodAcc struct {
 	items         map[string]*itemAgg
 	zones         map[string]*zoneAgg
 	chars         map[string]int64
+	xp            int64
+	xpSources     map[string]int64
+	honor         int64
+	honorSources  map[string]int64
+	hk            int64
+	rep           int64
+	repFactions   map[string]*repFactionRec
 }
 
 func newPeriodAcc() *periodAcc {
@@ -269,6 +277,9 @@ func newPeriodAcc() *periodAcc {
 		items:         map[string]*itemAgg{},
 		zones:         map[string]*zoneAgg{},
 		chars:         map[string]int64{},
+		xpSources:     map[string]int64{},
+		honorSources:  map[string]int64{},
+		repFactions:   map[string]*repFactionRec{},
 	}
 }
 
@@ -341,9 +352,30 @@ func (p *periodAcc) toJSON() *pyjson.Obj {
 		charsOut = append(charsOut, pyjson.New("char", c.name, "value", c.val))
 	}
 
+	repFacList := make([]*repFactionRec, 0, len(p.repFactions))
+	for _, rf := range p.repFactions {
+		repFacList = append(repFacList, rf)
+	}
+	sort.SliceStable(repFacList, func(i, j int) bool {
+		if repFacList[i].gained != repFacList[j].gained {
+			return repFacList[i].gained > repFacList[j].gained
+		}
+		return repFacList[i].name < repFacList[j].name
+	})
+	repFacOut := make([]any, 0, len(repFacList))
+	for _, rf := range repFacList {
+		repFacOut = append(repFacOut, pyjson.New(
+			"id", rf.id, "name", rf.name, "gained", rf.gained, "net", rf.net,
+			"reaction", rf.reaction, "standing", rf.standing,
+			"perHour", PerHour(float64(rf.gained), float64(p.activeTime)),
+		))
+	}
+
 	return pyjson.New(
 		"days", p.days,
+		"activeTime", p.activeTime,
 		"lootTotal", p.lootTotal,
+		"lootPerHour", PerHour(float64(p.lootTotal), float64(p.activeTime)),
 		"vendorTotal", p.vendorTotal,
 		"lootByCat", mapToObj(p.lootByCat),
 		"income", p.income,
@@ -358,6 +390,16 @@ func (p *periodAcc) toJSON() *pyjson.Obj {
 		"items", itemsOut,
 		"zones", zonesOut,
 		"chars", charsOut,
+		"xp", p.xp,
+		"xpPerHour", PerHour(float64(p.xp), float64(p.activeTime)),
+		"xpSources", mapToObj(p.xpSources),
+		"honor", p.honor,
+		"honorPerHour", PerHour(float64(p.honor), float64(p.activeTime)),
+		"honorSources", mapToObj(p.honorSources),
+		"hk", p.hk,
+		"rep", p.rep,
+		"repPerHour", PerHour(float64(p.rep), float64(p.activeTime)),
+		"repFactions", repFacOut,
 	)
 }
 
@@ -550,9 +592,81 @@ func dailySummary(db *sv.Table, refTs int64) ([]any, *pyjson.Obj) {
 			}
 		}
 
+		// XP, Honor, Reputation & activeTime
+		dayActive := round(or(d.t.Get("activeTime"), int64(0)))
+		dayXP := round(or(d.t.Get("xp"), int64(0)))
+		dayHonor := round(or(d.t.Get("honor"), int64(0)))
+		dayHK := round(or(d.t.Get("hk"), int64(0)))
+		dayRep := round(or(d.t.Get("rep"), int64(0)))
+		for _, p := range targets {
+			p.activeTime += dayActive
+			p.xp += dayXP
+			p.honor += dayHonor
+			p.hk += dayHK
+			p.rep += dayRep
+		}
+		xpSrcTab := tab(d.t.Get("xpSources"))
+		if !xpSrcTab.IsList() {
+			for i, k := range xpSrcTab.Keys() {
+				sk, svVal := fmt.Sprint(k), round(xpSrcTab.Values()[i])
+				if svVal > 0 {
+					for _, p := range targets {
+						p.xpSources[sk] += svVal
+					}
+				}
+			}
+		}
+		honorSrcTab := tab(d.t.Get("honorSources"))
+		if !honorSrcTab.IsList() {
+			for i, k := range honorSrcTab.Keys() {
+				sk, svVal := fmt.Sprint(k), round(honorSrcTab.Values()[i])
+				if svVal > 0 {
+					for _, p := range targets {
+						p.honorSources[sk] += svVal
+					}
+				}
+			}
+		}
+		repFacTab := tab(d.t.Get("repFactions"))
+		rfVals := repFacTab.Values()
+		if repFacTab.IsList() {
+			rfVals = repFacTab.List()
+		}
+		for _, v := range rfVals {
+			ft, ok := v.(*sv.Table)
+			if !ok || ft.IsList() {
+				continue
+			}
+			gained := round(or(ft.Get("gained"), int64(0)))
+			net := round(or(ft.Get("net"), gained))
+			if gained == 0 && net == 0 {
+				continue
+			}
+			fid := ft.Get("id")
+			fname := str(ft.Get("name"))
+			if fname == "" {
+				fname = fmt.Sprint(or(fid, "?"))
+			}
+			fkey := fmt.Sprintf("%v|%s", fid, fname)
+			for _, p := range targets {
+				agg := p.repFactions[fkey]
+				if agg == nil {
+					agg = &repFactionRec{id: fid, name: fname, reaction: ft.Get("reaction"), standing: str(ft.Get("standing"))}
+					p.repFactions[fkey] = agg
+				}
+				if agg.standing == "" {
+					agg.standing = str(ft.Get("standing"))
+				}
+				agg.gained += gained
+				agg.net += net
+			}
+		}
+
 		dailyOut = append(dailyOut, pyjson.New(
 			"day", d.key,
+			"activeTime", dayActive,
 			"lootTotal", dayLootTotal,
+			"lootPerHour", PerHour(float64(dayLootTotal), float64(dayActive)),
 			"vendorTotal", dayVendorTotal,
 			"lootByCat", mapToObj(dayLootByCat),
 			"income", dayInc,
@@ -560,6 +674,13 @@ func dailySummary(db *sv.Table, refTs int64) ([]any, *pyjson.Obj) {
 			"net", dayInc-dayExp,
 			"ahNet", ahNet,
 			"ahSales", ahSales,
+			"xp", dayXP,
+			"xpPerHour", PerHour(float64(dayXP), float64(dayActive)),
+			"honor", dayHonor,
+			"honorPerHour", PerHour(float64(dayHonor), float64(dayActive)),
+			"hk", dayHK,
+			"rep", dayRep,
+			"repPerHour", PerHour(float64(dayRep), float64(dayActive)),
 		))
 	}
 

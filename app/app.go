@@ -367,10 +367,9 @@ func (a *App) InstallAddon(key string) any {
 	return info
 }
 
-// GphRequest sends GoldPerHour a request: {action: start|stop|reset, settings: {…}}.
+// GphRequest sends GoldPerHour a request: {action: start|stop|reset|resetglobal|editsession|deletesession, settings: {…}}.
 func (a *App) GphRequest(req map[string]any) any {
-	settings, _ := req["settings"].(map[string]any)
-	r, err := writeGphRequest(a.wowDir(), req["action"], settings)
+	r, err := writeGphRequestMap(a.wowDir(), req)
 	if err != nil {
 		return fail(err)
 	}

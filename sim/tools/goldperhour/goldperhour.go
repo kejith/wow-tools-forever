@@ -46,6 +46,11 @@ var defaults = []struct {
 	{"minDropQuality", int64(3)},
 	{"minDropValue", int64(50000)},
 	{"trackAlways", true},
+	{"showHudGold", true},
+	{"showHudXp", true},
+	{"showHudHonor", true},
+	{"showHudRep", true},
+	{"hudMetric", "gold"},
 	{"language", "auto"},
 }
 
@@ -247,7 +252,21 @@ func samples(raw any) []any {
 					cats.Set(k, vals[k])
 				}
 			}
-			out = append(out, pyjson.New("t", st.Get("t"), "total", total, "cats", cats))
+			if total == 0 && st.Has("g") {
+				total = round(st.Get("g"))
+			}
+			pt := pyjson.New(
+				"t", st.Get("t"),
+				"total", total,
+				"cats", cats,
+				"xp", round(or(st.Get("xp"), int64(0))),
+				"honor", round(or(st.Get("h"), int64(0))),
+				"rep", round(or(st.Get("r"), int64(0))),
+			)
+			if st.Has("ts") {
+				pt.Set("ts", round(st.Get("ts")))
+			}
+			out = append(out, pt)
 			continue
 		}
 		v := values(st)
@@ -335,11 +354,25 @@ func sessionSummary(gold, coin, items *sv.Table, elapsed any, meta *sv.Table) *p
 	if chars == nil {
 		chars = []any{}
 	}
+	elapsedF := num(elapsed)
+	xp := round(or(meta.Get("xp"), int64(0)))
+	honor := round(or(meta.Get("honor"), int64(0)))
+	hk := round(or(meta.Get("hk"), int64(0)))
+	rep := round(or(meta.Get("rep"), int64(0)))
 	return pyjson.New(
+		"id", meta.Get("id"), "name", str(meta.Get("name")), "category", str(meta.Get("category")),
 		"elapsed", round(elapsed), "total", round(total), "vendorTotal", vendorTotal,
-		"perHour", PerHour(num(total), num(elapsed)),
+		"perHour", PerHour(num(total), elapsedF),
 		"categories", cats, "started", meta.Get("started"), "ended", or(meta.Get("ended"), meta.Get("lastActive")),
 		"zones", zoneList(meta.Get("zones")), "chars", chars, "samples", samples(meta.Get("samples")),
+		"xp", xp, "xpPerHour", PerHour(float64(xp), elapsedF),
+		"xpSources", intMapFromTable(meta.Get("xpSources")),
+		"levels", round(or(meta.Get("levels"), int64(0))),
+		"honor", honor, "honorPerHour", PerHour(float64(honor), elapsedF),
+		"honorSources", intMapFromTable(meta.Get("honorSources")),
+		"hk", hk,
+		"rep", rep, "repPerHour", PerHour(float64(rep), elapsedF),
+		"repFactions", parseRepFactions(meta.Get("repFactions"), elapsedF),
 	)
 }
 
@@ -443,10 +476,11 @@ func FromDB(db *sv.Table) (*pyjson.Obj, error) {
 	ah, ledger := ledgerAndAH(db, periods)
 	runs, runStats := runsSummary(db)
 	drops := dropsSummary(db)
+	global := globalSummary(db)
 
 	return pyjson.New(
 		"found", true, "version", db.Get("version"), "updated", db.Get("updated"),
-		"current", current, "history", history, "settings", settings,
+		"current", current, "global", global, "history", history, "settings", settings,
 		"lastRequest", db.Get("lastRequest"), "legacy", !db.Has("settings"),
 		"summary", pyjson.New("sessions", len(history), "elapsed", totalTime, "total", totalGold,
 			"perHour", PerHour(float64(totalGold), float64(totalTime)), "best", best),

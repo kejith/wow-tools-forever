@@ -188,6 +188,31 @@ function checkCatalog(name, used, catalog, atLeast) {
   ]);
   assert.ok(legSvg.includes('Herbalism') && legSvg.includes('Gathering') && !legSvg.includes('Dungeon'));
 
+  // GoldPerHour per-hour metrics (Gold, XP, Honor, Reputation) graphs & formatters.
+  const gphRates = await import('./renderer/pages/gph/rates.js');
+  assert.strictEqual(gphRates.fmtCompact(15400), '15.4k');
+  assert.strictEqual(gphRates.fmtEta(4500), '1h 15m');
+  const ratesHtml = gphRates.renderRatesTab({
+    global: {
+      activeChar: 'Tester-Everlook',
+      chars: [{
+        key: 'Tester-Everlook', elapsed: 3600, total: 25000, perHour: 25000,
+        xp: 72000, xpPerHour: 72000, xpSources: { mob: 50000, quest: 22000 },
+        level: 58, xpCurrent: 40000, xpMax: 112000, xpRested: 15000, maxLevel: 60, ttlSeconds: 3600,
+        honor: 3000, honorPerHour: 3000, honorSources: { hk: 1000, bonus: 2000 }, hk: 15, pvpRank: 4, pvpRankPoints: 2200, pvpRankThreshold: 5000,
+        rep: 1500, repPerHour: 1500, repFactions: [{ id: 529, name: 'Argent Dawn', standing: 'Honored', gained: 1500, perHour: 1500, etaSeconds: 21600 }],
+        samples: [
+          { t: 0, total: 0, cats: {}, xp: 0, honor: 0, rep: 0 },
+          { t: 3600, total: 25000, cats: { loot: 25000 }, xp: 72000, honor: 3000, rep: 1500 },
+        ],
+      }],
+    },
+    current: { elapsed: 0, total: 0, samples: [] },
+    daily: [],
+    periods: {},
+  }, { installed: true });
+  assert.ok(ratesHtml.includes('Argent Dawn') && ratesHtml.includes('72k/h') && ratesHtml.includes('3k/h') && ratesHtml.includes('gph-metric-chart'));
+
   console.log(`renderer.test.js: ok (${count} texts, ${called.size} API methods)`);
 })().catch((err) => {
   console.error(err.message);

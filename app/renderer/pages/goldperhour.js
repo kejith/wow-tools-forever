@@ -3,6 +3,7 @@
 import { $, ago, api, cached, content, errorBox, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, resetTips, saveView, setTabs, state, when } from '../core.js';
 import { t } from '../i18n.js';
 import { addonCard, gphAbout } from './connection.js';
+import { renderRatesTab } from './gph/rates.js';
 import { renderAhTab, renderCashflowTab, renderHistoryTab, renderSessionTab, renderWealthTab } from './gph/tabs.js';
 import { gphFormSettings, gphSettingsCard } from './gph/settings.js';
 
@@ -28,6 +29,7 @@ export async function renderGoldPerHour(token = nextRenderToken()) {
 
   const tabs = [
     { key: 'session', label: t('Session') },
+    { key: 'rates', label: t('Per hour') },
     { key: 'wealth', label: t('Wealth') },
     { key: 'history', label: t('History & spots') },
     { key: 'ah', label: t('Auction House') },
@@ -45,6 +47,7 @@ export async function renderGoldPerHour(token = nextRenderToken()) {
   const saved = d.updated || d.modified;
   let body = '';
   if (activeTab === 'session') body = renderSessionTab(d, a);
+  else if (activeTab === 'rates') body = renderRatesTab(d, a);
   else if (activeTab === 'wealth') body = renderWealthTab(d);
   else if (activeTab === 'history') body = renderHistoryTab(d);
   else if (activeTab === 'ah') body = renderAhTab(d);
@@ -59,6 +62,7 @@ export async function renderGoldPerHour(token = nextRenderToken()) {
 
 async function gphAction(action, button) {
   if (action === 'gph-reset' && !confirm(t('Reset the GoldPerHour session at the next /reload? It then moves into the history.'))) return;
+  if (action === 'gph-resetglobal' && !confirm(t('Reset the Global (always-on) tracker at the next /reload?'))) return;
   button.disabled = true;
   let result;
   if (action === 'gph-clear') result = await api.gphClearRequest();
@@ -88,6 +92,13 @@ content.addEventListener('click', async (e) => {
     await renderGoldPerHour();
     return;
   }
+  const rscope = e.target.closest('[data-gph-rscope]');
+  if (rscope) {
+    state.gph.ratesScope = rscope.dataset.gphRscope;
+    saveView();
+    await renderGoldPerHour();
+    return;
+  }
   const wr = e.target.closest('[data-gph-wrange]');
   if (wr) {
     state.gph.wealthRange = Number(wr.dataset.gphWrange);
@@ -102,10 +113,55 @@ content.addEventListener('click', async (e) => {
     await renderGoldPerHour();
     return;
   }
+  const editBtn = e.target.closest('[data-gph-editsession]');
+  if (editBtn) {
+    const key = editBtn.dataset.gphEditsession;
+    const nameEl = content.querySelector(`[data-gph-sname="${CSS.escape(key)}"]`);
+    const catEl = content.querySelector(`[data-gph-scat="${CSS.escape(key)}"]`);
+    editBtn.disabled = true;
+    const result = await api.gphRequest({
+      action: 'editsession',
+      sessionId: Number(editBtn.dataset.gphSid || 0),
+      sessionStarted: Number(editBtn.dataset.gphSts || 0),
+      name: nameEl ? nameEl.value : '',
+      category: catEl ? catEl.value : '',
+    });
+    state.gph.notice = result.error
+      ? `<span class="loss">${esc(result.error)}</span>`
+      : t('Sent. Type <code>/reload</code> in the game so the addon runs the request.');
+    state.gphAddon = await api.addonInfo('goldperhour');
+    await renderGoldPerHour();
+    return;
+  }
+  const delBtn = e.target.closest('[data-gph-deletesession]');
+  if (delBtn) {
+    if (!confirm(t('Delete this session from GoldPerHour history at the next /reload?'))) return;
+    delBtn.disabled = true;
+    const result = await api.gphRequest({
+      action: 'deletesession',
+      sessionId: Number(delBtn.dataset.gphSid || 0),
+      sessionStarted: Number(delBtn.dataset.gphSts || 0),
+    });
+    state.gph.notice = result.error
+      ? `<span class="loss">${esc(result.error)}</span>`
+      : t('Sent. Type <code>/reload</code> in the game so the addon runs the request.');
+    state.gphAddon = await api.addonInfo('goldperhour');
+    await renderGoldPerHour();
+    return;
+  }
+  const inspBtn = e.target.closest('[data-gph-inspect]');
+  if (inspBtn) {
+    state.gph.tab = 'rates';
+    state.gph.ratesScope = 'session';
+    state.gph.ratesSession = inspBtn.dataset.gphInspect;
+    saveView();
+    await renderGoldPerHour();
+    return;
+  }
   const row = e.target.closest('[data-gph-open]');
   if (!row) return;
-  const id = Number(row.dataset.gphOpen);
-  state.gph.open = state.gph.open === id ? null : id;
+  const id = row.dataset.gphOpen;
+  state.gph.open = String(state.gph.open || '') === id ? null : id;
   await renderGoldPerHour();
 });
 
@@ -114,18 +170,32 @@ content.addEventListener('change', async (e) => {
     state.gph.wealthChar = e.target.value;
     saveView();
     await renderGoldPerHour();
+  } else if (e.target.id === 'gph-rates-char') {
+    state.gph.ratesChar = e.target.value;
+    saveView();
+    await renderGoldPerHour();
+  } else if (e.target.id === 'gph-rates-session') {
+    state.gph.ratesSession = e.target.value;
+    saveView();
+    await renderGoldPerHour();
+  } else if (e.target.id === 'gph-history-cat') {
+    state.gph.historyCat = e.target.value;
+    saveView();
+    await renderGoldPerHour();
   }
 });
 
 let gphSearchTimer;
 content.addEventListener('input', (e) => {
-  if (e.target.id !== 'gph-ah-search') return;
-  state.gph.ahQuery = e.target.value;
+  if (e.target.id !== 'gph-ah-search' && e.target.id !== 'gph-history-search') return;
+  const id = e.target.id;
+  if (id === 'gph-ah-search') state.gph.ahQuery = e.target.value;
+  else state.gph.historyQuery = e.target.value;
   const pos = e.target.selectionStart;
   clearTimeout(gphSearchTimer);
   gphSearchTimer = setTimeout(async () => {
     await renderGoldPerHour();
-    const inp = $('#gph-ah-search');
+    const inp = $(`#${id}`);
     if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
   }, 120);
 });

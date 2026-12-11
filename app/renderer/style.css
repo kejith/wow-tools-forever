@@ -662,6 +662,7 @@ h2 .help, h3 .help { margin-left: 4px; }
 .gph-chart .grid { stroke: var(--line-2); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .gph-wealth-chart { height: 210px; }
 .gph-wealth-chart .wealth-area { fill: rgba(255, 209, 0, .12); }
+.gph-metric-chart { height: 150px; }
 .gph-cf-chart { height: 140px; }
 .gph-cf-chart .cf-pos { fill: var(--good); opacity: .82; }
 .gph-cf-chart .cf-neg { fill: var(--bad); opacity: .82; }
