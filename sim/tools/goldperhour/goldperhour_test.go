@@ -445,3 +445,63 @@ func TestGlobalAndPerHourMetrics(t *testing.T) {
 		t.Fatalf("unexpected settings: %v", s)
 	}
 }
+
+func TestDailyMobLootTrackerAggregation(t *testing.T) {
+	db := parseDB(t, `GoldPerHourDB = {
+	  updated = 1763400000,
+	  daily = {
+	    ["2025-11-17"] = {
+	      mobs = {
+	        ["mob:589"] = {
+	          key = "mob:589", kind = "mob", npcID = 589, name = "Defias Pillager",
+	          kills = 5, coin = 500, val = 1500, vval = 750, zone = "Westfall", last = 1763399000,
+	          items = {
+	            [2589] = { id = 2589, name = "Linen Cloth", q = 1, n = 6, v = 1000, vv = 250 },
+	          },
+	        },
+	      },
+	    },
+	    ["2025-11-15"] = {
+	      mobs = {
+	        ["mob:589"] = {
+	          key = "mob:589", kind = "mob", npcID = 589, name = "NPC #589",
+	          kills = 3, coin = 300, val = 900, vval = 450, zone = "Westfall", last = 1763200000,
+	          items = {
+	            [2589] = { id = 2589, name = "Linen Cloth", q = 1, n = 4, v = 600, vv = 150 },
+	          },
+	        },
+	        ["mob:504"] = {
+	          key = "mob:504", kind = "mob", npcID = 504, name = "Defias Trapper",
+	          kills = 2, coin = 200, val = 5200, vval = 1200, zone = "Westfall", last = 1763201000,
+	          items = {
+	            [9906] = { id = 9906, name = "Epic BoE Ring", q = 4, n = 1, v = 5000, vv = 1000 },
+	          },
+	        },
+	      },
+	    },
+	  },
+	}`)
+	out, err := FromDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := plain(t, out).(map[string]any)
+	periods := o["periods"].(map[string]any)
+	mobs7 := periods["days7"].(map[string]any)["mobs"].([]any)
+	if len(mobs7) != 2 {
+		t.Fatalf("expected 2 mobs in days7, got %d", len(mobs7))
+	}
+	// Sorted by total value desc: Defias Trapper (5200) first, Defias Pillager (2400) second.
+	m0 := mobs7[0].(map[string]any)
+	m1 := mobs7[1].(map[string]any)
+	if m0["name"] != "Defias Trapper" || m0["kills"] != 2.0 || m0["value"] != 5200.0 || m0["avgPerKill"] != 2600.0 {
+		t.Fatalf("unexpected top mob: %v", m0)
+	}
+	if m1["name"] != "Defias Pillager" || m1["kills"] != 8.0 || m1["coin"] != 800.0 || m1["value"] != 2400.0 || m1["avgPerKill"] != 300.0 {
+		t.Fatalf("unexpected merged mob: %v", m1)
+	}
+	m1Items := m1["items"].([]any)
+	if len(m1Items) != 1 || m1Items[0].(map[string]any)["count"] != 10.0 || m1Items[0].(map[string]any)["value"] != 1600.0 {
+		t.Fatalf("unexpected merged mob items: %v", m1Items)
+	}
+}

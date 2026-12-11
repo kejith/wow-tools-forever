@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/kejith/wow-tools-forever/sim/internal/pyjson"
@@ -240,6 +241,20 @@ type zoneAgg struct {
 	time  int64
 }
 
+type mobAgg struct {
+	key    string
+	kind   string
+	npcID  any
+	name   string
+	kills  int64
+	coin   int64
+	value  int64
+	vendor int64
+	zone   string
+	last   int64
+	items  map[string]*itemAgg
+}
+
 type periodAcc struct {
 	days          int
 	activeTime    int64
@@ -259,6 +274,7 @@ type periodAcc struct {
 	ahBuyTotal    int64
 	items         map[string]*itemAgg
 	zones         map[string]*zoneAgg
+	mobs          map[string]*mobAgg
 	chars         map[string]int64
 	xp            int64
 	xpSources     map[string]int64
@@ -276,6 +292,7 @@ func newPeriodAcc() *periodAcc {
 		expenseByKind: map[string]int64{},
 		items:         map[string]*itemAgg{},
 		zones:         map[string]*zoneAgg{},
+		mobs:          map[string]*mobAgg{},
 		chars:         map[string]int64{},
 		xpSources:     map[string]int64{},
 		honorSources:  map[string]int64{},
@@ -371,6 +388,52 @@ func (p *periodAcc) toJSON() *pyjson.Obj {
 		))
 	}
 
+	mobs := make([]*mobAgg, 0, len(p.mobs))
+	for _, m := range p.mobs {
+		mobs = append(mobs, m)
+	}
+	sort.SliceStable(mobs, func(i, j int) bool {
+		if mobs[i].value != mobs[j].value {
+			return mobs[i].value > mobs[j].value
+		}
+		if mobs[i].kills != mobs[j].kills {
+			return mobs[i].kills > mobs[j].kills
+		}
+		return mobs[i].name < mobs[j].name
+	})
+	mobsOut := make([]any, 0, len(mobs))
+	for _, m := range mobs {
+		mItems := make([]*itemAgg, 0, len(m.items))
+		var itemVal int64
+		for _, it := range m.items {
+			mItems = append(mItems, it)
+			itemVal += it.value
+		}
+		sort.SliceStable(mItems, func(i, j int) bool {
+			if mItems[i].value != mItems[j].value {
+				return mItems[i].value > mItems[j].value
+			}
+			return mItems[i].name < mItems[j].name
+		})
+		mItemsOut := make([]any, 0, len(mItems))
+		for _, it := range mItems {
+			mItemsOut = append(mItemsOut, pyjson.New(
+				"id", it.id, "name", it.name, "quality", it.q,
+				"count", it.count, "value", it.value, "vendorValue", it.vendor,
+			))
+		}
+		avgKill := int64(0)
+		if m.kills > 0 {
+			avgKill = round(float64(m.value) / float64(m.kills))
+		}
+		mobsOut = append(mobsOut, pyjson.New(
+			"key", m.key, "kind", m.kind, "npcID", m.npcID, "name", m.name,
+			"kills", m.kills, "coin", m.coin, "itemValue", itemVal,
+			"value", m.value, "vendorValue", m.vendor, "avgPerKill", avgKill,
+			"zone", m.zone, "last", m.last, "items", mItemsOut,
+		))
+	}
+
 	return pyjson.New(
 		"days", p.days,
 		"activeTime", p.activeTime,
@@ -389,6 +452,7 @@ func (p *periodAcc) toJSON() *pyjson.Obj {
 		),
 		"items", itemsOut,
 		"zones", zonesOut,
+		"mobs", mobsOut,
 		"chars", charsOut,
 		"xp", p.xp,
 		"xpPerHour", PerHour(float64(p.xp), float64(p.activeTime)),
@@ -576,6 +640,77 @@ func dailySummary(db *sv.Table, refTs int64) ([]any, *pyjson.Obj) {
 					agg.value += zv
 					agg.coin += zc
 					agg.time += ztime
+				}
+			}
+		}
+
+		// Mobs (RuneLite-style per-mob loot tracker history)
+		mobsTab := tab(d.t.Get("mobs"))
+		if !mobsTab.IsList() {
+			for i, k := range mobsTab.Keys() {
+				mKey := fmt.Sprint(k)
+				mt := tab(mobsTab.Values()[i])
+				if rawKey := str(mt.Get("key")); rawKey != "" {
+					mKey = rawKey
+				}
+				kind := str(mt.Get("kind"))
+				if kind == "" {
+					kind = "mob"
+				}
+				name := str(mt.Get("name"))
+				if name == "" {
+					name = "?"
+				}
+				npcID := mt.Get("npcID")
+				kills := round(or(mt.Get("kills"), int64(0)))
+				coin := round(or(mt.Get("coin"), int64(0)))
+				val := round(or(mt.Get("val"), int64(0)))
+				vval := round(or(mt.Get("vval"), int64(0)))
+				mZone := str(mt.Get("zone"))
+				last := round(or(mt.Get("last"), int64(0)))
+				mItemsTab := tab(mt.Get("items"))
+				for _, p := range targets {
+					agg := p.mobs[mKey]
+					if agg == nil {
+						agg = &mobAgg{key: mKey, kind: kind, npcID: npcID, name: name, zone: mZone, last: last, items: map[string]*itemAgg{}}
+						p.mobs[mKey] = agg
+					}
+					if name != "?" && (agg.name == "?" || strings.HasPrefix(agg.name, "NPC #")) {
+						agg.name = name
+					}
+					if agg.npcID == nil && npcID != nil {
+						agg.npcID = npcID
+					}
+					if last >= agg.last {
+						agg.last = last
+						if mZone != "" {
+							agg.zone = mZone
+						}
+					}
+					agg.kills += kills
+					agg.coin += coin
+					agg.value += val
+					agg.vendor += vval
+					for _, iv := range values(mItemsTab) {
+						it := tab(iv)
+						iid := it.Get("id")
+						iname := str(it.Get("name"))
+						if iname == "" {
+							iname = "?"
+						}
+						ikey := fmt.Sprintf("%v|%s", iid, iname)
+						iagg := agg.items[ikey]
+						if iagg == nil {
+							iagg = &itemAgg{id: iid, name: iname, q: it.Get("q")}
+							agg.items[ikey] = iagg
+						}
+						if iagg.q == nil && it.Get("q") != nil {
+							iagg.q = it.Get("q")
+						}
+						iagg.count += round(or(it.Get("n"), int64(0)))
+						iagg.value += round(or(it.Get("v"), int64(0)))
+						iagg.vendor += round(or(it.Get("vv"), int64(0)))
+					}
 				}
 			}
 		}

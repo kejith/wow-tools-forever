@@ -349,6 +349,30 @@ export function renderHistoryTab(d) {
     <td class="muted small">${esc(dr.char)}</td>
     <td class="num"><b>${money(dr.value)}</b></td></tr>`).join('');
 
+  const mobs = (p.mobs || []).filter((m) => (m.kind || 'mob') === 'mob');
+  const mobRows = mobs.slice(0, 30).map((m) => {
+    const kills = m.kills || 0;
+    const dropRows = (m.items || []).slice(0, 15).map((it) => {
+      const rateStr = kills > 0 ? (it.count / kills >= 10 ? (it.count / kills).toFixed(1) : (it.count / kills).toFixed(2)) : '0';
+      return `<tr>
+        <td><span class="item">${itemIcon(it.id, it.quality, 'sm')}<span class="${quality(it.quality)}">${esc(it.name)}</span></span></td>
+        <td class="num">${num(it.count)}</td>
+        <td class="num muted">${rateStr}</td>
+        <td class="num">${money(it.value)}</td></tr>`;
+    }).join('');
+    const dropsHtml = dropRows
+      ? `<details class="gph-mob-drops"><summary class="muted small">${esc(t('{n} items', { n: (m.items || []).length }))}</summary>
+          <table class="compact" style="margin-top:6px"><thead><tr>${th([t('Item')], [t('Count'), 'num'], [t('Per kill'), 'num'], [t('Value'), 'num'])}</tr></thead><tbody>${dropRows}</tbody></table></details>`
+      : `<span class="muted small">${DASH}</span>`;
+    return `<tr>
+      <td><b>${esc(m.name)}</b>${m.zone ? ` <span class="muted small">· ${esc(m.zone)}</span>` : ''}${dropsHtml ? `<div style="margin-top:3px">${dropsHtml}</div>` : ''}</td>
+      <td class="num">${num(kills)}</td>
+      <td class="num muted">${m.coin ? money(m.coin) : DASH}</td>
+      <td class="num">${m.itemValue ? money(m.itemValue) : DASH}</td>
+      <td class="num"><b>${money(m.value)}</b></td>
+      <td class="num muted">${money(m.avgPerKill || 0)}</td></tr>`;
+  }).join('');
+
   const catSummary = Object.entries(p.lootByCat || {})
     .filter(([, v]) => (v || 0) > 0)
     .sort(([, a], [, b]) => b - a)
@@ -373,6 +397,9 @@ export function renderHistoryTab(d) {
         ${zoneRows ? `<table class="compact"><thead><tr>${th([t('Zone')], [t('Gold'), 'num'], [t('Coins'), 'num'], [t('Time'), 'num'], [t('per hour'), 'num'], [t('Share'), 'num'])}</tr></thead><tbody>${zoneRows}</tbody></table>`
           : `<p class="muted small">${esc(t('No zone data recorded in this period yet.'))}</p>`}</div>
     </div>
+    <div class="section"><h2>${esc(t('Mob loot tracker'))}</h2>
+      <div class="card">${mobRows ? `<table class="compact"><thead><tr>${th([t('Mob')], [t('Kills'), 'num'], [t('Coins'), 'num'], [t('Items'), 'num'], [t('Total'), 'num'], [t('Avg / kill'), 'num'])}</tr></thead><tbody>${mobRows}</tbody></table>`
+        : `<p class="muted small">${esc(t('No mob loot recorded in this period yet. Kill and loot mobs in-game with GoldPerHour to build mob drop history.'))}</p>`}</div></div>
     <div class="section"><h2>${esc(t('Dungeon runs'))}</h2>
       <div class="card">${runStatRows ? `<h3>${esc(t('By instance'))}</h3>
         <table class="compact" style="margin-bottom:14px"><thead><tr>${th([t('Instance')], [t('Runs'), 'num'], [t('Avg. duration'), 'num'], [t('Avg. gold'), 'num'], [t('per hour'), 'num'], [t('Total'), 'num'])}</tr></thead><tbody>${runStatRows}</tbody></table>
