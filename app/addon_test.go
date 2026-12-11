@@ -562,4 +562,45 @@ func TestReleaseSource(t *testing.T) {
 		}
 	}
 	must(writeGphRequestMap(wow2, map[string]any{"action": "deletesession", "sessionId": float64(4)}))
+
+	// New multi-source priceSource + UX settings serialize safely and clamp/whitelist invalid values.
+	multiReq := must(writeGphRequest(wow2, nil, map[string]any{
+		"priceSource":      "tsm",
+		"dropAlertSound":   false,
+		"dropAlertToast":   true,
+		"afkAutoPause":     true,
+		"idlePauseMinutes": float64(90),
+		"announceReset":    true,
+		"hudLocked":        true,
+		"hudAutoHideBar":   true,
+		"hudCompact":       false,
+		"hudDarkTheme":     true,
+		"minimapButton":    true,
+		"showHudGold":      true,
+	}))
+	if !multiReq.Settings {
+		t.Fatalf("unexpected multiReq: %+v", multiReq)
+	}
+	rawMulti := string(must(os.ReadFile(filepath.Join(installedAddonDir(wow2, "goldperhour"), requestFile))))
+	for _, want := range []string{
+		`priceSource = "tsm"`,
+		"dropAlertSound = false",
+		"dropAlertToast = true",
+		"afkAutoPause = true",
+		"idlePauseMinutes = 60",
+		"announceReset = true",
+		"hudLocked = true",
+		"hudAutoHideBar = true",
+		"hudCompact = false",
+		"hudDarkTheme = true",
+		"minimapButton = true",
+		"showHudGold = true",
+	} {
+		if !strings.Contains(rawMulti, want) {
+			t.Fatalf("AppRequest.lua missing %q:\n%s", want, rawMulti)
+		}
+	}
+	// Unknown priceSource must never be written into Lua (and fails as nothing valid to send).
+	_, err = writeGphRequest(wow2, nil, map[string]any{"priceSource": `evil"; os.execute()`})
+	wantErr(t, err, "Nichts zu senden")
 }

@@ -432,11 +432,32 @@ func jsRound(x float64) float64 { return math.Floor(x + 0.5) }
 
 func luaNumber(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
 
+var gphValidPriceSources = map[string]bool{
+	"auto":          true,
+	"auctionator":   true,
+	"tsm":           true,
+	"recrystallize": true,
+	"aux":           true,
+	"ahdb":          true,
+	"auctioneer":    true,
+	"wtf":           true,
+	"oe":            true,
+	"tuj":           true,
+	"auctionlite":   true,
+	"buyout":        true,
+	"vendor":        true,
+}
+
 // gphSettingsLua: only known settings with the right type reach the file; strings are limited to the allowed
 // values, so nothing from the page can end up as Lua code.
 func gphSettingsLua(s map[string]any) []string {
 	var out []string
-	for _, key := range []string{"shown", "resumeAfterReload", "autoStart", "deductAhCut", "vendorFloor", "trackAlways", "showHudGold", "showHudXp", "showHudHonor", "showHudRep"} {
+	for _, key := range []string{
+		"shown", "resumeAfterReload", "autoStart", "deductAhCut", "vendorFloor", "trackAlways",
+		"dropAlertSound", "dropAlertToast", "afkAutoPause", "announceReset",
+		"showHudGold", "showHudXp", "showHudHonor", "showHudRep",
+		"hudLocked", "hudAutoHideBar", "hudCompact", "hudDarkTheme", "minimapButton",
+	} {
 		if b, ok := s[key].(bool); ok {
 			out = append(out, fmt.Sprintf("%s = %t", key, b))
 		}
@@ -471,7 +492,12 @@ func gphSettingsLua(s map[string]any) []string {
 			out = append(out, "minDropValue = "+luaNumber(math.Max(0, jsRound(n))))
 		}
 	}
-	if p, _ := s["priceSource"].(string); p == "auctionator" || p == "vendor" {
+	if v, present := s["idlePauseMinutes"]; present {
+		if n, ok := jsNumber(v); ok && !math.IsInf(n, 0) {
+			out = append(out, "idlePauseMinutes = "+luaNumber(math.Min(60, math.Max(0, jsRound(n)))))
+		}
+	}
+	if p, _ := s["priceSource"].(string); gphValidPriceSources[p] {
 		out = append(out, fmt.Sprintf(`priceSource = "%s"`, p))
 	}
 	if lang, _ := s["language"].(string); lang == "auto" || lang == "en" || lang == "de" {

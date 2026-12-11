@@ -36,7 +36,7 @@ var defaults = []struct {
 }{
 	{"scale", int64(1)},
 	{"tooltipItems", int64(6)},
-	{"priceSource", "auctionator"},
+	{"priceSource", "auto"},
 	{"resumeAfterReload", true},
 	{"autoStart", false},
 	{"deductAhCut", true},
@@ -45,12 +45,22 @@ var defaults = []struct {
 	{"wealthInterval", int64(300)},
 	{"minDropQuality", int64(3)},
 	{"minDropValue", int64(50000)},
+	{"dropAlertSound", true},
+	{"dropAlertToast", true},
+	{"afkAutoPause", true},
+	{"idlePauseMinutes", int64(0)},
+	{"announceReset", false},
 	{"trackAlways", true},
 	{"showHudGold", true},
 	{"showHudXp", true},
 	{"showHudHonor", true},
 	{"showHudRep", true},
 	{"hudMetric", "gold"},
+	{"hudLocked", false},
+	{"hudAutoHideBar", false},
+	{"hudCompact", false},
+	{"hudDarkTheme", false},
+	{"minimapButton", false},
 	{"language", "auto"},
 }
 
@@ -355,14 +365,18 @@ func sessionSummary(gold, coin, items *sv.Table, elapsed any, meta *sv.Table) *p
 		chars = []any{}
 	}
 	elapsedF := num(elapsed)
+	totalInt := round(total)
+	expenses := round(or(meta.Get("expenses"), int64(0)))
+	netTotal := totalInt - expenses
 	xp := round(or(meta.Get("xp"), int64(0)))
 	honor := round(or(meta.Get("honor"), int64(0)))
 	hk := round(or(meta.Get("hk"), int64(0)))
 	rep := round(or(meta.Get("rep"), int64(0)))
 	return pyjson.New(
 		"id", meta.Get("id"), "name", str(meta.Get("name")), "category", str(meta.Get("category")),
-		"elapsed", round(elapsed), "total", round(total), "vendorTotal", vendorTotal,
+		"elapsed", round(elapsed), "total", totalInt, "expenses", expenses, "net", netTotal, "vendorTotal", vendorTotal,
 		"perHour", PerHour(num(total), elapsedF),
+		"netPerHour", PerHour(float64(netTotal), elapsedF),
 		"categories", cats, "started", meta.Get("started"), "ended", or(meta.Get("ended"), meta.Get("lastActive")),
 		"zones", zoneList(meta.Get("zones")), "chars", chars, "samples", samples(meta.Get("samples")),
 		"xp", xp, "xpPerHour", PerHour(float64(xp), elapsedF),
