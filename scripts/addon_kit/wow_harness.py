@@ -90,6 +90,9 @@ class Widget:
     def SetTexCoord(self, *args): pass
     def SetVertexColor(self, *args): pass
     def SetBlendMode(self, _m): pass
+    def SetSnapToPixelGrid(self, _v): pass
+    def SetTexelSnappingBias(self, _v): pass
+    def SetHitRectInsets(self, *args): pass
 
     # Text & fonts
     def SetText(self, txt): self.text = "" if txt is None else str(txt)
@@ -129,12 +132,12 @@ class Widget:
     def SetStatusBarColor(self, *args): pass
 
     # Child factory methods
-    def CreateFontString(self, name=None, _layer=None, _inherits=None):
+    def CreateFontString(self, name=None, _layer=None, _inherits=None, _sublevel=None):
         fs = Widget("FontString", name, self)
         self.children.append(fs)
         return fs
 
-    def CreateTexture(self, name=None, _layer=None, _inherits=None):
+    def CreateTexture(self, name=None, _layer=None, _inherits=None, _sublevel=None):
         tx = Widget("Texture", name, self)
         self.children.append(tx)
         return tx
