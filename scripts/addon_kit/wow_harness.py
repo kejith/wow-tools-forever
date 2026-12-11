@@ -170,6 +170,8 @@ class WoWHarness:
     def __init__(self, locale: str = "enUS"):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.locale = locale
+        self.now = 1000.0
+        self.epoch = 1700000000.0
         self.frames: list[Widget] = []
         self.prints: list[str] = []
         self.timers: list[tuple[float, Any]] = []
@@ -193,8 +195,8 @@ class WoWHarness:
         g.GetRealmName = lambda: "TestRealm"
         g.UnitClass = lambda _u="player": ("Warlock", "WARLOCK", 9)
         g.UnitLevel = lambda _u="player": 60
-        g.GetTime = lambda: 1000.0
-        g.time = lambda: 1700000000
+        g.GetTime = lambda: self.now
+        g.time = lambda: int(self.epoch)
         g.strmatch = lambda s, p: self.lua.eval("string.match")(s, p)
         g.strtrim = lambda s: str(s).strip()
         g.strsplit = lambda sep, s: tuple(str(s).split(str(sep)))
@@ -204,10 +206,30 @@ class WoWHarness:
         )
         g.CreateFrame = self._create_frame
         g.C_Timer = self.lua.table_from({
-            "After": lambda delay, fn: self.timers.append((float(delay), fn)),
+            "After": lambda delay, fn: self.timers.append((self.now + float(delay), fn)),
         })
         g.PlaySoundFile = lambda *_a: True
         g.PlaySound = lambda *_a: True
+
+    def advance(self, seconds: float) -> int:
+        """Advance virtual time and fire any C_Timer.After callbacks due up to the new time."""
+        target = self.now + float(seconds)
+        fired = 0
+        while True:
+            due = [i for i, (at, _fn) in enumerate(self.timers) if at <= target]
+            if not due:
+                break
+            due.sort(key=lambda idx: self.timers[idx][0])
+            at, fn = self.timers.pop(due[0])
+            dt = max(0.0, at - self.now)
+            self.now = at
+            self.epoch += dt
+            fn()
+            fired += 1
+        rem = max(0.0, target - self.now)
+        self.now = target
+        self.epoch += rem
+        return fired
 
     def _create_frame(self, kind="Frame", name=None, parent=None, _template=None):
         w = Widget(str(kind), str(name) if name else None, parent)
@@ -260,3 +282,13 @@ def check_locale_parity(addon_dir: pathlib.Path, locales_file: str = "Locales.lu
     missing = used - defined
     unused = defined - used
     return missing, unused
+
+
+def assert_locale_table_parity(en_table: Any, de_table: Any, allow_untranslated: set[str] | None = None) -> tuple[set[str], set[str]]:
+    """Compare two Lua locale tables (e.g. EN vs DE) and return (missing_in_de, extra_in_de)."""
+    skip = allow_untranslated or set()
+    en_keys = {str(k) for k in en_table}
+    de_keys = {str(k) for k in de_table}
+    missing = (en_keys - de_keys) - skip
+    extra = de_keys - en_keys
+    return missing, extra
