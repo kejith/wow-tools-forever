@@ -99,6 +99,20 @@ type Weapon struct {
 	NormSpeed float64 `json:"normSpeed,omitempty"` // 1.7 dagger, 2.4 1H, 3.3 2H, 2.8 ranged
 	DPS       float64 `json:"dps"`
 	Skill     float64 `json:"skill"`
+	// Kind is the item's weapon subclass plus one (1 = one-handed axe,
+	// 2 = two-handed axe, 16 = dagger); 0 means the type is not known.
+	// Abilities and talents that need a kind of weapon check it (Backstab:
+	// a dagger; Two-Handed Weapon Specialization: a two-hander).
+	Kind int `json:"kind,omitempty"`
+}
+
+// Fits reports whether the weapon is one of the kinds in an item subclass
+// mask (SpellEquippedItems). No mask, or a weapon of unknown kind, fits.
+func (w Weapon) Fits(subclassMask uint32) bool {
+	if subclassMask == 0 || w.Kind <= 0 {
+		return true
+	}
+	return subclassMask&(1<<uint(w.Kind-1)) != 0
 }
 
 // Avg returns the weapon's average base hit damage.
@@ -120,6 +134,13 @@ type State struct {
 	Spec       string
 	Level      int
 	SP         [NumSchools]float64 // bonus spell damage per school (sheet totals)
+	// AutoShot is the hunter's Auto Shot spell, for the talents that name
+	// its class mask (Mortal Shots); nil = no such talents apply.
+	AutoShot *Spell `json:"-"`
+	// DamageTaken is what the target takes more from each hit of a school
+	// (Judgement of the Crusader): in full on a weapon strike, by the
+	// spell's coefficient on a spell.
+	DamageTaken [NumSchools]float64 `json:"-"`
 	Healing    float64
 	Crit       [NumSchools]float64 // spell crit percent per school
 	Hit        float64             // spell hit percent from gear/talents on the sheet
@@ -282,6 +303,11 @@ func NewTargetForFight(charLevel int, fight Fight) Target {
 
 // Fight is the encounter the metric is computed for.
 type Fight struct {
+	// comboBound and finisherPS are the evaluator's own (combo.go): the
+	// finishing moves per second the combo points pay for.
+	comboBound bool
+	finisherPS float64
+
 	Seconds     float64 `json:"seconds"`
 	TargetDelta int     `json:"targetDelta"`
 	// KillsPerMinute is how often the character lands a killing blow, which

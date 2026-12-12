@@ -265,13 +265,12 @@ func WeaponHitAvg(st *State, sp *Spell) float64 {
 	}
 	// Feral Cat form uses a 1.0s claw base instead of equipped weapon damage.
 	if st.ClassFile == "DRUID" && st.Spec == "feral" {
-		baseClaw := float64(st.Level) * 0.85
-		return baseClaw + EffectiveAP(st)/14.0
+		return catClawAvg(st.Level) + EffectiveAP(st)/14.0
 	}
 	w, mult := st.MainHand, 1.0
 	if sp.OffHand {
 		// The off hand strikes for half (Classic rule, unverified for Forever).
-		w, mult = st.OffHand, OffHandDamageMult
+		w, mult = st.OffHand, offHandMult(st)
 	}
 	speed := w.Speed
 	if speed <= 0 {
@@ -294,14 +293,25 @@ func WeaponHitAvg(st *State, sp *Spell) float64 {
 	return (w.Avg() + EffectiveAP(st)/14.0*apSpeed) * mult
 }
 
+// catClawAvg is the average hit of a cat's claws per 1.0 s swing before
+// attack power: the range is 0.85 to 1.25 times the level (Classic rule, the
+// client has no number for it; unverified for Forever).
+func catClawAvg(level int) float64 { return float64(level) * 1.05 }
+
 // OffHandDamageMult is the share of its damage an off-hand weapon deals.
 const OffHandDamageMult = 0.5
+
+// offHandMult is that share with the talents that raise it (aura 122: Dual
+// Wield Specialization).
+func offHandMult(st *State) float64 {
+	return OffHandDamageMult * (1 + st.Mods.OffHandDamagePct/100)
+}
 
 // physicalPct is what the talents add to all physical damage (aura 79 with
 // the physical school: Weapon Mastery, Two-Handed Weapon Specialization). The
 // weapon's numbers come from the item, so the sheet has not counted it.
 func physicalPct(st *State) float64 {
-	return 1 + st.Mods.SchoolDamagePct[Physical]/100
+	return 1 + st.schoolDamagePct(Physical)/100
 }
 
 // MeleeWhiteDPS returns expected white melee auto-attack DPS (main hand + off hand).
@@ -316,7 +326,7 @@ func MeleeWhiteDPS(st *State, tgt Target) float64 {
 		skill := float64(st.Level * 5)
 		tbl := MeleeTableForever(tgt, skill, st.MeleeCrit, st.Expertise, false)
 		tbl.Miss = math.Max(0, tbl.Miss-st.MeleeHit)
-		avg := float64(st.Level)*0.85 + EffectiveAP(st)/14.0
+		avg := catClawAvg(st.Level) + EffectiveAP(st)/14.0
 		normal := math.Max(0, 100-tbl.Miss-tbl.Dodge-tbl.Parry-tbl.Glancing-tbl.Block-tbl.Crit)
 		mult := normal/100 + (tbl.Glancing/100)*tbl.GlancePenalty + (tbl.Crit/100)*(1+WhiteCritBonus)
 		if mult < 0 {
@@ -412,7 +422,7 @@ func meleeSwings(st *State, tgt Target, extraAP float64) (mh, oh swing) {
 		ohHit := math.Max(0, 100-ohMiss-ohTbl.Dodge-ohTbl.Parry-ohTbl.Block-ohTbl.Glancing-ohTbl.Crit)
 		ohFactor := (ohHit + ohTbl.Glancing*ohTbl.GlancePenalty + ohTbl.Crit*2.0) / 100.0
 		oh = swing{
-			dmg:  (o.Avg() + ap/14.0*o.Speed) * OffHandDamageMult * ohFactor * scale,
+			dmg:  (o.Avg() + ap/14.0*o.Speed) * offHandMult(st) * ohFactor * scale,
 			sec:  o.Speed / haste,
 			land: math.Max(0, 1-(ohMiss+ohTbl.Dodge+ohTbl.Parry)/100),
 		}
@@ -438,7 +448,27 @@ func rangedAutoShotHit(st *State, tgt Target) (dmg, sec float64) {
 	crit := math.Max(0, st.RangedCrit-(tgt.Defense-skill)*0.2)
 	hit := w.Avg() + st.RangedAttackPower/14.0*w.Speed
 	armor := ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
-	return hit * (1 - miss/100) * (1 + crit/100*WhiteCritBonus) * armor * physicalPct(st), w.Speed / haste
+	critBonus, pct := WhiteCritBonus, 1.0
+	if st.AutoShot != nil {
+		// Talents that name the Auto Shot (Mortal Shots: crit damage).
+		critBonus *= st.Mods.pct(OpCritDamage, st.AutoShot)
+		pct = st.Mods.pct(OpDamage, st.AutoShot)
+	}
+	return hit * pct * (1 - miss/100) * (1 + crit/100*critBonus) * armor * physicalPct(st), w.Speed / haste
+}
+
+// autoShotDelay is the mean time a cast of castSec holds back the next Auto
+// Shot of a weapon that fires every shotSec: the shot that falls due during
+// the cast waits for its end, and the cast starts at any point between two
+// shots.
+func autoShotDelay(castSec, shotSec float64) float64 {
+	if castSec <= 0 || shotSec <= 0 {
+		return 0
+	}
+	if castSec >= shotSec {
+		return castSec - shotSec/2
+	}
+	return castSec * castSec / (2 * shotSec)
 }
 
 // passiveSources computes passive DPS from auto-attacks, auto-shots, and pets.

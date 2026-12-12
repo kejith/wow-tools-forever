@@ -29,6 +29,8 @@ const (
 	WindfuryWeapon    = 8232
 	FlametongueWeapon = 8024
 	RageOfTheFarseer  = 425336
+	LightningMastery  = 16166
+	elementalWeapons  = 16266 // the talent
 )
 
 // shockCategory is SpellCategories.Category of Earth Shock, Flame Shock and
@@ -196,6 +198,18 @@ func SelfBuffs(cat *catalog.Catalog, known map[int]bool, level int, st *engine.S
 	for _, imb := range []*engine.WeaponImbue{st.MainHandImbue, st.OffHandImbue} {
 		if imb != nil {
 			support[imb.SpellID] = "buff"
+			// Elemental Weapons changes the points of the imbue's effect.
+			support[elementalWeapons] = "imbue"
+		}
+	}
+
+	// Maelstrom Weapon casts the best Lightning Bolt the shaman knows.
+	if st.Mods.Maelstrom != nil {
+		if lb := cat.BestRank(LightningBolt, known, level); lb != nil && lb.Direct != nil {
+			mw := *st.Mods.Maelstrom
+			mw.Spell = lb
+			st.Mods.Maelstrom, talentMods.Maelstrom = &mw, &mw
+			support[lb.ID] = "maelstrom"
 		}
 	}
 
@@ -246,6 +260,12 @@ var magmaRanks = map[int]float64{
 	10587: 73, // Rank 4 (pulse 10581)
 }
 
+// The Searing Totem's bolt: its cast time and its class mask.
+const (
+	searingBoltMs   = 2200
+	searingBoltMask = 0x40000000
+)
+
 func prepare(cat *catalog.Catalog) {
 	for _, id := range cat.Chains[Stormstrike] {
 		if sp := cat.Spells[id]; sp != nil {
@@ -280,8 +300,12 @@ func prepare(cat *catalog.Catalog) {
 	}
 	for _, id := range cat.Chains[SearingTotem] {
 		if sp := cat.Spells[id]; sp != nil && sp.Periodic == nil {
-			// Searing Totem fires a Fire bolt every 2.0 s (DB2 bolt spells 3606..10436: Coeff 0.017).
+			// Searing Totem's bolt (spells 3606..10436: coefficient 0.017) has
+			// a 2.2 s cast, so the totem attacks every 2.2 s. The talents that
+			// name the bolt's class mask reach it (Call of Flame, Elemental
+			// Fury): the mask goes on the totem spell, which stands for it.
 			sp.School = engine.Fire
+			sp.ClassMask[0] |= searingBoltMask
 			bp := float64(sp.Levels.Spell)*0.75 + 2.5
 			if r, ok := searingRanks[id]; ok {
 				bp = r.bp
@@ -292,7 +316,7 @@ func prepare(cat *catalog.Catalog) {
 			if sp.DurationMs <= 0 {
 				sp.DurationMs = 55000
 			}
-			sp.Periodic = &engine.Effect{BP: bp, PeriodMs: 2000, Coeff: 0.017, Crits: true}
+			sp.Periodic = &engine.Effect{BP: bp, PeriodMs: searingBoltMs, Coeff: 0.017, Crits: true}
 		}
 	}
 	for _, id := range cat.Chains[MagmaTotem] {

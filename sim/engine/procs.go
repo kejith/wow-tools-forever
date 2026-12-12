@@ -28,6 +28,9 @@ type ProcEffect struct {
 	PPM           float64            `json:"ppm,omitempty"`           // procs per minute (uses weapon/cast speed)
 	ICDSec        float64            `json:"icdSec,omitempty"`        // internal cooldown in seconds
 	DurationSec   float64            `json:"durationSec,omitempty"`   // buff duration (0 = instant proc)
+	// MaxStacks > 1: every trigger adds one application of the buff, up to
+	// that many, and renews its duration (Vengeance: five).
+	MaxStacks     int                `json:"maxStacks,omitempty"`
 	// Swings > 0: the buff lasts for that many of the character's next white
 	// swings instead of a time (Flurry: the next 3); DurationSec then only
 	// bounds it.
@@ -38,6 +41,11 @@ type ProcEffect struct {
 	DamageBonus   float64            `json:"damageBonus,omitempty"`   // flat instant proc damage (e.g. Fiery/DMC)
 	DamageSchool  School             `json:"damageSchool,omitempty"`  // school of DamageBonus
 	ExtraAttack   bool               `json:"extraAttack,omitempty"`   // triggers an extra main-hand swing
+	// Spell: the proc casts this spell (a poison, Seal of Command). Its
+	// damage is the spell's expected damage for the character as it is when
+	// evaluated, misses and crits included, so it follows weapon swaps and
+	// stat changes; DamageBonus is then not used.
+	Spell *Spell `json:"-"`
 	CostRefundPct float64            `json:"costRefundPct,omitempty"` // e.g. 100 for Clearcasting next-cast free
 }
 
@@ -53,6 +61,39 @@ type OnUseEffect struct {
 	HastePct      float64            `json:"hastePct,omitempty"`    // +% spell/melee/ranged haste while active
 	EnergyRegenX  float64            `json:"energyRegenX,omitempty"` // extra energy regen multiplier (Adrenaline Rush = 1.0 -> 2x)
 	SharedLockout bool               `json:"sharedLockout,omitempty"` // true for on-use trinkets (2nd trinket waits DurationSec)
+	// SpellMods are talent-style modifiers of the character's spells while
+	// the effect is active (Lightning Mastery: Lightning Bolt casts 0.5 s
+	// faster, Chain Lightning has no cooldown). The model spreads them over
+	// the fight by the effect's uptime.
+	SpellMods []SpellMod `json:"-"`
+}
+
+// withOnUseSpellMods returns the state with the spell modifiers of its
+// on-use effects added at their share of the fight (the state itself when
+// there are none).
+func withOnUseSpellMods(st *State, fight Fight) *State {
+	var mods []SpellMod
+	for _, u := range st.Mods.OnUse {
+		if len(u.SpellMods) == 0 {
+			continue
+		}
+		up := OnUseUptime(u.CooldownSec, u.DurationSec, fight.Seconds, 0)
+		for _, m := range u.SpellMods {
+			m.Value *= up
+			mods = append(mods, m)
+		}
+	}
+	if len(mods) == 0 {
+		return st
+	}
+	out := *st
+	out.Mods = st.Mods.Clone()
+	out.Mods.SpellMods = append(out.Mods.SpellMods, mods...)
+	// The on-use entries keep their other effects; the modifiers are spent.
+	for i := range out.Mods.OnUse {
+		out.Mods.OnUse[i].SpellMods = nil
+	}
+	return &out
 }
 
 // OnUseUptime returns the fraction of fightSec during which an on-use buff
@@ -112,6 +153,9 @@ type ProcSummary struct {
 	CostMult        float64
 	BonusDPS        float64
 	ExtraAttackRate float64
+	// Rows are the procs that deal damage of their own (a poison, Seal of
+	// Command, a weapon enchant), for the breakdown: BonusDPS is their sum.
+	Rows []Row
 }
 
 // EvaluateProcs computes the expected steady-state contribution of all active
@@ -187,6 +231,9 @@ func EvaluateProcs(st *State, fight Fight, castRatePS, critRatePS, tickRatePS, m
 			}
 		} else if p.DurationSec > 0 {
 			up := ProcUptime(rate, p.ChancePct, p.PPM, speedSec, p.ICDSec, p.DurationSec)
+			if p.MaxStacks > 1 {
+				up *= avgProcStacks(p, rate, speedSec, fight.Seconds)
+			}
 			addDelta(p.StatDelta, up)
 			if p.DamagePct != 0 {
 				sum.DamageMult *= 1 + up*p.DamagePct/100
@@ -206,8 +253,21 @@ func EvaluateProcs(st *State, fight Fight, castRatePS, critRatePS, tickRatePS, m
 				savedFrac := math.Min(1, effRate/castRatePS) * (p.CostRefundPct / 100)
 				sum.CostMult *= math.Max(0, 1-savedFrac)
 			}
-			if p.DamageBonus > 0 {
-				sum.BonusDPS += effRate * p.DamageBonus
+			procDPS := effRate * p.DamageBonus
+			if p.Spell != nil {
+				tgt := NewTargetForFight(st.Level, fight)
+				procDPS = effRate * ResolveCast(p.Spell, st, tgt, nil).Damage
+			}
+			if procDPS > 0 {
+				sum.BonusDPS += procDPS
+				row := Row{SpellID: p.SpellID, Label: p.Name, Kind: "imbue", Value: procDPS}
+				if p.Spell != nil {
+					row.SpellID, row.BaseID = p.Spell.ID, p.Spell.BaseID
+					if row.Label == "" {
+						row.Label = p.Spell.Name
+					}
+				}
+				sum.Rows = append(sum.Rows, row)
 			}
 			if p.ExtraAttack {
 				sum.ExtraAttackRate += effRate
@@ -215,6 +275,26 @@ func EvaluateProcs(st *State, fight Fight, castRatePS, critRatePS, tickRatePS, m
 		}
 	}
 	return sum
+}
+
+// avgProcStacks is how many applications a stacking buff holds on average
+// while it is up: it climbs by one per trigger from the start of the fight
+// and then stays at its most.
+func avgProcStacks(p ProcEffect, ratePS, speedSec, fightSec float64) float64 {
+	chance := p.ChancePct / 100
+	if chance <= 0 && p.PPM > 0 {
+		chance = math.Min(1, p.PPM*speedSec/60.0)
+	}
+	perSec := ratePS * math.Min(1, chance)
+	most := float64(p.MaxStacks)
+	if perSec <= 0 || fightSec <= 0 {
+		return 1
+	}
+	ramp := most / perSec // seconds until the last application
+	if fightSec <= ramp {
+		return math.Max(1, 0.5*perSec*fightSec)
+	}
+	return most * (1 - 0.5*ramp/fightSec)
 }
 
 // procRuntime tracks live active timers for OnUseEffects and ProcEffects during
@@ -229,7 +309,26 @@ type procRuntime struct {
 	procICD        []float64
 	procAcc        []float64 // deterministic fractional accumulator
 	procSwings     []int     // swings a buff counted in swings (Flurry) still lasts
+	procStacks     []int     // applications of a stacking buff (Vengeance)
 	freeNextCast   float64   // cost refund percent on next cast (Clearcasting)
+	speedSec       float64   // the main hand's speed, for procs counted per minute
+}
+
+// resolveSpells gives the procs that cast a spell (Seal of Command, a
+// poison) that spell's expected damage for this character, and takes the
+// main hand's speed for the procs counted per minute.
+func (pr *procRuntime) resolveSpells(st *State, tgt Target) {
+	if pr == nil {
+		return
+	}
+	pr.speedSec = st.MainHand.Speed
+	procs := append([]ProcEffect(nil), pr.procs...)
+	for i := range procs {
+		if procs[i].Spell != nil {
+			procs[i].DamageBonus = ResolveCast(procs[i].Spell, st, tgt, nil).Damage
+		}
+	}
+	pr.procs = procs
 }
 
 // swingProcSec bounds a buff counted in swings that names no duration.
@@ -248,6 +347,7 @@ func newProcRuntime(mods Mods) *procRuntime {
 		procICD:  make([]float64, len(mods.Procs)),
 		procAcc:  make([]float64, len(mods.Procs)),
 		procSwings: make([]int, len(mods.Procs)),
+		procStacks: make([]int, len(mods.Procs)),
 	}
 }
 
@@ -337,7 +437,11 @@ func (pr *procRuntime) onEvent(trig ProcTrigger, sc School, now, weight float64,
 		}
 		chance := p.ChancePct / 100 * weight
 		if chance <= 0 && p.PPM > 0 {
-			chance = math.Min(1, p.PPM*2.4/60.0) * weight
+			speed := pr.speedSec
+			if speed <= 0 {
+				speed = 2.4
+			}
+			chance = math.Min(1, p.PPM*speed/60.0) * weight
 		}
 		if chance <= 0 {
 			continue
@@ -366,6 +470,14 @@ func (pr *procRuntime) onEvent(trig ProcTrigger, sc School, now, weight float64,
 			}
 			pr.procEnd[i] = now + dur
 		} else if p.DurationSec > 0 {
+			if p.MaxStacks > 1 {
+				if pr.procEnd[i] <= now+1e-9 {
+					pr.procStacks[i] = 0
+				}
+				if pr.procStacks[i] < p.MaxStacks {
+					pr.procStacks[i]++
+				}
+			}
 			pr.procEnd[i] = now + p.DurationSec
 		}
 		if p.CostRefundPct > pr.freeNextCast {
@@ -403,7 +515,11 @@ func (pr *procRuntime) liveDamageMult(now float64, sc School, st *State) float64
 			continue
 		}
 		if p.DamagePct != 0 {
-			mult *= 1 + p.DamagePct/100
+			stacks := 1.0
+			if p.MaxStacks > 1 && pr.procStacks[i] > 1 {
+				stacks = float64(pr.procStacks[i])
+			}
+			mult *= 1 + p.DamagePct/100*stacks
 		}
 		extraSP += p.StatDelta["sp"] + p.StatDelta["spDamage"]
 	}

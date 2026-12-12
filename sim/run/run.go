@@ -80,8 +80,8 @@ func Prepare(in Input) (*Session, Output) {
 		for _, id := range in.Character.Spellbook {
 			known[id] = true
 		}
-		for id := range ranks { // talent casts are known even if a scan missed them
-			if cat.Spells[id] != nil {
+		for id, rank := range ranks { // talent casts are known even if a scan missed them
+			if rank > 0 && cat.Spells[id] != nil {
 				known[id] = true
 			}
 		}
@@ -105,6 +105,9 @@ func Prepare(in Input) (*Session, Output) {
 	if fight.Seconds <= 0 {
 		fight.Seconds = 60
 	}
+	if h, ok := classRegistry[in.Character.ClassFile]; ok && fight.ExecuteShare <= 0 {
+		fight.ExecuteShare = h.executeShare
+	}
 	standard := fight // as asked, with automatic kills still automatic
 	fight = resolveKills(fight, metric)
 	out.Fight = &fight
@@ -126,7 +129,7 @@ func Prepare(in Input) (*Session, Output) {
 			}
 			st.Mods.OnUse = append(st.Mods.OnUse, eff)
 			talentMods.OnUse = append(talentMods.OnUse, eff)
-			support[eff.SpellID] = "buff"
+			support[eff.SpellID] = "cooldown"
 		}
 	}
 
@@ -278,13 +281,22 @@ func Prepare(in Input) (*Session, Output) {
 		for _, row := range baseline.Breakdown {
 			cast = cast || (row.Kind == "mana" && row.SpellID == a.Spell.ID)
 		}
+		// Only a spell with a health cost trades health for mana (Dark
+		// Sacrifice); Evocation, Innervate and Mana Tide Totem cost time.
+		trades := a.HealthCost != nil
 		switch {
-		case cast:
+		case cast && trades:
 			support[a.Spell.ID] = "regen"
-		case baseline.ManaSpentPS <= baseline.ManaBudgetPS:
+		case cast:
+			support[a.Spell.ID] = "manacd"
+		case baseline.ManaSpentPS <= baseline.ManaBudgetPS && trades:
 			unused[a.Spell.ID] = "notneeded"
-		default:
+		case baseline.ManaSpentPS <= baseline.ManaBudgetPS:
+			unused[a.Spell.ID] = "manaspare"
+		case trades:
 			unused[a.Spell.ID] = "notworth"
+		default:
+			unused[a.Spell.ID] = "mananotworth"
 		}
 	}
 	for _, row := range baseline.Breakdown {
@@ -305,7 +317,7 @@ func Prepare(in Input) (*Session, Output) {
 		row := &baseline.Breakdown[i]
 		if row.Kind == "lifetap" { // the spell's own name and rank where the book has it
 			for id, reason := range support {
-				if reason == "regen" {
+				if reason == "regen" || reason == "manacd" {
 					row.SpellID, row.Label = id, cat.Spells[id].Name
 				}
 			}

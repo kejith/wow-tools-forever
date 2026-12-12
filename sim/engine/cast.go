@@ -289,18 +289,38 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 	// Cost: a fixed amount, or a share of the base mana.
 	cost := sp.Cost.Mana + sp.Cost.PctBase/100*st.BaseMana + st.Mods.flat(OpCost, sp)
 	cost *= st.Mods.pct(OpCost, sp) * (1 + st.Mods.SchoolCostPct[sc]/100)
+	if sp.SelfStack != nil {
+		cost *= 1 + sp.SelfStack.CostPct/100
+	}
 	if cost < 0 {
 		cost = 0
 	}
 	s.ManaCost = cost
-	s.RageCost = sp.Cost.Rage
-	s.EnergyCost = sp.Cost.Energy
+	// Talents lower rage and energy costs through the same modifier as mana
+	// costs. The client counts rage in tenths there (Improved Heroic Strike
+	// is -10 per rank for one point of rage), energy in whole points
+	// (Ferocity: -1 per rank).
+	costPct := st.Mods.pct(OpCost, sp)
+	s.RageCost = math.Max(0, (sp.Cost.Rage+st.Mods.flat(OpCost, sp)/10)*costPct)
+	s.EnergyCost = math.Max(0, (sp.Cost.Energy+st.Mods.flat(OpCost, sp))*costPct)
+	if sp.Cost.Rage <= 0 {
+		s.RageCost = 0
+	}
+	if sp.Cost.Energy <= 0 {
+		s.EnergyCost = 0
+	}
 
 	// Power and modifiers. The client keeps direct and periodic amounts
 	// apart: SpellModOp 0 changes the direct part, op 22 the periodic one
 	// (Shadow Mastery carries both, each with its own spell mask).
-	power := st.SP[sc]
-	schoolPct := 1 + st.Mods.SchoolDamagePct[sc]/100
+	power := st.SP[sc] + st.DamageTaken[sc]
+	if sp.SelfStack != nil {
+		power += st.Intellect * sp.SelfStack.SPFromIntPct / 100
+	}
+	schoolPct := 1 + st.schoolDamagePct(sc)/100
+	if pct, ok := st.Mods.BaseDamagePct[sp.BaseID]; ok && !sp.IsHeal {
+		schoolPct *= 1 + pct/100
+	}
 	if sp.IsHeal {
 		power = st.Healing * RankBonusShare(st.Level, sp.Levels)
 		schoolPct = 1 + st.Mods.HealingPct/100
@@ -332,12 +352,10 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 			s.HitChance = math.Max(0, 1-(miss+tbl.Dodge+tbl.Parry)/100)
 			s.CritPct = tbl.Crit + st.Mods.flat(OpCrit, sp)
 		}
-		if s.CritPct < 0 {
-			s.CritPct = 0
-		}
+		s.CritPct = math.Min(100, math.Max(0, s.CritPct))
 		// An off-hand strike needs a weapon there (a shield or nothing: no hit).
 		if sp.Direct != nil && !(sp.OffHand && st.OffHand.Speed <= 0) {
-			base := st.Mods.points(sp.Direct.avgBase(st.Level, sp.Levels), sp.Direct, sp)
+			base := st.Mods.points(sp.Direct.avgBase(st.Level, sp.Levels)+comboBase(sp, sp.Direct), sp.Direct, sp)
 			wep := 0.0
 			if sp.WeaponPct > 0 {
 				wep = WeaponHitAvg(st, sp) * (sp.WeaponPct / 100)
@@ -353,7 +371,15 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 			if sp.School == Physical {
 				armor = ArmorMultiplierTarget(st.Level, tgt, st.ArmorPen)
 			}
-			s.DirectAvg = (wep + base + sp.APCoeff*ap + st.Mods.flat(OpDamage, sp)) * armor * directPct
+			// A weapon strike of a magic school carries a spell power
+			// coefficient in the client (Holy Strike: 0.429). Physical
+			// strikes keep the column's default of 1 without using it.
+			bonus := 0.0
+			if sp.School != Physical {
+				taken := st.DamageTaken[sc]
+				bonus = sp.Direct.Coeff*(power-taken) + taken
+			}
+			s.DirectAvg = (wep + base + sp.APCoeff*ap + bonus + st.Mods.flat(OpDamage, sp)) * armor * directPct
 			s.DirectLeech = sp.Direct.Leech
 			// On-next-swing abilities (Heroic Strike, Cleave) fire on MH swing cadence instead of GCD,
 			// replacing the white MH hit without double-counting the auto-attack weapon damage.
@@ -379,7 +405,7 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 			if s.PeriodSec > 0 {
 				s.Ticks = s.DurationSec / s.PeriodSec
 			}
-			base := st.Mods.points(sp.Periodic.avgBase(st.Level, sp.Levels), sp.Periodic, sp)
+			base := st.Mods.points(sp.Periodic.avgBase(st.Level, sp.Levels)+comboBase(sp, sp.Periodic), sp.Periodic, sp)
 			ap := EffectiveAP(st)
 			if sp.IsRanged {
 				ap = st.RangedAttackPower
@@ -395,10 +421,7 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 		return s
 	}
 
-	s.CritPct = st.Crit[sc] + st.Mods.flat(OpCrit, sp)
-	if s.CritPct < 0 {
-		s.CritPct = 0
-	}
+	s.CritPct = math.Min(100, math.Max(0, st.Crit[sc]+st.Mods.flat(OpCrit, sp)))
 	s.HitChance = 1.0
 	resistMult := 1.0
 	if !sp.IsHeal {
@@ -562,4 +585,13 @@ func ResolveCastIn(sp *Spell, st *State, tgt Target, ctx *Context, rng *rand.Ran
 		r.Leech = direct*s.DirectLeech + periodic*s.TickLeech
 	}
 	return r
+}
+
+// comboBase is what a finishing move gains from its combo points: the model
+// spends finishers at five points.
+func comboBase(sp *Spell, e *Effect) float64 {
+	if !sp.Cost.ComboPoints {
+		return 0
+	}
+	return e.PerPoint * MaxComboPoints
 }

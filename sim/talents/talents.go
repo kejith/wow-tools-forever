@@ -16,6 +16,7 @@ package talents
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"sync"
 
@@ -26,45 +27,46 @@ import (
 
 // Aura numbers of the client the decoder knows.
 const (
-	auraModThreat          = 10
-	auraModDamageDone      = 13
-	auraModResistance      = 22
-	auraModStat            = 29
-	auraModSkill           = 30
-	auraModMoveSpeed       = 31
-	auraModHealth          = 34
-	auraModPower           = 35
-	auraProcTriggerSpell   = 42
-	auraModParry           = 47
-	auraModDodge           = 49
-	auraModBlock           = 51
-	auraModCrit            = 52
-	auraModHit             = 54
-	auraModSpellHit        = 55
-	auraModSpellCrit       = 57
-	auraModCastSpeed       = 65
-	auraModSpellCritSchool = 71
-	auraModCostSchoolPct   = 72
-	auraModDamagePctDone   = 79
-	auraModPowerRegen      = 85
-	auraModDamagePctTaken  = 87
-	auraModAttackPower     = 99
-	auraAddFlatModifier    = 107
-	auraAddPctModifier     = 108
-	auraModSpellPen        = 123
-	auraModRangedAP        = 124
-	auraModManaRegenCast   = 134
-	auraModHealingDone     = 135
-	auraModTotalStatPct    = 137
-	auraModHealthRegen     = 161
-	auraSpellDamageOfStat  = 174
-	auraSpellHealingOfStat = 175
-	auraModRating          = 189
-	auraModBlockValue      = 274
-	auraModCritAll         = 290
-	auraModMeleeRangedHste = 342
-	auraModAPOfStat        = 598
-	auraModBonusArmor      = 674
+	auraModThreat           = 10
+	auraModDamageDone       = 13
+	auraModResistance       = 22
+	auraModStat             = 29
+	auraModSkill            = 30
+	auraModMoveSpeed        = 31
+	auraModHealth           = 34
+	auraModPower            = 35
+	auraProcTriggerSpell    = 42
+	auraModParry            = 47
+	auraModDodge            = 49
+	auraModBlock            = 51
+	auraModCrit             = 52
+	auraModHit              = 54
+	auraModSpellHit         = 55
+	auraModSpellCrit        = 57
+	auraModCastSpeed        = 65
+	auraModSpellCritSchool  = 71
+	auraModCostSchoolPct    = 72
+	auraModDamagePctDone    = 79
+	auraModPowerRegen       = 85
+	auraModDamagePctTaken   = 87
+	auraModAttackPower      = 99
+	auraAddFlatModifier     = 107
+	auraAddPctModifier      = 108
+	auraModOffhandDamagePct = 122
+	auraModSpellPen         = 123
+	auraModRangedAP         = 124
+	auraModManaRegenCast    = 134
+	auraModHealingDone      = 135
+	auraModTotalStatPct     = 137
+	auraModHealthRegen      = 161
+	auraSpellDamageOfStat   = 174
+	auraSpellHealingOfStat  = 175
+	auraModRating           = 189
+	auraModBlockValue       = 274
+	auraModCritAll          = 290
+	auraModMeleeRangedHste  = 342
+	auraModAPOfStat         = 598
+	auraModBonusArmor       = 674
 )
 
 // What the model does with a talent or a spell.
@@ -122,9 +124,13 @@ type override struct {
 	DamagePct     float64            `json:"damagePct"`
 	StatDelta     map[string]float64 `json:"statDelta"`
 	Generic       bool               `json:"generic"` // also decode the spell's auras
-	Reason        string             `json:"reason"`  // kind "ignore": why
-	Unverified    bool               `json:"unverified"`
-	Source        string             `json:"source"`
+	// Kind "mask_damage_pct": the spells of this class mask (word 0) deal
+	// value * Scale percent more direct damage.
+	Mask       []uint32 `json:"mask"`
+	Scale      float64  `json:"scale"`
+	Reason     string   `json:"reason"` // kind "ignore": why
+	Unverified bool     `json:"unverified"`
+	Source     string   `json:"source"`
 }
 
 type overridesFile struct {
@@ -179,11 +185,29 @@ func Decode(cat *catalog.Catalog, ranks map[int]int) (engine.Mods, []Info, error
 		if hasRule {
 			applyRule(cat, &mods, &info, o)
 		}
-		if !hasRule || o.Generic {
+		switch {
+		case !hasRule && cat.TimedAbility(id):
+			// The talent is an ability the player uses for a while (Death
+			// Wish, Bestial Wrath, Presence of Mind, Ice Barrier): its auras
+			// last for its duration, not all the time, and some sit on the
+			// pet. A class module that models it registers it as a cooldown.
+			info.set(StatusUnmodeled, "active")
+		case !hasRule || o.Generic:
+			weapons := cat.WeaponMask(id)
 			for _, a := range cat.Auras[id] {
 				v, exact := cat.TalentValue(id, a.Index, rank, a.BP)
 				if !exact {
 					info.Exact = false
+				}
+				if a.Aura == auraModDamagePctDone && weapons != 0 {
+					// The talent needs a kind of weapon (Two-Handed Weapon
+					// Specialization): the engine counts it while the main
+					// hand is one, so it follows a weapon swap.
+					mods.WeaponDamage = append(mods.WeaponDamage, engine.WeaponDamageMod{
+						SubclassMask: weapons, SchoolMask: uint32(a.Misc0), Pct: v,
+					})
+					info.set(StatusUsed, "weapon")
+					continue
 				}
 				decodeAura(&mods, &info, a, v)
 			}
@@ -228,6 +252,9 @@ func decodeAura(mods *engine.Mods, info *Info, a catalog.Aura, v float64) {
 	case auraModManaRegenCast:
 		mods.CastingRegenPct += v
 		info.set(StatusUsed, "regen")
+	case auraModOffhandDamagePct:
+		mods.OffHandDamagePct += v
+		info.set(StatusUsed, "offhand")
 	case auraModTotalStatPct:
 		// MiscValue_1 is the attribute mask: bit 2 stamina, 3 intellect, 4 spirit.
 		if a.Misc1&(1<<2) != 0 {
@@ -360,6 +387,71 @@ func applyRule(cat *catalog.Catalog, mods *engine.Mods, info *Info, o override) 
 	case "life_tap_pct":
 		mods.LifeTapPct += v
 		info.set(StatusUsed, "rule")
+	case "mask_damage_pct":
+		// A share of the rule's value as direct damage of the spells in a
+		// class mask (Lightning Overload: a second bolt for half the damage
+		// at the talent's chance).
+		scale := o.Scale
+		if scale == 0 {
+			scale = 1
+		}
+		m := engine.SpellMod{Op: engine.OpDamage, Pct: true, Value: v * scale}
+		copy(m.Mask[:], o.Mask)
+		mods.SpellMods = append(mods.SpellMods, m)
+		info.Mods = append(info.Mods, m)
+	case "maelstrom_weapon":
+		// v is the rate (effect 1); effect 4 the damage per charge, effect 2
+		// the charges. The shaman module adds the Lightning Bolt it casts.
+		value := func(index int, fallback float64) float64 {
+			bp := fallback
+			for _, a := range cat.Auras[info.SpellID] {
+				if a.Index == index {
+					bp = a.BP
+				}
+			}
+			x, _ := cat.TalentValue(info.SpellID, index, info.Rank, bp)
+			return x
+		}
+		stacks := int(value(2, 5))
+		if stacks <= 0 {
+			stacks = 5
+		}
+		mods.Maelstrom = &engine.MaelstromWeapon{PPM: v, PctPerStack: value(4, 3*float64(info.Rank)), Stacks: stacks}
+		info.set(StatusUsed, "rule")
+	case "tick_growth":
+		// Every tick of a channel deals v percent more than the one before
+		// (Improved Mind Flay), over o.Max ticks: the average tick gains
+		// the mean of that growth.
+		ticks := o.Max
+		if ticks <= 0 {
+			ticks = 3
+		}
+		sum, tick := 0.0, 1.0
+		for i := 0; i < ticks; i++ {
+			sum += tick
+			tick *= 1 + v/100
+		}
+		if mods.BaseDamagePct == nil {
+			mods.BaseDamagePct = map[int]float64{}
+		}
+		info.Bases = bases(o.AffectsBases)
+		for base := range info.Bases {
+			mods.BaseDamagePct[base] += (sum/float64(ticks) - 1) * 100
+		}
+	case "combo_crit_point":
+		// A critical strike of an ability that awards a combo point awards
+		// a second one, at this chance (Seal Fate, Blood Frenzy).
+		mods.ComboCritPointPct += v
+		info.set(StatusUsed, "rule")
+	case "finisher_point":
+		// A finishing move awards a combo point at this chance (Ruthlessness).
+		mods.FinisherPointPct += v
+		info.set(StatusUsed, "rule")
+	case "finisher_energy":
+		// A finishing move returns o.Max energy at this chance per combo
+		// point (Relentless Strikes: 25 energy, 4% to 20% per point).
+		mods.FinisherEnergy += float64(o.Max) * math.Min(1, v*engine.MaxComboPoints/100)
+		info.set(StatusUsed, "rule")
 	case "dot_crit":
 		schools(func(s engine.School) { mods.DotCritSchools |= 1 << uint(s) })
 		info.set(StatusUsed, "rule")
@@ -397,10 +489,17 @@ func applyRule(cat *catalog.Catalog, mods *engine.Mods, info *Info, o override) 
 		if dur <= 0 {
 			dur = 15
 		}
-		mods.StackProcs = append(mods.StackProcs, engine.StackProc{
+		proc := engine.StackProc{
 			ChancePct: v, PctPerStack: pctPerStack, MaxStacks: maxStacks, DurationSec: dur, SchoolMask: mask,
-		})
-		info.set(StatusUsed, "rule")
+		}
+		if len(o.AffectsBases) > 0 {
+			// Only these spells add a stack (Improved Scorch: Scorch).
+			proc.TriggerBases = bases(o.AffectsBases)
+			info.Bases = proc.TriggerBases
+		} else {
+			info.set(StatusUsed, "rule")
+		}
+		mods.StackProcs = append(mods.StackProcs, proc)
 	case "crit_debuff":
 		var mask uint32
 		schools(func(s engine.School) { mask |= 1 << uint(s) })
@@ -498,6 +597,7 @@ func applyRule(cat *catalog.Catalog, mods *engine.Mods, info *Info, o override) 
 			ICDSec:        o.ICDSec,
 			DurationSec:   o.DurationSec,
 			Swings:        o.Swings,
+			MaxStacks:     o.Max,
 			SchoolMask:    mask,
 			CostRefundPct: o.CostRefundPct,
 			DamagePct:     o.DamagePct,

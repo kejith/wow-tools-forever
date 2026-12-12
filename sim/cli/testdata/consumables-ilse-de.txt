@@ -155,21 +155,23 @@ Ilse-Grabeshauch  |  Stufe 28  |  AH-Scan 2026-11-21
   Oil of Olaf                          +50 Rüstung                                 +0.0 HPS      0s 88c    
 
 === Verbrauchsgüter für einen Kampf von 60 s: Schaden ===
-64.6 DPS ohne, 80.8 DPS mit dem besten Set (+16.2, +25.1 %), zu kaufen: 23s 15c
-  1. Geringes Arkanelixier                Elixiere                +5.1 DPS      8s 49c  1 in den Taschen
+63.6 DPS ohne, 80.1 DPS mit dem besten Set (+16.5, +25.9 %), zu kaufen: 24s 14c
+  1. Geringes Arkanelixier                Elixiere                +5.2 DPS      8s 49c  1 in den Taschen
   2. Salziger Meeresfrüchteeintopf        Buff-Essen              +4.8 DPS     10s 97c  
-  3. Schwaches Zauberöl                   Waffenöl                +2.7 DPS      2s 99c  
-  4. Trank des Zauberschlags              Tränke im Kampf         +2.7 DPS      8s 00c  
+  3. Schwaches Zauberöl                   Waffenöl                +2.8 DPS      2s 99c  
+  4. Trank des Zauberschlags              Tränke im Kampf         +2.8 DPS      8s 00c  
   5. Rolle der Intelligenz II             Rollen                  +0.4 DPS      1s 19c  
-  6. Elixier der geringen Intelligenz     Elixiere                +0.3 DPS      4s 00c  5 in den Taschen
-  7. Elixier der geringen Willenskraft    Elixiere                +0.1 DPS      5s 45c  1 in den Taschen
+  6. Elixier der geringen Intelligenz     Elixiere                +0.2 DPS      4s 00c  5 in den Taschen
+  7. Geringes Magierblutelixier           Elixiere                +0.1 DPS      7s 93c  1 in den Taschen
+  8. Elixier der geringen Willenskraft    Elixiere                +0.1 DPS      5s 45c  1 in den Taschen
+  9. Rolle der Willenskraft II            Rollen                  +0.1 DPS      0s 99c  
 
 -- Elixiere: Elixiere für verschiedene Werte wirken zusammen: Kampf- und Wächterelixiere kennt das Spiel hier nicht. (Ob sich zwei Elixiere für denselben Wert addieren, ist für Forever nicht bestätigt. Das Set nimmt eins pro Wert.)
- *Geringes Arkanelixier                +15 Zaubermacht                             +5.1 DPS      8s 49c  1 in den Taschen  
+ *Geringes Arkanelixier                +15 Zaubermacht                             +5.2 DPS      8s 49c  1 in den Taschen  
   Geringes Arkanelixier                +14 Zaubermacht                             +4.8 DPS           –    nicht im AH
   Schwaches Arkanelixier               +5 Zaubermacht                              +1.7 DPS      1s 90c    stattdessen: Geringes Arkanelixier
  *Elixier der geringen Intelligenz     +6 Intelligenz                              +0.3 DPS      4s 00c  5 in den Taschen  
-  Geringes Magierblutelixier           +6 Mana pro 5 Sek.                          +0.1 DPS      7s 93c  1 in den Taschen  
+ *Geringes Magierblutelixier           +6 Mana pro 5 Sek.                          +0.1 DPS      7s 93c  1 in den Taschen  
  *Elixier der geringen Willenskraft    +6 Willenskraft                             +0.1 DPS      5s 45c  1 in den Taschen  
    … und 20 weitere
 
@@ -182,27 +184,27 @@ Ilse-Grabeshauch  |  Stufe 28  |  AH-Scan 2026-11-21
    … und 66 weitere
 
 -- Waffenöl: Eine vorübergehende Verzauberung pro Waffe. Zauberstein und Feuerstein des Hexenmeisters belegen laut ihren Texten denselben Platz.
- *Schwaches Zauberöl                   +8 Zaubermacht, +8 Heilung                  +2.7 DPS      2s 99c    
+ *Schwaches Zauberöl                   +8 Zaubermacht, +8 Heilung                  +2.8 DPS      2s 99c    
   Schwaches Manaöl                     +5 Mana pro 5 Sek., +10 Heilung             +0.1 DPS      5s 00c  3 in den Taschen  stattdessen: Schwaches Zauberöl
 
 -- Rollen: Eine Rolle pro Wert. (Im ursprünglichen Spiel kam eine Rolle nicht zum Klassenbuff desselben Werts dazu (Arkane Intelligenz, Göttlicher Willen, Machtwort: Seelenstärke). Für Forever nicht geprüft: Das Set zählt die Rolle voll.)
  *Rolle der Intelligenz II             +8 Intelligenz                              +0.3 DPS      1s 19c    
   Rolle der Intelligenz                +4 Intelligenz                              +0.2 DPS      0s 88c    stattdessen: Rolle der Intelligenz II
-  Rolle der Willenskraft II            +7 Willenskraft                             +0.1 DPS      0s 99c    
-  Rolle der Willenskraft               +3 Willenskraft                             +0.0 DPS      0s 34c    
+ *Rolle der Willenskraft II            +7 Willenskraft                             +0.1 DPS      0s 99c    
+  Rolle der Willenskraft               +3 Willenskraft                             +0.0 DPS      0s 34c    stattdessen: Rolle der Willenskraft II
   Rolle des Schutzes                   +60 Rüstung                                 +0.0 DPS      0s 52c    
    … und 7 weitere
 
 -- Tränke im Kampf: Alle Tränke teilen sich eine Abklingzeit von 2 Minuten. Der Gewinn ist das, was der Trank gibt, über den Kampf verteilt: sein Mana oder seine Gesundheit, oder sein Buff für die Sekunden, die er hält.
- *Trank des Zauberschlags              +16 Zaubermacht                             +2.7 DPS      8s 00c    
+ *Trank des Zauberschlags              +16 Zaubermacht                             +2.8 DPS      8s 00c    
   Geringer Trank des Zauberschlags     +11 Zaubermacht                             +1.9 DPS      3s 89c    stattdessen: Trank des Zauberschlags
   Schwacher Trank des Zauberschlags    +7 Zaubermacht                              +1.2 DPS      1s 45c    stattdessen: Trank des Zauberschlags
-  Manatrank                            stellt 455–585 Mana wieder her              +0.6 DPS      1s 76c  7 in den Taschen  stattdessen: Trank des Zauberschlags
-  Geringer Manatrank                   stellt 280–360 Mana wieder her              +0.5 DPS      0s 36c  1 in den Taschen  stattdessen: Trank des Zauberschlags
+  Manatrank                            stellt 455–585 Mana wieder her              +0.5 DPS      1s 76c  7 in den Taschen  stattdessen: Trank des Zauberschlags
+  Geringer Manatrank                   stellt 280–360 Mana wieder her              +0.4 DPS      0s 36c  1 in den Taschen  stattdessen: Trank des Zauberschlags
    … und 18 weitere
 
 -- Runen und Wurzeln: Runen und die Wurzeln aus dem Teufelswald teilen sich eine eigene Abklingzeit von 2 Minuten, neben den Tränken.
-  Dunkelrune                           stellt 900–1500 Mana wieder her, kostet     +0.6 DPS      2g 02s    kostet mehr als die Hälfte deiner Gesundheit
+  Dunkelrune                           stellt 900–1500 Mana wieder her, kostet     +0.5 DPS      2g 02s    kostet mehr als die Hälfte deiner Gesundheit
 
 -- Andere Buffs: Die Buffs aus den Verwüsteten Landen teilen sich eine Abklingzeit von einer Stunde, und es wirkt immer nur ein Zanza-Trank. (Bei den anderen sagt nichts, was sie ausschließen: Das Set zählt jeden davon obendrauf.)
   Elixier der verschmolzenen Reue      +1 Alle Attribute                           +0.1 DPS           –    nicht im AH

@@ -52,14 +52,22 @@ func TestSlotOfRelicsAndOffhand(t *testing.T) {
 }
 
 func TestDualWieldAndSlotLabels(t *testing.T) {
-	if !canDualWield("ROGUE", 10, "combat", nil) || canDualWield("ROGUE", 9, "combat", nil) {
+	if !canDualWield("ROGUE", 10, nil) || canDualWield("ROGUE", 9, nil) {
 		t.Error("rogue dual-wield threshold should be level 10")
 	}
-	if !canDualWield("WARRIOR", 20, "fury", nil) || canDualWield("MAGE", 60, "frost", nil) {
-		t.Error("warrior dual-wield or mage check failed")
+	if !canDualWield("WARRIOR", 20, nil) || !canDualWield("HUNTER", 20, nil) || canDualWield("MAGE", 60, nil) {
+		t.Error("warrior or hunter dual-wield or mage check failed")
 	}
-	if !canDualWield("SHAMAN", 40, "enhancement", nil) || canDualWield("SHAMAN", 40, "elemental", nil) {
-		t.Error("shaman dual-wield should require enhancement")
+	// Forever has no Dual Wield for shamans: the Enhancement tree lacks the
+	// talent, and the client's skill row is a Season of Discovery rune.
+	if canDualWield("SHAMAN", 60, nil) {
+		t.Error("a shaman must not be offered an off-hand weapon")
+	}
+	// A snapshot taken with two weapons in hand outranks the class rule.
+	held := sv.NewTable()
+	held.Set("dualWield", true)
+	if !canDualWield("SHAMAN", 60, held) {
+		t.Error("a snapshot that reports dual wielding must be honoured")
 	}
 	if got := SlotLabelFor(18, "DRUID"); got != "Relic" {
 		t.Errorf("druid slot 18 = %q, want Relic", got)

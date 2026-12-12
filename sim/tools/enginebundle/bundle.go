@@ -24,7 +24,7 @@ import (
 var Tables = []string{"SpellClassOptions", "SpellMisc", "SpellEffect", "SpellCastTimes", "SpellDuration",
 	"SpellPower", "SpellLevels", "SpellCooldowns", "SkillLineAbility", "SpellName",
 	"TraitDefinition", "TraitDefinitionEffectPoints", "CurvePoint",
-	"ItemSet", "ItemSetSpell"}
+	"ItemSet", "ItemSetSpell", "SpellEquippedItems"}
 
 // ReferenceLocale is sim/catalog.ReferenceLocale: the rank chains are grouped by the English spell names.
 const ReferenceLocale = "enUS"
@@ -587,6 +587,7 @@ const (
 	normSpeedOneHand = 2.4
 	normSpeedDagger  = 1.7
 	daggerSubclass   = 15 // ItemSubclassWeapon
+	weaponClass      = 2  // ItemClass
 )
 
 // WeaponOf reads a weapon off an item record (an equipped item of the snapshot or an item of the export):
@@ -621,6 +622,12 @@ func WeaponOf(rec *sv.Table) engine.Weapon {
 		dps = (lo + hi) / 2 / spd
 	}
 	w := engine.Weapon{DPS: dps, Speed: spd, Min: lo, Max: hi}
+	// The kind of weapon, for abilities and talents that ask for one.
+	if class, ok := rec.Num("classID"); ok && int(class) == weaponClass {
+		if sub, ok := rec.Num("subclassID"); ok && sub >= 0 {
+			w.Kind = int(sub) + 1
+		}
+	}
 	switch loc {
 	case "INVTYPE_2HWEAPON":
 		w.NormSpeed = normSpeedTwoHand

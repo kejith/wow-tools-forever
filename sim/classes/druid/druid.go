@@ -50,6 +50,11 @@ func prepare(cat *catalog.Catalog) {
 			}
 		}
 	}
+	// A finishing move's numbers at its combo points come from the client
+	// (SpellEffect.EffectPointsPerResource; the engine spends finishers at
+	// five points). The share of the attack power is Classic's rule, which
+	// the client's tables do not hold: 24% over the whole Rip, 3% per point
+	// for Ferocious Bite. Unverified for Forever.
 	for _, id := range cat.Chains[Rip] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
@@ -68,12 +73,6 @@ func prepare(cat *catalog.Catalog) {
 			sp.IsPhysical = true
 			sp.Cost.ComboPoints = true
 			sp.APCoeff = 0.15
-			if sp.Direct != nil {
-				d := *sp.Direct
-				d.BP *= 4.5
-				d.PerLevel *= 4.5
-				sp.Direct = &d
-			}
 			if sp.GCDMs == 0 {
 				sp.GCDMs = 1000
 			}
@@ -122,7 +121,9 @@ func ChoicesForSpec(spec string, cat *catalog.Catalog, known map[int]bool, level
 			}
 		}
 		if sp := best(FerociousBite); sp != nil && sp.Direct != nil {
-			c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp, CycleSec: 12})
+			// As often as the combo points allow (engine/combo.go); the
+			// cycle only bounds it.
+			c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp, CycleSec: 4})
 		}
 		for _, base := range []int{Shred, Claw} {
 			if sp := best(base); sp != nil && sp.Direct != nil {

@@ -155,11 +155,11 @@ Ilse-Grabeshauch  |  level 28  |  AH scan 2026-11-21
   Oil of Olaf                          +50 Armor                                   +0.0 HPS      0s 88c    
 
 === Consumables for a fight of 120 s: Damage ===
-48.6 DPS without, 62.7 DPS with the best set (+14.1, +29.0 %), to buy: 19s 94c
+48.2 DPS without, 62.5 DPS with the best set (+14.3, +29.7 %), to buy: 19s 94c
   1. Geringes Arkanelixier                Elixirs                 +3.0 DPS      8s 49c  1 in bags
   2. Salziger Meeresfrüchteeintopf        Buff food               +2.8 DPS     10s 97c  
-  3. Manatrank                            Potions in the fight    +2.7 DPS      1s 76c  7 in bags
-  4. Schwaches Zauberöl                   Weapon oil              +1.7 DPS      2s 99c  
+  3. Manatrank                            Potions in the fight    +2.8 DPS      1s 76c  7 in bags
+  4. Schwaches Zauberöl                   Weapon oil              +1.8 DPS      2s 99c  
   5. Geringes Magierblutelixier           Elixirs                 +0.9 DPS      7s 93c  1 in bags
   6. Rolle der Intelligenz II             Scrolls                 +0.9 DPS      1s 19c  
   7. Geringes Trollblutelixier            Elixirs                 +0.8 DPS      3s 80c  
@@ -198,7 +198,7 @@ Ilse-Grabeshauch  |  level 28  |  AH scan 2026-11-21
    … and 7 more
 
 -- Potions in the fight: All potions share one cooldown of 2 minutes. The gain is what the potion gives spread over the fight: its mana or health, or its buff for the seconds it lasts.
- *Manatrank                            restores 455–585 mana                       +2.3 DPS      1s 76c  7 in bags  
+ *Manatrank                            restores 455–585 mana                       +2.2 DPS      1s 76c  7 in bags  
   Geringer Manatrank                   restores 280–360 mana                       +1.4 DPS      0s 36c  1 in bags  instead: Manatrank
   Trank des Zauberschlags              +16 Spell power                             +0.8 DPS      8s 00c    instead: Manatrank
   Schwacher Manatrank                  restores 140–180 mana                       +0.7 DPS      0s 14c    instead: Manatrank
@@ -206,7 +206,7 @@ Ilse-Grabeshauch  |  level 28  |  AH scan 2026-11-21
    … and 18 more
 
 -- Runes and roots: Runes and the roots from Felwood share a cooldown of 2 minutes of their own, next to the potions.
-  Dunkelrune                           restores 900–1500 mana, costs about 800     +4.3 DPS      2g 02s    costs more than half your health
+  Dunkelrune                           restores 900–1500 mana, costs about 800     +4.2 DPS      2g 02s    costs more than half your health
 
 -- Other buffs: The buffs from the Blasted Lands share a cooldown of an hour, and one Zanza potion works at a time. (For the others nothing says what they exclude: the set counts each of them on top.)
   Elixier der verschmolzenen Reue      +1 All attributes                           +0.1 DPS           –    not in the AH

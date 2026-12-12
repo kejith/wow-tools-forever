@@ -25,6 +25,10 @@ type classHandler struct {
 	areaSpells    func(cat *catalog.Catalog, known map[int]bool, level int) []*engine.Spell
 	selfBuffs     func(cat *catalog.Catalog, known map[int]bool, level int, st *engine.State, talentMods *engine.Mods, support map[int]string)
 	cooldowns     []engine.OnUseEffect
+	// executeShare is the share of a fight in which the class's execute
+	// ability is usable when the fight does not say (the target below 20%
+	// health: a fifth of the fight).
+	executeShare float64
 }
 
 var classRegistry = map[string]classHandler{
@@ -37,7 +41,7 @@ var classRegistry = map[string]classHandler{
 			hp5, armor := warlock.ArmorRegen(cat, known, level)
 			st.HP5 += hp5
 			if armor != nil && hp5 > 0 {
-				support[armor.ID] = "buff"
+				support[armor.ID] = "hpregen"
 			}
 			if tap := cat.BestRank(warlock.LifeTap, known, level); tap != nil && st.LifeTap.ManaPerCast > 0 {
 				support[tap.ID] = "regen"
@@ -56,6 +60,11 @@ var classRegistry = map[string]classHandler{
 		choices:     func(_ string, cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices { return priest.Choices(cat, known, level, enemies) },
 		healSources: priest.HealSources,
 		areaSpells:  priest.AreaSpells,
+		cooldowns: []engine.OnUseEffect{
+			// The talent's spell: +20% spell damage (aura 79, all magic
+			// schools) for 15 s, 3 min cooldown; cast on oneself.
+			{Name: "Power Infusion", SpellID: 10060, CooldownSec: 180, DurationSec: 15, DamagePct: 20},
+		},
 	},
 	"MAGE": {
 		prepare:    mage.Prepare,
@@ -104,6 +113,14 @@ var classRegistry = map[string]classHandler{
 			// The talent's spell text: attack speed +30% for 25 s, 3 min cooldown.
 			{Name: "Rage of the Farseer", SpellID: shaman.RageOfTheFarseer, CooldownSec: 180, DurationSec: 25,
 				StatDelta: map[string]float64{"meleeHaste": 30}},
+			// The talent's spell: for 15 s Lightning Bolt casts 0.5 s faster
+			// (aura 107 on class mask 0x1) and Chain Lightning has no
+			// cooldown (aura 108, -100%, class mask 0x2); 2 min cooldown.
+			{Name: "Lightning Mastery", SpellID: shaman.LightningMastery, CooldownSec: 120, DurationSec: 15,
+				SpellMods: []engine.SpellMod{
+					{Op: engine.OpCastTime, Value: -500, Mask: [4]uint32{0x1}},
+					{Op: engine.OpCooldown, Pct: true, Value: -100, Mask: [4]uint32{0x2}},
+				}},
 		},
 	},
 	"PALADIN": {
@@ -124,9 +141,14 @@ var classRegistry = map[string]classHandler{
 				talentMods.Procs = append(talentMods.Procs, *seal)
 				support[sp.ID] = "buff"
 			}
+			if holy, seal := paladin.JudgementOfTheCrusader(cat, known, level); seal != nil && st.MainHand.Speed > 0 {
+				st.DamageTaken[engine.Holy] += holy
+				support[seal.ID] = "judged"
+			}
 		},
 		cooldowns: []engine.OnUseEffect{
-			{Name: "Avenging Wrath", SpellID: 407788, CooldownSec: 180, DurationSec: 20, DamagePct: 30},
+			// The client's spell: +20% damage (aura 79) for 20 s, 3 min cooldown.
+			{Name: "Avenging Wrath", SpellID: 407788, CooldownSec: 180, DurationSec: 20, DamagePct: 20},
 		},
 	},
 	"WARRIOR": {
@@ -137,18 +159,23 @@ var classRegistry = map[string]classHandler{
 		cooldowns: []engine.OnUseEffect{
 			{Name: "Death Wish", SpellID: 12328, CooldownSec: 180, DurationSec: 30, DamagePct: 20},
 		},
+		executeShare: 0.20,
 	},
 	"ROGUE": {
 		prepare:   rogue.Prepare,
 		rotations: func(_, _ string, cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action { return rogue.Rotations(cat, known, level) },
 		choices:   func(_ string, cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices { return rogue.Choices(cat, known, level, enemies) },
 		selfBuffs: func(cat *catalog.Catalog, known map[int]bool, level int, st *engine.State, talentMods *engine.Mods, support map[int]string) {
-			hastePct, snd := rogue.SliceAndDiceHaste(cat, known, level)
+			hastePct, pointsPS, energyPS, snd := rogue.SliceAndDiceUpkeep(cat, known, level, st)
 			if snd != nil && hastePct > 0 {
 				st.MeleeHastePct += hastePct
-				support[snd.ID] = "buff"
+				st.Mods.ComboUpkeepPointsPS += pointsPS
+				st.Mods.ComboUpkeepEnergyPS += energyPS
+				talentMods.ComboUpkeepPointsPS += pointsPS
+				talentMods.ComboUpkeepEnergyPS += energyPS
+				support[snd.ID] = "upkeep"
 			}
-			if poison := rogue.InstantPoisonProc(level); poison != nil {
+			if poison := rogue.InstantPoisonProc(cat, level, st); poison != nil {
 				st.Mods.Procs = append(st.Mods.Procs, *poison)
 				talentMods.Procs = append(talentMods.Procs, *poison)
 			}
@@ -163,6 +190,14 @@ var classRegistry = map[string]classHandler{
 		rotations:  func(_, _ string, cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action { return hunter.Rotations(cat, known, level) },
 		choices:    func(_ string, cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices { return hunter.Choices(cat, known, level, enemies) },
 		areaSpells: hunter.AreaSpells,
+		selfBuffs: func(cat *catalog.Catalog, known map[int]bool, level int, st *engine.State, _ *engine.Mods, support map[int]string) {
+			st.AutoShot = cat.Spells[hunter.AutoShot]
+			// The mark is on the target, so no character sheet shows it.
+			if rap, mark := hunter.HuntersMark(cat, known, level); mark != nil {
+				st.RangedAttackPower += rap
+				support[mark.ID] = "buff"
+			}
+		},
 		cooldowns: []engine.OnUseEffect{
 			{Name: "Rapid Fire", SpellID: 3045, CooldownSec: 300, DurationSec: 15, HastePct: 40},
 		},

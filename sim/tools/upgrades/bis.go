@@ -308,7 +308,7 @@ func ComputeBiS(wow, char string, prices *sv.Table, o BiSOptions) (*pyjson.Obj, 
 	// Start combat engine (same logic as Compute).
 	var eng *enginebundle.Engine
 	spec := enginebundle.ResolveSpec(c, o.Spec)
-	dw := canDualWield(classFile, profLevel, spec, ch.Tab("stats"))
+	dw := canDualWield(classFile, profLevel, ch.Tab("stats"))
 	physical := isPhysicalRoleForSpec(c, spec)
 	if o.Engine != "off" {
 		uOpts := Options{

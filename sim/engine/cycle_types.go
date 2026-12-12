@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"strconv"
 )
 
 type Action struct {
@@ -141,6 +142,8 @@ type Metrics struct {
 	ManaBudgetPS float64  `json:"manaBudgetPs"`         // pool over the fight + regeneration
 	SelfHealPS   float64  `json:"selfHealPs,omitempty"` // health per second from leech spells (feeds Life Tap)
 	selfHealEven float64  // the same with every maintenance spell cut alike when the mana is short (see Evaluate)
+	// Combo points per second the rotation makes and spends (energy users).
+	comboMade, comboSpent float64
 	// KillBuffPct is the share of the fight a buff from kills is up (Spirit
 	// Tap), by the kills the fight assumes.
 	KillBuffPct float64      `json:"killBuffPct,omitempty"`
@@ -188,3 +191,42 @@ const burnUseFraction = 0.6
 const BurnFloorPct = (1 - burnUseFraction) * 100
 
 const lifeTapGCDSec = 1.5
+
+// blendRows joins the rows of two phases of a fight, each weighted by its
+// share of the time; a row both phases have is one row.
+func blendRows(a []Row, wa float64, b []Row, wb float64) []Row {
+	out := make([]Row, 0, len(a)+len(b))
+	at := map[[2]string]int{}
+	add := func(rows []Row, w float64) {
+		for _, r := range rows {
+			key := [2]string{r.Label, r.Kind}
+			if r.SpellID != 0 {
+				key[0] = strconv.Itoa(r.SpellID)
+			}
+			r.Value *= w
+			r.SharePct *= w
+			r.PerMin *= w
+			r.Leech *= w
+			r.ManaGain *= w
+			r.HealthCost *= w
+			if i, ok := at[key]; ok {
+				out[i].Value += r.Value
+				out[i].SharePct += r.SharePct
+				out[i].PerMin += r.PerMin
+				out[i].Leech += r.Leech
+				out[i].ManaGain += r.ManaGain
+				out[i].HealthCost += r.HealthCost
+				continue
+			}
+			if r.Kind == "filler" && w == wb && len(a) > 0 {
+				// The execute ability stands in for the filler in its phase.
+				r.Kind = "execute"
+			}
+			at[key] = len(out)
+			out = append(out, r)
+		}
+	}
+	add(a, wa)
+	add(b, wb)
+	return out
+}

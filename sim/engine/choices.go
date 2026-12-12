@@ -31,6 +31,9 @@ func (c Choices) Rotations() [][]Action {
 		}
 		for _, rec := range recovers {
 			for _, s := range subsets {
+				if filler != nil && hasSpell(s, filler) {
+					continue // the filler is not also cast on a schedule (Scorch)
+				}
 				actions := sortedLike(c.Optional, s)
 				if filler != nil {
 					actions = append(actions, Action{Kind: "filler", Spell: filler})
@@ -43,6 +46,16 @@ func (c Choices) Rotations() [][]Action {
 		}
 	}
 	return out
+}
+
+// hasSpell reports whether one of the actions casts the spell.
+func hasSpell(actions []Action, sp *Spell) bool {
+	for _, a := range actions {
+		if a.Spell != nil && a.Spell.ID == sp.ID {
+			return true
+		}
+	}
+	return false
 }
 
 // sortedLike returns the subset in the order of the full list.

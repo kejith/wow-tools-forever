@@ -222,7 +222,9 @@ func TestOverridesFile(t *testing.T) {
 	kinds := map[string]bool{"life_tap_pct": true, "dot_crit": true, "healing_pct": true, "school_damage_pct": true,
 		"school_crit_bonus_pct": true, "crit_mana_refund": true,
 		"wand_pct": true, "dot_stack": true, "channel_dot_haste": true, "kill_proc": true, "cast_regen_proc": true,
-		"stack_proc": true, "crit_debuff": true, "instant_proc": true, "proc": true, "generic": true, "ignore": true}
+		"stack_proc": true, "crit_debuff": true, "instant_proc": true, "proc": true, "generic": true, "ignore": true,
+		"combo_crit_point": true, "finisher_point": true, "finisher_energy": true, "mask_damage_pct": true,
+		"maelstrom_weapon": true, "tick_growth": true}
 	for id, o := range over {
 		if o.Source == "" {
 			t.Errorf("%d (%s): no source", id, o.Name)
