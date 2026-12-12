@@ -102,8 +102,14 @@ func TestAuditRules(t *testing.T) {
 	almost("Moonkin Form, Arcane", druid.SchoolDamagePct[engine.Arcane], 10, 1e-9)
 	almost("Moonkin Form, Nature", druid.SchoolDamagePct[engine.Nature], 10, 1e-9)
 
-	_, priest, _ := decodeReal(t, "PRIEST", map[int]int{1225139: 2})
-	r := 1.35
+	// The growth per tick is the build's own number: 10/20% up to build
+	// 71037, 18/35% from 71346 on.
+	priestCat, priest, _ := decodeReal(t, "PRIEST", map[int]int{1225139: 2})
+	growth, exact := priestCat.TalentValue(1225139, 0, 2, 0)
+	if !exact || (growth != 20 && growth != 35) {
+		t.Errorf("Improved Mind Flay growth at rank 2 = %g (exact %v), want 20 or 35", growth, exact)
+	}
+	r := 1 + growth/100
 	almost("Improved Mind Flay", priest.BaseDamagePct[15407], ((1+r+r*r)/3-1)*100, 1e-9)
 }
 
