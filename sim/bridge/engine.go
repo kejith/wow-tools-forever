@@ -49,3 +49,9 @@ func damageCmd(a *Args) (*pyjson.Obj, error) {
 func combatlogCmd(a *Args) (*pyjson.Obj, error) {
 	return combatlog.Compute(a.Wow, a.Char, a.File, combatlog.Gap, true)
 }
+
+// combatcoachCmd is the fight coach of the combat log page: for the whole newest log (or --file) and for each
+// of its fights, what the character could do better, ranked by what it costs.
+func combatcoachCmd(a *Args) (*pyjson.Obj, error) {
+	return combatlog.CoachCompute(a.Wow, a.Char, a.File, combatlog.Gap, true)
+}

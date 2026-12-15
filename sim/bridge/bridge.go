@@ -20,12 +20,13 @@ type handler func(a *Args) (*pyjson.Obj, error)
 
 // handlers maps a bridge command to its Go implementation.
 var handlers = map[string]handler{
-	"status":    status,
-	"character": character,
-	"rotations": rotationsCmd,
-	"healing":   healingCmd,
-	"damage":    damageCmd,
-	"combatlog": combatlogCmd,
+	"status":      status,
+	"character":   character,
+	"rotations":   rotationsCmd,
+	"healing":     healingCmd,
+	"damage":      damageCmd,
+	"combatlog":   combatlogCmd,
+	"combatcoach": combatcoachCmd,
 }
 
 // register adds a command; the files of the ported scripts call it from init, so that ports done side by

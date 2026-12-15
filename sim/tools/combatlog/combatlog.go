@@ -48,6 +48,13 @@ func snapshotOf(wow, name string) (*sv.Table, error) {
 // modelNumbers is combatlog.model_numbers: what the combat model says one cast of each known spell rank
 // does, at the spell power given (the log's, which moves with the buffs) instead of the snapshot's.
 func modelNumbers(wow, name string, spellPower int64) (map[int64]run.SpellNumbers, error) {
+	_, numbers, err := modelEngine(wow, name, spellPower)
+	return numbers, err
+}
+
+// modelEngine starts the combat engine on the character's snapshot at the log's spell power and returns it
+// with the per-rank numbers; the fight coach asks the same engine for the rotation plan.
+func modelEngine(wow, name string, spellPower int64) (*enginebundle.Engine, map[int64]run.SpellNumbers, error) {
 	atPower := func(c *sv.Table) {
 		schools := c.Tab("character").Tab("stats").Tab("spellDamage")
 		if spellPower == 0 || schools.Len() == 0 {
@@ -67,21 +74,21 @@ func modelNumbers(wow, name string, spellPower int64) (map[int64]run.SpellNumber
 	}
 	setup, err := rotations.Character(wow, name, 60, -1, -1, atPower)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	c := setup.C
 	eng, err := setup.Start(enginebundle.DefaultMetric(c.Tab("character").Str("classFile"), enginebundle.SpecOf(c)), 0, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if _, err := eng.Batch(nil, false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := map[int64]run.SpellNumbers{}
 	for _, n := range eng.Spells {
 		out[int64(n.SpellID)] = n
 	}
-	return out, nil
+	return eng, out, nil
 }
 
 type buffRow struct {
@@ -112,22 +119,22 @@ type auraKey struct {
 	dst   string
 }
 
-// Compute is combatlog.compute: the evaluation of a combat log as plain data. file is the log to read
-// (default: the newest of the game); model asks the combat engine for its numbers.
-func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, error) {
-	path := file
+// openLog reads the log (default: the newest of the game) and picks the character whose lines it keeps
+// (default: the one with the most).
+func openLog(wow, char, file string) (path string, log *logData, me *logChar, others []*logChar, err error) {
+	path = file
 	if path == "" {
 		if logs := FindLogs(wow); len(logs) > 0 {
 			path = logs[0]
 		}
 	}
 	if st, err := os.Stat(path); path == "" || err != nil || !st.Mode().IsRegular() {
-		return nil, errors.New(i18n.T("No combat log found. Type /combatlog in the game before the fight; " +
+		return "", nil, nil, nil, errors.New(i18n.T("No combat log found. Type /combatlog in the game before the fight; " +
 			"the game writes it to its Logs folder."))
 	}
-	log, err := collect(path)
+	log, err = collect(path)
 	if err != nil {
-		return nil, err
+		return "", nil, nil, nil, err
 	}
 	chars := log.chars.values()
 	sort.SliceStable(chars, func(i, j int) bool { return len(chars[i].events) > len(chars[j].events) })
@@ -141,9 +148,18 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 		chars = keep
 	}
 	if len(chars) == 0 {
-		return nil, errors.New(i18n.T("The combat log has no fights of this character."))
+		return "", nil, nil, nil, errors.New(i18n.T("The combat log has no fights of this character."))
 	}
-	me := chars[0]
+	return path, log, chars[0], chars[1:], nil
+}
+
+// Compute is combatlog.compute: the evaluation of a combat log as plain data. file is the log to read
+// (default: the newest of the game); model asks the combat engine for its numbers.
+func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, error) {
+	path, log, me, rest, err := openLog(wow, char, file)
+	if err != nil {
+		return nil, err
+	}
 	events := me.events
 	spans := fightsOf(events, gap)
 
@@ -514,7 +530,7 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 
 	modified, _ := game.Mtime(path)
 	others := []any{}
-	for _, c := range chars[1:] {
+	for _, c := range rest {
 		others = append(others, c.name)
 	}
 	var spellPower any
