@@ -16,7 +16,7 @@ import { renderPriceHistory } from './pages/pricehistory.js';
 Object.assign(pages, {
   connection: { title: mark('Connection'), render: renderConnection, accountWide: true },
   character: { title: mark('Character'), render: renderCharacter },
-  writs: { title: mark('Writs and crates'), render: renderWrits },
+  writs: { title: mark('Writs'), render: renderWrits },
   upgrades: { title: mark('Upgrades'), render: renderUpgrades },
   rotations: { title: mark('Rotations'), render: renderRotations },
   combatlog: { title: mark('Combat log'), render: renderCombatlog },

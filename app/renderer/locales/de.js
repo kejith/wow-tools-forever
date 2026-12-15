@@ -9,7 +9,6 @@ export default {
   'Shows data across all characters; the character selection does not change this page.': 'Zeigt Daten über alle Charaktere hinweg; die Charakterauswahl ändert diese Seite nicht.',
   'Character': 'Charakter',
   'Writs': 'Verfügungen',
-  'Writs and crates': 'Verfügungen & Kisten',
   'Upgrades': 'Upgrades',
   'AH upgrades': 'AH-Upgrades',
   'Professions': 'Berufe',
@@ -439,11 +438,7 @@ export default {
   'Worth getting': 'Lohnender zu holen',
   'more profit than your best': 'mehr Gewinn als dein bestes',
   'recipes read {ago}': 'Rezepte gelesen {ago}',
-  'The app does not know yet which recipes you know.': 'Welche Rezepte du kennst, weiß die App noch nicht.',
   'The addon in the game is {version}. On the “Connection” page choose “Update addon” first, then type <code>/reload</code> in the game.': 'Das Addon im Spiel ist {version}. Auf der Seite „Verbindung“ zuerst „Addon aktualisieren“ und im Spiel <code>/reload</code>.',
-  'Open the {profession} window once in the game (spellbook or the K key).': 'Im Spiel das {profession}-Fenster einmal öffnen (Zauberbuch oder Taste K).',
-  'Type <code>/reload</code>. The app then separates learned and missing recipes.': '<code>/reload</code> eingeben. Die App trennt dann gelernte und fehlende Rezepte.',
-  'Until then all recipes of the profession are listed below.': 'Bis dahin stehen unten alle Rezepte des Berufs.',
   'Reagents': 'Reagenzien',
   'Profit': 'Gewinn',
   'Trend': 'Verlauf',
@@ -941,7 +936,6 @@ export default {
   'Length of the fight called “Normal fight”: the same fight your gear is rated for on the upgrades page. The other fights have fixed lengths.': 'Länge des Kampfes „Normaler Kampf“: derselbe Kampf, für den die Upgrade-Seite deine Ausrüstung bewertet. Die anderen Kämpfe haben feste Längen.',
   'Playing the fights with every rotation you could cast …': 'Spiele die Kämpfe mit jeder Rotation, die du zaubern könntest …',
   'combat model {version}': 'Kampfmodell {version}',
-  'No spellbook in the export: every trainer rank up to your level is assumed. Update the WoW Tools Forever addon and type <code>/reload</code>, then the page knows your spells.': 'Kein Zauberbuch im Export: Es wird jeder Lehrerrang bis zu deiner Stufe angenommen. Aktualisiere das Addon WoW Tools Forever und gib <code>/reload</code> ein, dann kennt die Seite deine Zauber.',
 
   // pages/consumables.js
   'AH, {n} listed': 'AH, {n} angeboten',
@@ -1352,4 +1346,10 @@ export default {
   'show minimap button': 'Minimap-Button anzeigen',
   'show toast banner on notable drops': 'Toast-Banner bei besonderen Drops anzeigen',
   'use Dark Stone HUD theme': 'Dark-Stone-HUD-Design verwenden',
+  'Scenario': 'Szenario',
+  'No combat log to read yet. Type <code>/combatlog</code> in the game before a fight.': 'Noch kein Kampflog zum Lesen. Tippe vor einem Kampf <code>/combatlog</code> im Spiel.',
+  'Recipes not read yet: open the {profession} window in the game, then type <code>/reload</code>.': 'Rezepte noch nicht gelesen: Öffne im Spiel das Fenster {profession} und tippe dann <code>/reload</code>.',
+  'Spellbook not exported: every trainer rank is assumed. Update the addon and type <code>/reload</code>.': 'Zauberbuch nicht exportiert: Es werden alle Lehrer-Ränge angenommen. Aktualisiere das Addon und tippe <code>/reload</code>.',
+  'Open setup': 'Einrichtung öffnen',
+  'Model assumptions': 'Annahmen des Modells',
 };

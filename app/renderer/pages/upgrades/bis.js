@@ -1,14 +1,13 @@
 // Tab "BiS list": top N best-in-slot items per equipment slot & optimal BiS package.
-import { $, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loading, money, num, percent, quality, resetTips, saveView, selectOption, signed, state, th, tipAttr } from '../../core.js';
+import { $, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loading, money, num, percent, quality, resetTips, saveView, selectOption, signed, state, statRow, th, tipAttr } from '../../core.js';
 import { t } from '../../i18n.js';
 import {
   BIS_SOURCE_DEFS, bindExcludedToggle, bindFightControls, bisTerms, buildFightControls,
   buildFightParams, emptyFilters, enchBadge, excludeBtn, filterKeyOf, pctOf,
-  populateDynamicEngineControls, renderExcludedPanel, renderModelDetails, setBadges,
+  populateDynamicEngineControls, ratingControl, ratingLead, renderExcludedPanel, renderModelDetails, setBadges,
 } from './shared.js';
 
 export async function renderBiSTab(o, token, rerender) {
-  const fightControls = buildFightControls(o, 'b');
   const lvlMode = o.bisLevel === '60' ? '60' : 'current';
   const topN = Math.min(25, Math.max(1, Number(o.bisTop) || 10));
   const sourcesStr = o.bisSources || 'quest,dungeon,raid,crafted';
@@ -16,13 +15,12 @@ export async function renderBiSTab(o, token, rerender) {
     ? `<label><span class="label">${esc(t('Preview (levels)'))} ${help(esc(t('Also lists items you can equip within this many levels. They are marked “from level …”.')))}</span>
         <input type="number" id="b-pre" min="0" max="10" value="${o.preview}"></label>`
     : '';
+  const fightUi = buildFightControls(o, 'b', { extra: `${ratingControl('b', o)}${previewCtrl}`, lead: ratingLead(o) });
   content.innerHTML = `<div class="controls">
       <label><span class="label">${esc(t('Level'))} ${help(esc(t('Switch between items usable around your character’s current level or full Level 60 endgame BiS.'))) }</span>
-        <select id="b-lvl">${selectOption('current', t('Current level'), lvlMode)}${selectOption('60', t('Level 60'), lvlMode)}</select></label>${previewCtrl}
-      <label><span class="label">${esc(t('Rating'))} ${help(esc(t('The combat model simulates your rotation over the fight; when it cannot run, the weight scale answers instead. Monte-Carlo plays the rotation with real rolls: slower, adds the spread and replays the biggest gains. The weight scale rates stats with fixed weights.')))}</span>
-        <select id="b-engine">${selectOption('auto', t('Combat model'), o.engine)}${selectOption('mc', t('Combat model (Monte-Carlo)'), o.engine)}${selectOption('off', t('Weight scale'), o.engine)}</select></label>${fightControls}
+        <select id="b-lvl">${selectOption('current', t('Current level'), lvlMode)}${selectOption('60', t('Level 60'), lvlMode)}</select></label>${fightUi.main}
       <label>${esc(t('Items per slot'))}<input type="number" id="b-top" min="1" max="25" value="${topN}"></label>
-    </div><div id="b-body">${loading(t('Ranking BiS items for your character …'))}</div>`;
+    </div>${fightUi.strip}<div id="b-body">${loading(t('Ranking BiS items for your character …'))}</div>`;
 
   const saveAndRerender = () => { saveView(); rerender(); };
   const bind = bindFightControls(o, 'b', saveAndRerender);
@@ -182,18 +180,16 @@ export async function renderBiSTab(o, token, rerender) {
         <td class="act-col">${excludeBtn(c)}</td></tr>`).join('')}</tbody></table>
       </div></div>` : (d.slots.length ? `<div class="notice section">${esc(t('Your equipped gear is already optimal for the selected source filters and level range.'))}</div>` : '');
 
-  body.innerHTML = `<div class="card"><div class="row" style="gap:36px;align-items:flex-start">
-      <div><h2>${esc(eng ? (eng.metric === 'ttoom' ? t('Mana lasts (s)') : t('{unit} now', { unit })) : t('Gear value'))} ${help(esc(eng
+  const valueHelp = esc(eng
     ? t('The metric of the simulated fight with the gear you wear now. Every gain below is the change of this number.')
-    : t('Everything you wear, rated as one set in points of the scale. Hit counts only up to the cap, so the value of an item depends on the rest of the gear.')))}</h2>
-        <div class="big">${num(d.setValue)}</div>${eng?.mc
-    ? `<div class="small muted">${esc(t('spread ±{sd}, worst tenth {p10}', { sd: num(eng.mc.stdDev, 1), p10: num(eng.mc.p10, 1) }))}</div>` : ''}</div>
-      <div><h2>${esc(t('Level range'))}</h2><div class="big">${esc(levelSummary)}</div>
-        <div class="small muted">${esc(t('Top {n} per slot', { n: d.top }))}</div></div>
-      <div><h2>${esc(t('Catalog'))} ${help(esc(t('Combines the built-in Forever source catalog with DB2 tables and locally installed ForeverMyBis / AtlasLoot addons when present.')))}</h2>
-        <div class="big">${num(d.catalogItems)}</div>
-        <div class="small muted">${esc(dataSrcText)}</div></div>
-      <span class="spacer"></span></div>
+    : t('Everything you wear, rated as one set in points of the scale. Hit counts only up to the cap, so the value of an item depends on the rest of the gear.'));
+  const stats = statRow([
+    [eng ? (eng.metric === 'ttoom' ? t('Mana lasts (s)') : t('{unit} now', { unit })) : t('Gear value'), num(d.setValue),
+      eng?.mc ? esc(t('spread ±{sd}, worst tenth {p10}', { sd: num(eng.mc.stdDev, 1), p10: num(eng.mc.p10, 1) })) : '', '', '', valueHelp],
+    [t('Level range'), esc(levelSummary), esc(t('Top {n} per slot', { n: d.top }))],
+    [t('Catalog'), num(d.catalogItems), esc(dataSrcText), '', '', esc(t('Combines the built-in Forever source catalog with DB2 tables and locally installed ForeverMyBis / AtlasLoot addons when present.'))],
+  ], 'flat');
+  body.innerHTML = `<div class="card">${stats}
       ${renderModelDetails(d, eng)}</div>
     <div class="section">${sourcePills}</div>
     ${renderExcludedPanel(filters)}

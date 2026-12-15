@@ -1,5 +1,5 @@
 // Tab renderers for the Gold per hour page: Session, Wealth, History & spots, Auction House, Cashflow.
-import { CLASS_COLORS, DASH, ago, esc, help, itemIcon, money, num, percent, quality, selectOption, state, th, when } from '../../core.js';
+import { CLASS_COLORS, DASH, ago, esc, help, itemIcon, money, num, percent, quality, selectOption, state, statRow, th, when } from '../../core.js';
 import { mark, t } from '../../i18n.js';
 import {
   ACTIONS, EXPENSE_LABELS, INCOME_LABELS, SESSION_CATS, WEALTH_RANGES,
@@ -152,14 +152,11 @@ export function renderSessionTab(d, a) {
   const w = d.wealth || {};
   const today = d.periods?.today || {};
   const ah7 = d.auctionHouse?.summary?.days7 || {};
-  const kpiStrip = `<div class="gph-kpi-strip">
-    <div class="card gph-kpi"><span class="muted small">${esc(t('Account wealth'))}</span><div class="big">${money(w.total || 0)}</div>
-      <div class="small muted">${esc(t('24h'))}: ${gphSignedMoney(w.deltas?.day)}</div></div>
-    <div class="card gph-kpi"><span class="muted small">${esc(t('Today (loot / net)'))}</span><div class="big">${money(today.lootTotal || 0)}</div>
-      <div class="small muted">${esc(t('Net cashflow'))}: ${gphSignedMoney(today.net || 0)}</div></div>
-    <div class="card gph-kpi"><span class="muted small">${esc(t('Auction House (7 days)'))}</span><div class="big">${money(ah7.net || 0)}</div>
-      <div class="small muted">${esc(t('{n} sales', { n: num(ah7.sales || 0) }))}</div></div>
-  </div>`;
+  const kpiStrip = statRow([
+    [t('Account wealth'), money(w.total || 0), `${esc(t('24h'))}: ${gphSignedMoney(w.deltas?.day)}`],
+    [t('Today (loot / net)'), money(today.lootTotal || 0), `${esc(t('Net cashflow'))}: ${gphSignedMoney(today.net || 0)}`],
+    [t('Auction House (7 days)'), money(ah7.net || 0), esc(t('{n} sales', { n: num(ah7.sales || 0) }))],
+  ]);
 
   const catCard = (key) => {
     const cat = c.categories[key] || { gold: 0, coin: 0, items: [], itemCount: 0 };
@@ -274,15 +271,14 @@ export function renderWealthTab(d) {
     <td>${esc(tr.from)}</td><td>${esc(tr.to)}</td><td class="num">${money(tr.amount)}</td>
     <td class="muted small nowrap">${tr.sentAt ? when(tr.sentAt) : DASH}</td></tr>`).join('');
 
-  return `<div class="gph-kpi-strip">
-      <div class="card gph-kpi"><span class="muted small">${esc(isAccount ? t('Account wealth') : selectedChar.name)}</span>
-        <div class="big">${money(headingVal || 0)}</div>
-        <div class="small muted">${w.accountBank ? `${esc(t('Account bank'))}: ${money(w.accountBank)}` : esc(t('{n} characters', { n: chars.length }))}
-          ${w.transitTotal ? ` · ${esc(t('In transit'))}: ${money(w.transitTotal)}` : ''}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Change (24h)'))}</span><div class="big">${gphSignedMoney(deltas.day)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Change (7 days)'))}</span><div class="big">${gphSignedMoney(deltas.week)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Change (30 days)'))}</span><div class="big">${gphSignedMoney(deltas.month)}</div></div>
-    </div>
+  const kpiStrip = statRow([
+    [isAccount ? t('Account wealth') : selectedChar.name, money(headingVal || 0),
+      `${w.accountBank ? `${esc(t('Account bank'))}: ${money(w.accountBank)}` : esc(t('{n} characters', { n: chars.length }))}${w.transitTotal ? ` · ${esc(t('In transit'))}: ${money(w.transitTotal)}` : ''}`],
+    [t('Change (24h)'), gphSignedMoney(deltas.day)],
+    [t('Change (7 days)'), gphSignedMoney(deltas.week)],
+    [t('Change (30 days)'), gphSignedMoney(deltas.month)],
+  ]);
+  return `${kpiStrip}
     <div class="card">
       <div class="gph-bar-head">
         <h2>${esc(t('Wealth history'))}</h2>
@@ -383,12 +379,12 @@ export function renderHistoryTab(d) {
         ${catSummary ? `<div style="margin-top:6px">${catSummary}</div>` : ''}</div>
       ${periodButtons('range', periodKey)}
     </div>
-    <div class="gph-kpi-strip">
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Total loot value'))}</span><div class="big">${money(p.lootTotal || 0)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Guaranteed vendor value'))}</span><div class="big">${money(p.vendorTotal || 0)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Dungeon runs'))}</span><div class="big">${num(runs.length)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Top drops'))}</span><div class="big">${num(drops.length)}</div></div>
-    </div>
+    ${statRow([
+    [t('Total loot value'), money(p.lootTotal || 0)],
+    [t('Guaranteed vendor value'), money(p.vendorTotal || 0)],
+    [t('Dungeon runs'), num(runs.length)],
+    [t('Top drops'), num(drops.length)],
+  ])}
     <div class="section gph-two">
       <div class="card"><h2>${esc(t('Top looted items'))}</h2>
         ${itemRows ? `<table class="compact"><thead><tr>${th([t('Item')], [t('Category')], [t('Count'), 'num'], [t('Value'), 'num'], [t('Vendor'), 'num'])}</tr></thead><tbody>${itemRows}</tbody></table>`
@@ -440,15 +436,12 @@ export function renderAhTab(d) {
       <h2 style="margin:0">${esc(t('Auction House earnings'))}</h2>
       ${periodButtons('ahRange', periodKey)}
     </div>
-    <div class="gph-kpi-strip">
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Net sales'))}</span><div class="big good">${money(s.net || 0)}</div>
-        <div class="small muted">${esc(t('{n} sales', { n: num(s.sales || 0) }))} · ${esc(t('Gross'))}: ${money(s.gross || 0)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('AH fees (5%)'))}</span><div class="big loss">${money(s.cut || 0)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('AH purchases'))}</span><div class="big">${money(s.buyTotal || 0)}</div>
-        <div class="small muted">${esc(t('{n} purchases', { n: num(s.buys || 0) }))}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Pending / listed'))}</span><div class="big">${money(pending.pendingMailCopper || 0)}</div>
-        <div class="small muted">${esc(t('Listed ({n}):', { n: num(pending.listedCount || 0) }))} ${money(pending.listedCopper || 0)}</div></div>
-    </div>
+    ${statRow([
+    [t('Net sales'), money(s.net || 0), `${esc(t('{n} sales', { n: num(s.sales || 0) }))} · ${esc(t('Gross'))}: ${money(s.gross || 0)}`, 'good'],
+    [t('AH fees (5%)'), money(s.cut || 0), '', 'loss'],
+    [t('AH purchases'), money(s.buyTotal || 0), esc(t('{n} purchases', { n: num(s.buys || 0) }))],
+    [t('Pending / listed'), money(pending.pendingMailCopper || 0), `${esc(t('Listed ({n}):', { n: num(pending.listedCount || 0) }))} ${money(pending.listedCopper || 0)}`],
+  ])}
     <div class="section"><h2>${esc(t('Top sold items'))}</h2>
       <div class="card">${topRows ? `<table class="compact"><thead><tr>${th([t('Item')], [t('Sales'), 'num'], [t('Count'), 'num'], [t('Avg. unit'), 'num'], [t('AH cut'), 'num'], [t('Net'), 'num'])}</tr></thead><tbody>${topRows}</tbody></table>`
         : `<p class="muted small">${esc(t('No auction house sales recorded yet. Sales are recorded when you collect the gold from your mailbox.'))}</p>`}</div></div>
@@ -485,11 +478,11 @@ export function renderCashflowTab(d) {
       <h2 style="margin:0">${esc(t('Income & expenses'))}</h2>
       ${periodButtons('cashflowRange', periodKey)}
     </div>
-    <div class="gph-kpi-strip">
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Total income'))}</span><div class="big good">${money(p.income || 0)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Total expenses'))}</span><div class="big loss">${money(p.expense || 0)}</div></div>
-      <div class="card gph-kpi"><span class="muted small">${esc(t('Net balance'))}</span><div class="big">${gphSignedMoney(p.net || 0)}</div></div>
-    </div>
+    ${statRow([
+    [t('Total income'), money(p.income || 0), '', 'good'],
+    [t('Total expenses'), money(p.expense || 0), '', 'loss'],
+    [t('Net balance'), gphSignedMoney(p.net || 0)],
+  ])}
     <div class="section gph-two-even">
       <div class="card"><h2>${esc(t('Income by source'))}</h2>${cashflowTable(p.incomeByKind, INCOME_LABELS, p.income, 'pos')}</div>
       <div class="card"><h2>${esc(t('Expenses by category'))}</h2>${cashflowTable(p.expenseByKind, EXPENSE_LABELS, p.expense, 'neg')}</div>

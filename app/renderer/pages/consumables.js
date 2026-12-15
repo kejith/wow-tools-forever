@@ -5,11 +5,11 @@
 // individually on and off. Consumables can also be excluded from the optimal setup. Calculated by wowtools
 // consumables. The Character page shows the same data as its section "Consumables" (consumablesSection).
 import {
-  $, activeSpec, api, cached, consumablePrefsKey, content, emptyConsumablePrefs, emptyShoppingLists,
+  $, activeSpec, api, cached, consumablePrefsKey, content, emptyConsumablePrefs, emptyShoppingLists, emptyState,
   ensureConsumablePrefs, ensureShoppingLists, errorBox, esc, formatShoppingSendNotice, help, hintAttr,
   hydrateIcons, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent,
   quality, saveView, selectOption, setActiveSpec, setTabs, shoppingConfigFor, signed, specSelectControl,
-  state, terms,
+  state, statRow, terms,
 } from '../core.js';
 import { t } from '../i18n.js';
 
@@ -366,12 +366,11 @@ function kindCard(k, o, byValue, metric, shopMap) {
 
 function planSetCard(p, char, showKindsLink = false, shopMap = null) {
   const fight = [t('Fight of {seconds} s', { seconds: num(p.seconds) }), t('enemy level +{n}', { n: p.targetDelta }), t('combat model {version}', { version: p.engine })].join(' · ');
-  const tile = (label, value, sub = '') => `<div><h2>${esc(label)}</h2><div class="big">${value}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div>`;
   const cost = p.cost ? money(p.cost) : '<span class="muted">–</span>';
   const byValue = p.mode === 'value';
   const isCustom = p.mode === 'custom';
-  const hourly = (byValue || isCustom) ? tile(t('Per hour of fighting'), p.costPerHour ? money(p.costPerHour) : '<span class="muted">–</span>',
-    byValue && p.budget ? t('of {budget} budget', { budget: money(p.budget) }) : esc(t('a potion in every fight'))) : '';
+  const hourly = (byValue || isCustom) ? [t('Per hour of fighting'), p.costPerHour ? money(p.costPerHour) : '<span class="muted">–</span>',
+    byValue && p.budget ? t('of {budget} budget', { budget: money(p.budget) }) : esc(t('a potion in every fight'))] : null;
   const heading = isCustom ? t('Custom selection') : (byValue ? t('Buying order') : t('Best set'));
   const addonReady = state.ingame?.addon?.ready !== false;
   const actions = [
@@ -383,12 +382,12 @@ function planSetCard(p, char, showKindsLink = false, shopMap = null) {
   return `<div class="section cons-fight" id="cons-${esc(p.metric)}">
       <h2 class="heading">${esc(t('Consumables for a fight: {title}', { title: p.title }))} ${help(byValue ? valueTerms(p) : fightTerms(p))}
         <span class="spacer"></span><span class="small muted">${esc(fight)}</span></h2>
-      <div class="card cons-plan"><div class="row cons-tiles">
-          ${tile(t('Without'), `${num(p.base, 1)} <span class="small muted">${esc(p.unit)}</span>`)}
-          ${tile(byValue || isCustom ? t('With this set') : t('With the best set'), `<span class="good">${num(p.value, 1)}</span> <span class="small muted">${esc(p.unit)}</span>`, `${signed(p.gain)} (${signed(p.gainPct)} %)`)}
-          ${hourly}
-          ${tile(t('To buy'), cost, p.unpriced ? esc(t('{n} without a price', { n: p.unpriced })) : esc(t('one of each')))}
-          <span class="spacer"></span></div>
+      <div class="card cons-plan">${statRow([
+    [t('Without'), `${num(p.base, 1)} <span class="small muted">${esc(p.unit)}</span>`],
+    [byValue || isCustom ? t('With this set') : t('With the best set'), `<span class="good">${num(p.value, 1)}</span> <span class="small muted">${esc(p.unit)}</span>`, `${signed(p.gain)} (${signed(p.gainPct)} %)`],
+    hourly,
+    [t('To buy'), cost, p.unpriced ? esc(t('{n} without a price', { n: p.unpriced })) : esc(t('one of each'))],
+  ], 'flat')}
         <div class="row cons-set-bar">
           <h3>${esc(heading)}</h3>${isCustom ? `<span class="badge new">${esc(t('custom'))}</span>` : ''}
           <span class="spacer"></span>${actions}
@@ -435,7 +434,6 @@ function renderConsumablesShoppingTab(d, char, shopCfg, shopMap) {
   const totalCost = entries.reduce((sum, r) => sum + (r.price ? r.price * r.qty : 0), 0);
   const addonReady = state.ingame?.addon?.ready !== false;
   const hasPlans = Boolean(d.plans?.length);
-  const tile = (label, value, sub = '') => `<div><h2>${esc(label)}</h2><div class="big">${value}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div>`;
   const rowsHtml = entries.length
     ? `<table class="compact"><thead><tr>
         <th class="shop-chk-col"></th>
@@ -462,12 +460,11 @@ function renderConsumablesShoppingTab(d, char, shopCfg, shopMap) {
   return `<div class="section"><h2 class="heading">${esc(t('Consumables shopping list'))}
       ${help(esc(t('Your consumables shopping list for the WoW Tools Forever addon and Auctionator. Check or uncheck items on any tab and set target quantities. Changes sync both ways after /reload.')))}</h2>
     <div class="card">
-      <div class="row cons-tiles" style="gap:36px;align-items:flex-start;margin-bottom:10px">
-        ${tile(t('Items'), num(entries.length), isCustom ? esc(t('custom')) : esc(t('automatic')))}
-        ${tile(t('Total quantity'), num(totalQty))}
-        ${tile(t('Total cost'), totalCost ? money(totalCost) : '<span class="muted">–</span>')}
-        <span class="spacer"></span>
-      </div>
+      ${statRow([
+    [t('Items'), num(entries.length), isCustom ? esc(t('custom')) : esc(t('automatic'))],
+    [t('Total quantity'), num(totalQty)],
+    [t('Total cost'), totalCost ? money(totalCost) : '<span class="muted">–</span>'],
+  ], 'flat')}
       <div class="shop-bar">
         <h3>${esc(isCustom ? t('Custom shopping list') : t('Automatic shopping list'))}</h3>
         ${isCustom ? `<span class="badge new">${esc(t('custom'))}</span>` : ''}
@@ -514,7 +511,7 @@ function activateConsTab(key) {
 export async function renderConsumables(token = nextRenderToken(), opts = {}) {
   if (!state.status) await loadStatus();
   if (!isCurrentRender(token)) return;
-  if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
+  if (!state.char) { content.innerHTML = emptyState(t('No character exported.'), 'connection', t('Open setup')); return; }
   const prefs = await ensureConsumablePrefs();
   if (!isCurrentRender(token)) return;
   const o = state.consumables;

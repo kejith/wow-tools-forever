@@ -1,6 +1,7 @@
 // Shared helpers, fight controls, excluded-items panel and combat model details for the Upgrades page.
 import { $, activeSpec, consumablePrefsKey, currentCharacter, esc, help, hintAttr, itemIcon, money, num, percent, quality, selectOption, setActiveSpec, specSelectControl, state, terms, th } from '../../core.js';
 import { mark, t } from '../../i18n.js';
+import { bindScenario, scenarioParts, scenarioStrip } from '../scenario.js';
 
 export const slotTerms = (engine, unit) => terms([
   [t('Gain'), engine ? t('Change of your {unit} in the simulated fight when you swap the item in.', { unit })
@@ -146,17 +147,32 @@ export function renderModelDetails(d, eng) {
     ehp: num(tk.ehp, 0), dr: num(tk.armorMitigationPct, 1), av: num(tk.avoidancePct, 1), blk: num(tk.blockPct, 1),
     crit: num(tk.critablePct, 2), crush: num(tk.crushChancePct, 1), dtps: num(tk.incomingDtps, 1), tps: num(tk.tps, 1),
   }))}</div>` : '';
-  return `${scale}${mcBox}${tankBox}${eng?.downrank?.text ? `<div class="notice" style="margin-top:10px">${esc(eng.downrank.text)}</div>` : ''}${eng?.consumables ? `<div class="notice" style="margin-top:10px">${esc(eng.consumables.text)}</div>` : ''}${eng?.buffs ? `<p class="small muted" style="margin:8px 0 0">${esc(eng.buffs.text)}</p>` : ''}${healRanks}${coverage}`;
+  const assumptions = [eng?.downrank?.text, eng?.consumables?.text, eng?.buffs?.text].filter(Boolean);
+  const assumptionsLine = assumptions.length
+    ? `<div class="small muted" style="margin-top:8px">${esc(t('Model assumptions'))} ${help(assumptions.map((text) => `<p>${esc(text)}</p>`).join(''))}</div>` : '';
+  return `${scale}${mcBox}${tankBox}${assumptionsLine}${healRanks}${coverage}`;
 }
 
-export function buildFightControls(o, prefix) {
+// The controls of a fight, in two parts: `main` (specialisation, fight length, enemy level; with the weight
+// scale the specialisation and the scale) stays on the bar, `strip` is the collapsed scenario strip with
+// everything else. `extra` is the page's own controls for the strip, `lead` the texts its summary starts with.
+// The rating select of the upgrade tabs and the text it adds to the scenario line.
+export const ratingControl = (prefix, o) => `<label><span class="label">${esc(t('Rating'))} ${help(esc(t('The combat model simulates your rotation over the fight; when it cannot run, the weight scale answers instead. Monte-Carlo plays the rotation with real rolls: slower, adds the spread and replays the biggest gains. The weight scale rates stats with fixed weights.')))}</span>
+        <select id="${prefix}-engine">${selectOption('auto', t('Combat model'), o.engine)}${selectOption('mc', t('Combat model (Monte-Carlo)'), o.engine)}${selectOption('off', t('Weight scale'), o.engine)}</select></label>`;
+export const ratingLead = (o) => (o.engine === 'mc' ? [t('Combat model (Monte-Carlo)')] : o.engine === 'off' ? [t('Weight scale')] : []);
+
+export function buildFightControls(o, prefix, { extra = '', lead = [] } = {}) {
   const specCtrl = specSelectControl(`${prefix}-spec`);
-  return o.engine === 'off'
-    ? `${specCtrl}<label>${esc(t('Scale'))}<select id="${prefix}-profile">${selectOption('', t('automatic'), o.profile)}${selectOption('leveling', t('Leveling'), o.profile)}${selectOption('dungeon', t('Dungeon/raid'), o.profile)}</select></label>`
-    : `${specCtrl}<label><span class="label">${esc(t('Fight length (s)'))} ${help(esc(t('The combat model computes DPS over a fight of this length. A longer fight makes mana, regeneration and Life Tap matter more.')))}</span>
+  if (o.engine === 'off') {
+    return {
+      main: `${specCtrl}<label>${esc(t('Scale'))}<select id="${prefix}-profile">${selectOption('', t('automatic'), o.profile)}${selectOption('leveling', t('Leveling'), o.profile)}${selectOption('dungeon', t('Dungeon/raid'), o.profile)}</select></label>`,
+      strip: scenarioStrip(`${prefix}-scenario`, o, lead.length ? lead : [t('Weight scale')], extra),
+    };
+  }
+  const main = `${specCtrl}<label><span class="label">${esc(t('Fight length (s)'))} ${help(esc(t('The combat model computes DPS over a fight of this length. A longer fight makes mana, regeneration and Life Tap matter more.')))}</span>
         <input type="number" id="${prefix}-fight" min="10" max="600" step="10" value="${o.fight}"></label>
-      <label>${esc(t('Enemy level'))}<select id="${prefix}-target">${selectOption('', t('automatic (+2/+3)'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
-      <label>${esc(t('Targets'))}<select id="${prefix}-targets">${[1, 3, 5, 8].map((n) => selectOption(String(n), String(n), String(o.targets || '1'))).join('')}</select></label>
+      <label>${esc(t('Enemy level'))}<select id="${prefix}-target">${selectOption('', t('automatic (+2/+3)'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>`;
+  const scenario = `${extra}<label>${esc(t('Targets'))}<select id="${prefix}-targets">${[1, 3, 5, 8].map((n) => selectOption(String(n), String(n), String(o.targets || '1'))).join('')}</select></label>
       <label>${esc(t('Buffs & debuffs'))}<select id="${prefix}-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs || 'none')}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs || 'none')}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs || 'none')}</select></label>
       <label>${esc(t('Movement'))}<select id="${prefix}-mov">${selectOption('0', '0%', o.movement || '0')}${selectOption('10', '10%', o.movement || '0')}${selectOption('20', '20%', o.movement || '0')}${selectOption('30', '30%', o.movement || '0')}</select></label>
       <label>${esc(t('Add phase'))}<select id="${prefix}-adds">${selectOption('0', t('None'), o.adds || '0')}${selectOption('2', t('+2 adds (30%)'), o.adds || '0')}${selectOption('4', t('+4 adds (30%)'), o.adds || '0')}</select></label>
@@ -168,10 +184,12 @@ export function buildFightControls(o, prefix) {
       <label id="${prefix}-metric" style="display:none"></label>
       <label id="${prefix}-kills" style="display:none"></label>
       <label class="check"><input type="checkbox" id="${prefix}-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Rates the gear with the best set of consumables active (the page “Consumables” shows it). A flask’s spell power makes hit and crit worth more, a potion’s mana makes intellect worth less.')))}</span></label>`;
+  return { main, strip: scenarioStrip(`${prefix}-scenario`, o, scenarioParts(o, { pet: currentCharacter()?.classFile === 'WARLOCK', lead }), scenario) };
 }
 
 export function bindFightControls(o, prefix, onChange) {
   const bind = (id, field, parse) => { const el = $(id); if (el) el.addEventListener('change', (e) => { o[field] = parse(e.target.value); onChange(); }); };
+  bindScenario(`${prefix}-scenario`, o);
   $(`#${prefix}-spec`)?.addEventListener('change', (e) => { setActiveSpec(e.target.value); onChange(); });
   bind(`#${prefix}-engine`, 'engine', (v) => v);
   bind(`#${prefix}-profile`, 'profile', (v) => v);

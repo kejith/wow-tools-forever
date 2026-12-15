@@ -1,9 +1,9 @@
 // The section "Healing" of the Character page: every heal and shield rank the character knows with what one
 // cast gives and costs, which rank the rotation guide casts when, the regeneration and what a point of each
 // stat adds. From the combat engine through scripts/healing.py; only asked for when the class heals.
-import { DASH as dash, esc, help, hintAttr, num, percent, terms, th } from '../core.js';
+import { DASH as dash, esc, help, hintAttr, num, percent, statRow, terms, th } from '../core.js';
 import { t } from '../i18n.js';
-import { clock } from './rotations.js';
+import { clock, spellbookNotice } from './rotations.js';
 
 // What one cast does without a crit, as a tooltip says it.
 function hit(r) {
@@ -62,17 +62,15 @@ function rankTable(d) {
 
 function statTiles(d) {
   const s = d.stats;
-  const tile = (label, value, sub = '') => `<div class="heal-tile"><div class="small muted">${esc(label)}</div>
-      <div class="big">${value}</div>${sub ? `<div class="small muted">${esc(sub)}</div>` : ''}</div>`;
   // The character sheet's regeneration (addon 1.12) has the buffs in its mana per 5 sec.
   const source = s.regenFromSheet ? t('gear and buffs') : t('gear');
-  return `<div class="heal-tiles">
-      ${tile(t('Healing bonus'), num(s.healing))}
-      ${tile(t('Spell crit'), esc(percent(num(s.critPct, 1))))}
-      ${tile(t('Mana'), num(s.manaMax))}
-      ${tile(t('Mana per 5 sec. while casting'), num(s.castingPer5, 1), s.castingRegenPct ? t('{source} {gear} + {pct} of the spirit regeneration', { source, gear: num(s.gearMp5), pct: percent(num(s.castingRegenPct, 0)) }) : `${source} ${num(s.gearMp5)}`)}
-      ${tile(t('Mana per 5 sec. after 5 s without a cast'), num(s.idlePer5, 1), t('{source} {gear} + spirit {spirit}', { source, gear: num(s.gearMp5), spirit: num(s.spiritPer5, 1) }))}
-    </div>`;
+  return statRow([
+    [t('Healing bonus'), num(s.healing)],
+    [t('Spell crit'), esc(percent(num(s.critPct, 1)))],
+    [t('Mana'), num(s.manaMax)],
+    [t('Mana per 5 sec. while casting'), num(s.castingPer5, 1), esc(s.castingRegenPct ? t('{source} {gear} + {pct} of the spirit regeneration', { source, gear: num(s.gearMp5), pct: percent(num(s.castingRegenPct, 0)) }) : `${source} ${num(s.gearMp5)}`)],
+    [t('Mana per 5 sec. after 5 s without a cast'), num(s.idlePer5, 1), esc(t('{source} {gear} + spirit {spirit}', { source, gear: num(s.gearMp5), spirit: num(s.spiritPer5, 1) }))],
+  ]);
 }
 
 function whenTable(d) {
@@ -113,7 +111,7 @@ export function healingSection(d) {
   ], t('A short fight is limited by the mana bar, so intellect counts; a long one by the regeneration, so spirit and mana per 5 sec. count.'));
   return `<h2 class="heading">${esc(t('Healing'))} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}
       <span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span></h2>
-    ${d.engine.spellbookSource === 'assumed' ? `<div class="notice small">${t('No spellbook in the export: every trainer rank up to your level is assumed. Update the WoW Tools Forever addon and type <code>/reload</code>, then the page knows your spells.')}</div>` : ''}
+    ${d.engine.spellbookSource === 'assumed' ? spellbookNotice() : ''}
     ${statTiles(d)}
     <div class="card heal-card">${rankTable(d)}</div>
     <div class="heal-grid">

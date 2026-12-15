@@ -1,6 +1,6 @@
 // Page "Writs": the best craftsman's writ per tier by net silver per reputation, and the trade crates by
 // silver per Merchant's Favor. Real tabs separate Writs from Trade Crates.
-import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, saveView, setTabs, state, terms, th } from '../core.js';
+import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, saveView, setTabs, state, statRow, terms, th } from '../core.js';
 import { t } from '../i18n.js';
 
 // Net cost: negative means the coin pouch pays more than the writ and item cost.
@@ -65,9 +65,12 @@ export async function renderWrits(token = nextRenderToken()) {
   if (d.error) { body.innerHTML = errorBox(d.error); return; }
   $('#w-meta').textContent = t('AH scan {date}', { date: d.scanDate });
   const rep = d.reputation;
-  const repHtml = rep ? `<div><h3>${esc(rep.name)}</h3><div class="muted">${esc(t('{standing} · {value} / {max} · {left} to the next standing',
-        { standing: rep.standing, value: rep.value, max: rep.max, left: rep.max - rep.value }))}</div>
-      <div class="bar" style="margin-top:10px"><span style="width:${Math.round((rep.value / rep.max) * 100)}%"></span></div></div>` : '';
+  const summary = statRow([
+    rep ? [rep.name, '<span class="bar"><span style="width:' + Math.round((rep.value / rep.max) * 100) + '%"></span></span>',
+      esc(t('{standing} · {value} / {max} · {left} to the next standing', { standing: rep.standing, value: rep.value, max: rep.max, left: rep.max - rep.value }))] : null,
+    [t('Per day'), netMoney(d.dailyNet),
+      `${t('net after coin pouches · {money} to buy', { money: money(d.dailyTotal) })} · ${esc(t('for {rep} reputation (the best writ of each tier)', { rep: d.dailyRep }))}`],
+  ]);
   const tiers = d.tiers.map((tier) => {
     const rows = tier.best.map((b, i) => `<tr class="${i === 0 ? 'best' : ''}">
         <td><span class="item">${itemIcon(b.writId, 1)}<span>${i === 0 ? '★ ' : ''}${esc(b.name)}${b.qty > 1 ? ` <span class="muted">(${b.qty}x)</span>` : ''}
@@ -84,10 +87,7 @@ export async function renderWrits(token = nextRenderToken()) {
         : `<p class="muted">${esc(t('No writ with price data.'))}</p>`}${sealed}</div>`;
   }).join('');
   const writsPanel = `<div class="tab-panel" data-writ-panel="writs" id="writs-panel"${activeTab === 'writs' ? '' : ' hidden'}>
-      <div class="card writ-summary">${repHtml}
-        <div><h2>${esc(t('Per day'))}</h2><div class="big">${netMoney(d.dailyNet)}</div>
-          <div class="muted small">${t('net after coin pouches · {money} to buy', { money: money(d.dailyTotal) })}</div>
-          <div class="muted small">${esc(t('for {rep} reputation (the best writ of each tier)', { rep: d.dailyRep }))}</div></div></div>
+      ${summary}
       <h2 class="section heading">${esc(t('Best writs per tier'))} ${help(writTerms())}</h2>
       ${tiers}
     </div>`;
@@ -131,9 +131,8 @@ function cratesHtml(d) {
         <tbody>${rows}</tbody></table></div>`;
   }).join('');
   const own = d.favor !== null && d.favor !== undefined
-    ? `<div style="text-align:right"><div class="muted small">${esc(t("Your Merchant's Favor"))}</div><div class="big">${num(d.favor)}</div></div>` : '';
-  return `<div class="card"><div class="row" style="margin-bottom:10px"><div><h3>${esc(t("Cheapest Merchant's Favor"))} ${help(crateTerms())}</h3>
-        <div class="muted small">${esc(t('one empty crate + one bundle, handed in sealed at the trade representative'))}</div></div>
+    ? `<span class="stat"><span class="stat-label">${esc(t("Your Merchant's Favor"))}</span><b class="stat-value">${num(d.favor)}</b></span>` : '';
+  return `<div class="card"><div class="row" style="margin-bottom:10px"><h3>${esc(t("Cheapest Merchant's Favor"))} ${help(`<p>${esc(t('one empty crate + one bundle, handed in sealed at the trade representative'))}</p>${crateTerms()}`)}</h3>
       <span class="spacer"></span>${own}</div>
       ${best ? `<table><thead><tr>${th([t('Crate')], [t('Bundle')], [t('Total'), 'num'], [t('Favor'), 'num'], [t('per favor'), 'num'])}</tr></thead><tbody>${best}</tbody></table>`
         : `<p class="muted">${esc(t('No crate with complete prices.'))}</p>`}</div>

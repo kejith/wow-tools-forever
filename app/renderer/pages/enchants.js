@@ -1,7 +1,7 @@
 // Section "Enchants" of the Character page: permanent enchant recommendations per equipped slot,
 // rated by the combat engine as net gain over the currently active enchant, with reagent/item costs
 // from the AH and vendor prices.
-import { activeSpec, api, cached, currentCharacter, esc, help, hintAttr, itemIcon, money, moneyText, num, quality, signed, specSelectControl, terms, th, tipAttr } from '../core.js';
+import { activeSpec, api, cached, currentCharacter, esc, help, hintAttr, itemIcon, money, moneyText, num, quality, signed, specSelectControl, statRow, terms, th, tipAttr } from '../core.js';
 import { t } from '../i18n.js';
 
 export function loadEnchants(char) {
@@ -57,14 +57,12 @@ export function enchantsSection(d) {
       return `${esc(hand)}: <b>${esc(w.name)}</b>${esc(mins)}`;
     }).join(' · ')}</p>` : '';
 
-  const summary = `<div class="card"><div class="row" style="gap:36px;align-items:flex-start">
-      <div><h2>${esc(t('{unit} now', { unit }))}</h2><div class="big">${num(d.baseValue, 1)}</div></div>
-      <div><h2>${esc(t('With best enchants'))} ${help(enchantTerms(unit))}</h2>
-        <div class="big good">${num(d.totalValue, 1)} <span class="small">(${signed(d.totalGain)} ${esc(unit)})</span></div></div>
-      <div><h2>${esc(t('Enchanted slots'))}</h2><div class="big">${d.enchantedSlots}/${d.totalSlots}</div></div>
-      <div><h2>${esc(t('Estimated cost'))}</h2><div class="big">${d.totalCost ? money(d.totalCost) : '–'}</div>
-        ${d.unpricedCount ? `<div class="small muted">${esc(t('{n} without AH price', { n: d.unpricedCount }))}</div>` : ''}</div>
-      <span class="spacer"></span></div>${weBox}</div>`;
+  const summary = `<div class="card">${statRow([
+    [t('{unit} now', { unit }), num(d.baseValue, 1)],
+    [t('With best enchants'), `${num(d.totalValue, 1)} <span class="small">(${signed(d.totalGain)} ${esc(unit)})</span>`, '', 'good', '', enchantTerms(unit)],
+    [t('Enchanted slots'), `${d.enchantedSlots}/${d.totalSlots}`],
+    [t('Estimated cost'), d.totalCost ? money(d.totalCost) : '–', d.unpricedCount ? esc(t('{n} without AH price', { n: d.unpricedCount })) : ''],
+  ], 'flat')}${weBox}</div>`;
 
   const slotsHtml = (d.slots || []).map((s) => {
     const it = s.item || {};

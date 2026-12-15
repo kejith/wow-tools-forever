@@ -1,6 +1,6 @@
 // Page "Combat log": compares the newest WoWCombatLog*.txt against the combat model's per-spell
 // predictions (average hit, periodic tick, crit rate, miss rate, partial resists, buff uptimes).
-import { $, DASH as dash, ago, api, cached, content, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, state, terms, th } from '../core.js';
+import { $, DASH as dash, ago, api, cached, content, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, state, statRow, terms, th } from '../core.js';
 import { t } from '../i18n.js';
 import { clock } from './rotations.js';
 
@@ -22,7 +22,7 @@ export async function renderCombatlog(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
   if (!isCurrentRender(token)) return;
   content.innerHTML = `<div class="controls">
-      <div class="small muted">${esc(t('Reads the newest WoWCombatLog*.txt from the game’s Logs folder and compares measured casts against the combat model.'))}</div>
+      <span class="label">${esc(t('Combat log'))} ${help(esc(t('Reads the newest WoWCombatLog*.txt from the game’s Logs folder and compares measured casts against the combat model.')))}</span>
       <span class="spacer"></span><div class="page-meta"><span id="cl-meta"></span></div>
     </div><div id="cl-body">${loading(t('Analyzing combat log …'))}</div>`;
 
@@ -34,7 +34,7 @@ export async function renderCombatlog(token = nextRenderToken()) {
   if (!body) return;
   if (d.error) {
     // Missing combat log is a normal empty state, not an application crash.
-    body.innerHTML = `<div class="notice">${esc(d.error)}</div>`;
+    body.innerHTML = `<div class="notice">${t('No combat log to read yet. Type <code>/combatlog</code> in the game before a fight.')} ${help(esc(d.error))}</div>`;
     return;
   }
 
@@ -44,16 +44,14 @@ export async function renderCombatlog(token = nextRenderToken()) {
   $('#cl-meta').textContent = metaParts.filter(Boolean).join(' · ');
 
   const tot = d.total || {};
-  const summaryHtml = `<div class="card"><div class="row" style="gap:32px;flex-wrap:wrap">
-      <div><h2>${esc(t('Fights'))}</h2><div class="big">${num(tot.fights || 0)}</div>
-        <div class="small muted">${esc(clock(tot.seconds || 0))}</div></div>
-      <div><h2>${esc(t('Measured DPS'))}</h2><div class="big">${num(tot.dps || 0, 1)}</div>
-        <div class="small muted">${esc(t('{dmg} damage', { dmg: num(tot.damage || 0) }))}</div></div>
-      ${tot.healing ? `<div><h2>${esc(t('Healing'))}</h2><div class="big">${num(tot.healing)}</div></div>` : ''}
-      <div><h2>${esc(t('Kills'))}</h2><div class="big">${num(tot.kills || 0)}</div></div>
-      ${d.modelSpellPower ? `<div><h2>${esc(t('Model spell power'))}</h2><div class="big">${num(d.modelSpellPower)}</div>
-        <div class="small muted">${esc(d.spellPower ? t('Log range {lo}–{hi}', { lo: num(d.spellPower.low), hi: num(d.spellPower.high) }) : '')}</div></div>` : ''}
-    </div></div>`;
+  const summaryHtml = statRow([
+    [t('Fights'), num(tot.fights || 0), esc(clock(tot.seconds || 0))],
+    [t('Measured DPS'), num(tot.dps || 0, 1), esc(t('{dmg} damage', { dmg: num(tot.damage || 0) }))],
+    tot.healing ? [t('Healing'), num(tot.healing)] : null,
+    [t('Kills'), num(tot.kills || 0)],
+    d.modelSpellPower ? [t('Model spell power'), num(d.modelSpellPower),
+      d.spellPower ? esc(t('Log range {lo}–{hi}', { lo: num(d.spellPower.low), hi: num(d.spellPower.high) })) : ''] : null,
+  ]);
 
   const spellHelp = terms([
     [t('Avg hit'), t('Measured average non-crit direct hit compared to the combat model’s predicted hit.')],
