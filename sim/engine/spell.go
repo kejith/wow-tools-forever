@@ -61,6 +61,40 @@ type Spell struct {
 	// CooldownGroup joins spells that share one cooldown (the shaman's shocks:
 	// SpellCategories.Category). 0 = the spell's cooldown is its own.
 	CooldownGroup int
+	// WeaponMask is the kinds of weapon the ability needs in the main hand
+	// (SpellEquippedItems: item subclass mask; Backstab needs a dagger).
+	// 0 = any weapon.
+	WeaponMask uint32
+	// NoCombo: an energy ability that awards no combo point (Shank).
+	NoCombo bool
+	// EnergyGain is the energy the cast returns (Shank).
+	EnergyGain float64
+	// SelfStack is the spell's own stacking buff at full stacks, as it
+	// stands when the spell is cast back to back (Arcane Blast); nil = none.
+	SelfStack *SelfStack
+}
+
+// SelfStack is what a spell's own buff changes at full stacks.
+type SelfStack struct {
+	CostPct      float64 // percent more mana cost
+	SPFromIntPct float64 // percent of the intellect added as spell power
+}
+
+// rangedSubclasses are the weapon subclasses of the ranged slot: bows, guns,
+// thrown weapons, crossbows and wands.
+const rangedSubclasses = 1<<2 | 1<<3 | 1<<16 | 1<<18 | 1<<19
+
+// UsableWith reports whether the ability can be used with the weapons
+// held: an ability that asks for ranged weapons only looks at the ranged
+// slot, every other one at the main hand.
+func (sp *Spell) UsableWith(st *State) bool {
+	if sp == nil || sp.WeaponMask == 0 {
+		return true
+	}
+	if sp.WeaponMask&^rangedSubclasses == 0 {
+		return st.Ranged.Fits(sp.WeaponMask)
+	}
+	return st.MainHand.Fits(sp.WeaponMask)
 }
 
 // Heals reports whether the spell counts for the healer metrics: a heal or
@@ -95,6 +129,9 @@ type Effect struct {
 	Coeff    float64 // spell power coefficient (per tick for periodic effects)
 	PeriodMs int     // periodic effects only
 	Index    int     // EffectIndex (talents may change one effect's points)
+	// PerPoint is what a finishing move gains per combo point
+	// (EffectPointsPerResource; per tick for periodic effects).
+	PerPoint float64
 	Leech    float64 // share of the damage the caster gains as health (0 = none)
 	// Crits: every tick is a spell hit of its own (the pulses of Rain of
 	// Fire and Hellfire are direct damage spells), so it crits like one,

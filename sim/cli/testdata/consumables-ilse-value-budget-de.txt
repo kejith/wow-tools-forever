@@ -157,16 +157,16 @@ In Kaufreihenfolge: was ein Schritt bringt, was eine Stunde Kampf damit mehr kos
   Elixier der verschmolzenen Reue      +1 Alle Attribute                           +0.9 HPS          –           –    nicht im AH
 
 === Verbrauchsgüter für einen Kampf von 60 s: Schaden ===
-64.6 DPS ohne, 71.9 DPS mit dem Set nach Preis-Leistung (+7.3, +11.3 %), 2s 80c pro Stunde Kampf, zu kaufen: 0s 70c
+63.6 DPS ohne, 70.9 DPS mit dem Set nach Preis-Leistung (+7.3, +11.4 %), 2s 80c pro Stunde Kampf, zu kaufen: 0s 70c
 Budget: 5s 00c pro Stunde Kampf
 In Kaufreihenfolge: was ein Schritt bringt, was eine Stunde Kampf damit mehr kostet (ein Buff für seine Dauer, ein Trank in jedem Kampf), der Gewinn pro Gold davon, dann DPS und Kosten bis dahin.
-  1. Geringes Arkanelixier                Elixiere                +5.1 DPS             –          –     69.7 DPS      0s 00c/h  1 in den Taschen
-  2. Manatrank                            Tränke im Kampf         +0.7 DPS             –          –     70.4 DPS      0s 00c/h  7 in den Taschen
-  3. Elixier der geringen Intelligenz     Elixiere                +0.1 DPS             –          –     70.5 DPS      0s 00c/h  5 in den Taschen
-  4. Geräucherter Weisenfisch             Buff-Essen              +1.4 DPS      2s 80c/h     50.2/g     71.9 DPS      2s 80c/h  
+  1. Geringes Arkanelixier                Elixiere                +5.2 DPS             –          –     68.8 DPS      0s 00c/h  1 in den Taschen
+  2. Manatrank                            Tränke im Kampf         +0.7 DPS             –          –     69.4 DPS      0s 00c/h  7 in den Taschen
+  3. Elixier der geringen Intelligenz     Elixiere                +0.1 DPS             –          –     69.5 DPS      0s 00c/h  5 in den Taschen
+  4. Geräucherter Weisenfisch             Buff-Essen              +1.4 DPS      2s 80c/h     50.3/g     70.9 DPS      2s 80c/h  
 
 -- Elixiere: Elixiere für verschiedene Werte wirken zusammen: Kampf- und Wächterelixiere kennt das Spiel hier nicht. (Ob sich zwei Elixiere für denselben Wert addieren, ist für Forever nicht bestätigt. Das Set nimmt eins pro Wert.)
- *Geringes Arkanelixier                +15 Zaubermacht                             +5.1 DPS          –      8s 49c  1 in den Taschen  
+ *Geringes Arkanelixier                +15 Zaubermacht                             +5.2 DPS          –      8s 49c  1 in den Taschen  
  *Elixier der geringen Intelligenz     +6 Intelligenz                              +0.3 DPS          –      4s 00c  5 in den Taschen  
   Geringes Magierblutelixier           +6 Mana pro 5 Sek.                          +0.1 DPS          –      7s 93c  1 in den Taschen  
   Elixier der geringen Willenskraft    +6 Willenskraft                             +0.1 DPS          –      5s 45c  1 in den Taschen  
@@ -176,14 +176,14 @@ In Kaufreihenfolge: was ein Schritt bringt, was eine Stunde Kampf damit mehr kos
 -- Buff-Essen: Immer nur ein Buff "Satt": Die nächste Mahlzeit ersetzt ihn.
   Zweifach gewürzte Raptorscheibe      +3 Intelligenz                              +0.1 DPS          –      3s 00c  4 in den Taschen  stattdessen: Geräucherter Weisenfisch
   Triagetee                            +22 Heilung                                 +0.0 DPS          –     14s 90c  19 in den Taschen  stattdessen: Geräucherter Weisenfisch
- *Geräucherter Weisenfisch             +4 Zaubermacht                              +1.4 DPS     48.9/g      0s 70c    
+ *Geräucherter Weisenfisch             +4 Zaubermacht                              +1.4 DPS     49.3/g      0s 70c    
   Regenbogenflossenthunfisch           +1 Zaubermacht                              +0.3 DPS     17.7/g      0s 48c    stattdessen: Geräucherter Weisenfisch
-  Salziger Meeresfrüchteeintopf        +14 Zaubermacht                             +4.8 DPS     10.9/g     10s 97c    über dem Budget
+  Salziger Meeresfrüchteeintopf        +14 Zaubermacht                             +4.8 DPS     11.0/g     10s 97c    über dem Budget
    … und 66 weitere
 
 -- Waffenöl: Eine vorübergehende Verzauberung pro Waffe. Zauberstein und Feuerstein des Hexenmeisters belegen laut ihren Texten denselben Platz.
   Schwaches Manaöl                     +5 Mana pro 5 Sek., +10 Heilung             +0.1 DPS          –      5s 00c  3 in den Taschen  
-  Schwaches Zauberöl                   +8 Zaubermacht, +8 Heilung                  +2.7 DPS     45.8/g      2s 99c    über dem Budget
+  Schwaches Zauberöl                   +8 Zaubermacht, +8 Heilung                  +2.8 DPS     46.0/g      2s 99c    über dem Budget
 
 -- Rollen: Eine Rolle pro Wert. (Im ursprünglichen Spiel kam eine Rolle nicht zum Klassenbuff desselben Werts dazu (Arkane Intelligenz, Göttlicher Willen, Machtwort: Seelenstärke). Für Forever nicht geprüft: Das Set zählt die Rolle voll.)
   Rolle der Intelligenz II             +8 Intelligenz                              +0.3 DPS     14.3/g      1s 19c    über dem Budget
@@ -194,15 +194,15 @@ In Kaufreihenfolge: was ein Schritt bringt, was eine Stunde Kampf damit mehr kos
    … und 7 weitere
 
 -- Tränke im Kampf: Alle Tränke teilen sich eine Abklingzeit von 2 Minuten. Der Gewinn ist das, was der Trank gibt, über den Kampf verteilt: sein Mana oder seine Gesundheit, oder sein Buff für die Sekunden, die er hält.
- *Manatrank                            stellt 455–585 Mana wieder her              +0.6 DPS          –      1s 76c  7 in den Taschen  
-  Geringer Manatrank                   stellt 280–360 Mana wieder her              +0.5 DPS          –      0s 36c  1 in den Taschen  stattdessen: Manatrank
+ *Manatrank                            stellt 455–585 Mana wieder her              +0.5 DPS          –      1s 76c  7 in den Taschen  
+  Geringer Manatrank                   stellt 280–360 Mana wieder her              +0.4 DPS          –      0s 36c  1 in den Taschen  stattdessen: Manatrank
   Schwacher Manatrank                  stellt 140–180 Mana wieder her              +0.3 DPS      3.8/g      0s 14c    stattdessen: Manatrank
   Schwacher Verjüngungstrank           stellt 90–150 Mana wieder her, stellt 90    +0.2 DPS      2.7/g      0s 15c    stattdessen: Manatrank
   Schwacher Trank des Zauberschlags    +7 Zaubermacht                              +1.2 DPS      1.4/g      1s 45c    über dem Budget
    … und 18 weitere
 
 -- Runen und Wurzeln: Runen und die Wurzeln aus dem Teufelswald teilen sich eine eigene Abklingzeit von 2 Minuten, neben den Tränken.
-  Dunkelrune                           stellt 900–1500 Mana wieder her, kostet     +0.6 DPS      0.0/g      2g 02s    kostet mehr als die Hälfte deiner Gesundheit
+  Dunkelrune                           stellt 900–1500 Mana wieder her, kostet     +0.5 DPS      0.0/g      2g 02s    kostet mehr als die Hälfte deiner Gesundheit
 
 -- Andere Buffs: Die Buffs aus den Verwüsteten Landen teilen sich eine Abklingzeit von einer Stunde, und es wirkt immer nur ein Zanza-Trank. (Bei den anderen sagt nichts, was sie ausschließen: Das Set zählt jeden davon obendrauf.)
   Oil of Olaf                          +50 Rüstung                                 +0.0 DPS          –      0s 88c    

@@ -21,7 +21,7 @@ Combat model: 326.4 DPS against +2 levels, 60s fight, mana for 62s
       tried             Höllenfeuer (Rang 2): hits every enemy at once: played in the fights against several enemies of the rotation guide
       tried             Sengender Schmerz (Rang 3): tried instead: 229.4 DPS, less than the rotation above
       tried             Feuerregen (Rang 3): hits every enemy at once: played in the fights against several enemies of the rotation guide
-      tried             Seelenfeuer (Rang 1): tried instead: 314.2 DPS, less than the rotation above
+      tried             Seelenfeuer (Rang 1): tried instead: 315.3 DPS, less than the rotation above
       tried             Todesmantel (Rang 2): tried instead: 325.8 DPS, less than the rotation above
       no influence      Dämonenhaut (Rang 2), Wichtel beschwören (Beschwören), Seelenstein herstellen (Rang 4), Leerwandler beschwören (Beschwören), Ritual der Beschwörung, Fluch der Schwäche (Rang 5), Fluch der Tollkühnheit (Rang 2), Verbannen (Rang 2), Sukkubus beschwören (Beschwören), Lebenslinie (Rang 6), Dämon unterwerfen (Rang 1), Fluch der Sprachen (Rang 1), Zauberstein herstellen (Rang 2), Mana entziehen (Rang 2), Schreckensgeheul (Rang 1), Furcht (Rang 2), Gesundheitsstein herstellen (Rang 4), Feuerstein herstellen (Rang 3)
    Talents
@@ -37,8 +37,9 @@ Combat model: 326.4 DPS against +2 levels, 60s fight, mana for 62s
       in your stats     Unterdrückung (5/5): already part of the numbers the game shows for your character
       in your stats     Dämonische Umarmung (1/5): already part of the numbers the game shows for your character
       tried             Verbessertes Entziehen (3/3): changes only spells the best rotation does not cast
+      not modeled       Fluch verstärken (1/1): an ability you use yourself, which the model does not play
       not modeled       Seelenernte (2/2): depends on the situation (a kill, a proc), not modeled
-      no influence      Teufelskonzentration (3/3), Grimmige Reichweite (2/2), Fluch verstärken (1/1)
+      no influence      Teufelskonzentration (3/3), Grimmige Reichweite (2/2)
    The snapshot was taken with these buffs, and its numbers include them: Dämonenrüstung, Teufelsross beschwören, Blutpakt, Satt, Segen des Kriegshäuptlings.
    Checked against the spell texts, mana costs and cast times of the game: 47 of 47 spell ranks agree.
 Prices are the lowest buyout at the scan.

@@ -47,6 +47,15 @@ func prepare(cat *catalog.Catalog) {
 	// Flamestrike: direct hit + ground DoT ticks from matching pulse spell (overlapping class mask).
 	cat.LinkAreaDummyPulse(Flamestrike, true, true, true)
 
+	// Arcane Blast leaves a buff on the mage (400573, 18 s) that stacks:
+	// each stack makes the next Arcane Blast cost 100% more (aura 108) and
+	// adds 12% of the intellect as spell power (aura 174). Cast back to
+	// back, as the model casts a filler, it stays at its four stacks.
+	for _, id := range cat.Chains[cat.BaseOf[ArcaneBlast]] {
+		if sp := cat.Spells[id]; sp != nil {
+			sp.SelfStack = &engine.SelfStack{CostPct: arcaneBlastStacks * 100, SPFromIntPct: arcaneBlastStacks * 12}
+		}
+	}
 	for _, base := range []int{ArcaneExplosion, Flamestrike, ConeOfCold, BlastWave} {
 		for _, id := range cat.Chains[base] {
 			if sp := cat.Spells[id]; sp != nil {
@@ -106,6 +115,11 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 			c.Optional = append(c.Optional, engine.Action{Kind: opt.kind, Spell: sp})
 		}
 	}
+	// Scorch next to another filler keeps Fire Vulnerability up (Improved
+	// Scorch): one cast per scorchUpkeepSec.
+	if sp := best(Scorch); sp != nil && sp.Direct != nil {
+		c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp, CycleSec: scorchUpkeepSec})
+	}
 	if enemies > 1 {
 		if sp := best(Flamestrike); sp != nil && (sp.Direct != nil || sp.Periodic != nil) {
 			c.Optional = append(c.Optional, engine.Action{Kind: "dot", Spell: sp})
@@ -134,6 +148,14 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 	c.Tail = append(c.Tail, engine.Action{Kind: "wand"})
 	return c
 }
+
+// arcaneBlastStacks is how often Arcane Blast's buff stacks (the talent
+// text; the stack limit is not in the cached tables).
+const arcaneBlastStacks = 4
+
+// scorchUpkeepSec is how often Scorch is cast to keep Fire Vulnerability
+// (30 s) stacked while another spell is the filler.
+const scorchUpkeepSec = 15
 
 // Rotations returns every single-target candidate rotation for the Mage.
 func Rotations(cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action {

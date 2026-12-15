@@ -22,6 +22,7 @@ const (
 	OpCost       SpellModOp = 14 // mana cost
 	OpCritDamage SpellModOp = 15 // crit damage bonus
 	OpHit        SpellModOp = 16 // hit chance
+	OpProcChance SpellModOp = 18 // chance of the effect the spell triggers (Improved Poisons)
 	OpPeriodic   SpellModOp = 22 // periodic damage and healing
 	OpPoints2    SpellModOp = 23 // base points of effect 2
 )
@@ -30,7 +31,7 @@ const (
 func Understood(op SpellModOp) bool {
 	switch op {
 	case OpDamage, OpDuration, OpPoints0, OpCrit, OpAllPoints, OpCastTime, OpCooldown,
-		OpPoints1, OpCost, OpCritDamage, OpHit, OpPeriodic, OpPoints2:
+		OpPoints1, OpCost, OpCritDamage, OpHit, OpProcChance, OpPeriodic, OpPoints2:
 		return true
 	}
 	return false
@@ -126,6 +127,17 @@ type StackProc struct {
 	MaxStacks   int
 	DurationSec float64
 	SchoolMask  uint32
+	// TriggerBases: only casts of these spells (first ranks) add a stack
+	// (Improved Scorch: Scorch). Empty: every cast of the schools does.
+	TriggerBases map[int]bool
+}
+
+// triggeredBy reports whether a landed cast adds a stack.
+func (p StackProc) triggeredBy(sp *Spell, sc School) bool {
+	if len(p.TriggerBases) > 0 {
+		return sp != nil && p.TriggerBases[sp.BaseID]
+	}
+	return p.SchoolMask&(1<<uint(sc)) != 0
 }
 
 // CritDebuff is a debuff triggered when a specific spell crits, boosting
@@ -187,6 +199,38 @@ type Mods struct {
 	CastRegenProcs     []CastRegenProc
 	Procs              []ProcEffect
 	OnUse              []OnUseEffect
+	// WeaponDamage is aura 79 of a talent that needs a kind of weapon
+	// (Two-Handed Weapon Specialization): it counts while the main hand is
+	// one of those kinds, so it follows a weapon swap.
+	WeaponDamage []WeaponDamageMod
+	// OffHandDamagePct is aura 122: percent more off-hand weapon damage
+	// (Dual Wield Specialization).
+	OffHandDamagePct float64
+	// Combo points. ComboCritPointPct is the chance that a critical strike
+	// of an ability that awards a combo point awards a second one (Seal
+	// Fate, Blood Frenzy); FinisherPointPct the chance that a finishing move
+	// awards one (Ruthlessness); FinisherEnergy the energy a five-point
+	// finishing move returns on average (Relentless Strikes). ComboUpkeep is
+	// what a finisher that only keeps a buff up takes per second (Slice and
+	// Dice): combo points and energy.
+	ComboCritPointPct    float64
+	FinisherPointPct     float64
+	FinisherEnergy       float64
+	ComboUpkeepPointsPS  float64
+	ComboUpkeepEnergyPS  float64
+	// BaseDamagePct is percent more damage of single spells, by first rank
+	// (a rule that names a spell: Improved Mind Flay).
+	BaseDamagePct map[int]float64
+	// ThreatPct is percent more of all threat generated (aura 10 with every
+	// school) that talents give: Defiance. The class's stance or form
+	// multiplier (threat.json) comes first, this one on top of it.
+	ThreatPct float64
+	// TalentRanks is the points in every talent the character has (talent
+	// spell id -> rank), for rules that only need to know a talent is taken
+	// (Holy Shield's block). Shared by clones: never written after Decode.
+	TalentRanks map[int]int
+	// Maelstrom is the shaman's Maelstrom Weapon, nil without the talent.
+	Maelstrom       *MaelstromWeapon
 	DotCritSchools  uint32  // school mask whose DoTs may crit (e.g. Pandemic)
 	LifeTapPct      float64 // Improved Life Tap: percent more mana per tap
 	HealingPct      float64 // percent more healing done
@@ -243,8 +287,40 @@ func (m Mods) Clone() Mods {
 	if len(m.OnUse) > 0 {
 		out.OnUse = append([]OnUseEffect(nil), m.OnUse...)
 	}
+	if len(m.WeaponDamage) > 0 {
+		out.WeaponDamage = append([]WeaponDamageMod(nil), m.WeaponDamage...)
+	}
 	return out
 }
+
+// WeaponDamageMod is percent damage done (aura 79) that needs a kind of
+// weapon in the main hand.
+type WeaponDamageMod struct {
+	SubclassMask uint32  // item subclasses of the weapons it works with
+	SchoolMask   uint32  // bit = 1 << School
+	Pct          float64
+}
+
+// schoolDamagePct is the percent damage done in a school: the talents' aura
+// 79, with the ones that need a kind of weapon counted while the main hand
+// is one.
+func (st *State) schoolDamagePct(sc School) float64 {
+	v := st.Mods.SchoolDamagePct[sc]
+	for _, w := range st.Mods.WeaponDamage {
+		if w.SchoolMask&(1<<uint(sc)) != 0 && st.MainHand.Fits(w.SubclassMask) {
+			v += w.Pct
+		}
+	}
+	return v
+}
+
+// MaxComboPoints is what a finishing move spends at most; the model spends
+// finishers at that.
+const MaxComboPoints = 5
+
+// FlatFor is the sum of the talents' flat modifiers of an op for a spell,
+// for the class modules.
+func (m *Mods) FlatFor(op SpellModOp, sp *Spell) float64 { return m.flat(op, sp) }
 
 // flat sums the flat modifiers of an op for a spell.
 func (m *Mods) flat(op SpellModOp, sp *Spell) float64 {

@@ -83,7 +83,13 @@ type Catalog struct {
 	// in it, whatever SkillLineAbility says about its level.
 	talentSpells map[int]bool
 	rankOf       map[int]int    // spell id -> rank number (1 = first rank)
-	names   map[int]string // every spell's name in the client's language
+	// timed marks every spell of the client that is an ability one uses for a
+	// while: not passive, and with a cooldown or a duration that ends.
+	timed map[int]bool
+	// weaponMask is the kinds of weapon a spell needs, for every spell of
+	// the client (SpellEquippedItems, item class 2: a subclass mask).
+	weaponMask map[int]uint32
+	names      map[int]string // every spell's name in the client's language
 	prepMu  sync.Mutex
 	prepped bool
 }
@@ -109,6 +115,45 @@ var (
 	catMu   sync.Mutex
 	catMemo = map[catKey]*Catalog{}
 )
+
+// keptUpMs: a buff that lasts at least this long and has no cooldown counts
+// as always active.
+const keptUpMs = 5 * 60 * 1000
+
+// TimedAbility reports whether a spell is an ability the player uses for a
+// while (Death Wish, Bestial Wrath, Presence of Mind, Ice Barrier): it is not
+// passive and it has a cooldown or a duration shorter than keptUpMs. A
+// talent that is such a spell does not change the character all the time,
+// unlike a passive talent, a form that stays up or a buff of minutes.
+func (c *Catalog) TimedAbility(spellID int) bool { return c.timed[spellID] }
+
+// WeaponMask is the kinds of weapon a spell or talent needs equipped (an item
+// subclass mask of weapons, see engine.Weapon.Fits); 0 = none.
+func (c *Catalog) WeaponMask(spellID int) uint32 { return c.weaponMask[spellID] }
+
+// loadWeaponMasks reads which spells need a kind of weapon. The table is
+// optional: without it no spell asks for one.
+func (c *Catalog) loadWeaponMasks(t *db2.Table) {
+	if t == nil || !t.Has("SpellID") || !t.Has("EquippedItemClass") || !t.Has("EquippedItemSubclass") {
+		return
+	}
+	cSpell, cClass, cSub := t.Col("SpellID"), t.Col("EquippedItemClass"), t.Col("EquippedItemSubclass")
+	const itemClassWeapon = 2
+	for i := 0; i < t.Len(); i++ {
+		r := t.Row(i)
+		if r.IntAt(cClass) != itemClassWeapon {
+			continue
+		}
+		id, mask := r.IntAt(cSpell), r.Uint32At(cSub)
+		if mask == 0 {
+			continue
+		}
+		c.weaponMask[id] = mask
+		if sp := c.Spells[id]; sp != nil {
+			sp.WeaponMask = mask
+		}
+	}
+}
 
 // Name is a spell's name in the client's language ("" without the table),
 // also for spells outside the class's family (some talents).
@@ -136,6 +181,7 @@ const (
 	effHealthLeech  = 9
 	effHeal         = 10
 	effEnergize     = 30
+	powerEnergy     = 3 // EffectMiscValue_0 of an energize effect: the power type
 
 	auraPeriodicDamage   = 3
 	auraPeriodicHeal     = 8
@@ -346,6 +392,8 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 		skillSpells:   map[int]int{},
 		granted:       map[int]bool{},
 		rankOf:        map[int]int{},
+		timed:         map[int]bool{},
+		weaponMask:    map[int]uint32{},
 		names:         nameOf,
 	}
 	cOptSet, cOptSpell := classOpt.Col("SpellClassSet"), classOpt.Col("SpellID")
@@ -386,6 +434,11 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 		if d > 0 {
 			cat.DurationMs[id] = d
 		}
+		// A buff of minutes without a cooldown (Trueshot Aura) is kept up
+		// all the time; anything shorter, or with a cooldown, is not.
+		if r.IntAt(cMA0)&attrPassive == 0 && ((d > 0 && d < keptUpMs) || cdOf[id].recovery > 0) {
+			cat.timed[id] = true
+		}
 		sp := cat.Spells[id]
 		if sp == nil {
 			continue
@@ -421,6 +474,7 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 		effects.Col("EffectSpellClassMask_2"), effects.Col("EffectSpellClassMask_3")
 	cEPerLvl, cEVar, cECoef := effects.Col("EffectRealPointsPerLevel"), effects.Col("Variance"), effects.Col("EffectBonusCoefficient")
 	cEPer, cEAmp := effects.Col("EffectAuraPeriod"), effects.Col("EffectAmplitude")
+	cEPerPoint := effects.Col("EffectPointsPerResource")
 	for i := 0; i < effects.Len(); i++ {
 		r := effects.Row(i)
 		if r.IntAt(cEDiff) != 0 {
@@ -457,6 +511,9 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 			Coeff:    r.FloatAt(cECoef),
 			PeriodMs: r.IntAt(cEPer),
 		}
+		if cEPerPoint >= 0 {
+			eff.PerPoint = r.FloatAt(cEPerPoint)
+		}
 		// A leech returns its damage as health, times the effect's
 		// multiplier (1 for Drain Life, Siphon Life and Death Coil).
 		leech := func() {
@@ -490,7 +547,9 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 				sp.WeaponPct = eff.BP
 			}
 			if sp.Direct == nil {
-				sp.Direct = &engine.Effect{Index: eff.Index}
+				// The percent is the weapon's; a strike of a magic school
+				// keeps its spell power coefficient (Seal of Command).
+				sp.Direct = &engine.Effect{Index: eff.Index, Coeff: eff.Coeff}
 			}
 		case effHealthLeech:
 			leech()
@@ -499,7 +558,11 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 			sp.Direct = eff
 			sp.IsHeal = true
 		case effEnergize:
-			sp.GivesMana = true
+			if r.IntAt(cEMisc0) == powerEnergy {
+				sp.EnergyGain = eff.BP
+			} else {
+				sp.GivesMana = true
+			}
 		case effApplyAura:
 			switch aura {
 			case auraPeriodicDamage:
@@ -528,6 +591,9 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 	}
 	if traitDefs != nil {
 		cat.loadTraitsFrom(traitDefs, traitPoints, traitCurves)
+	}
+	if equipped, err := db2.Load(cacheDir, "SpellEquippedItems", build, locale); err == nil {
+		cat.loadWeaponMasks(equipped)
 	}
 
 	// Skill spells and the explicit rank links from SkillLineAbility.

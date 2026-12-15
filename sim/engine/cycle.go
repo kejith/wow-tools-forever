@@ -73,13 +73,27 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			execActs = append(execActs, promoted)
 			mNorm := Evaluate(st, subFight, normal, metric)
 			mExec := Evaluate(st, subFight, execActs, metric)
+			// When the resource is short, the rotation's other abilities
+			// would take it before the execute ability sees any: the phase
+			// may also be the execute ability alone (Execute on all rage).
+			only := []Action{promoted}
+			for _, a := range execActs {
+				if a.Spell == nil {
+					only = append(only, a)
+				}
+			}
+			if mOnly := Evaluate(st, subFight, only, metric); mOnly.DPS > mExec.DPS {
+				mExec = mOnly
+			}
 			out := mNorm
 			out.DPS = (1-w)*mNorm.DPS + w*mExec.DPS
 			out.Value = out.DPS
 			out.ManaSpentPS = (1-w)*mNorm.ManaSpentPS + w*mExec.ManaSpentPS
+			out.Breakdown = blendRows(mNorm.Breakdown, 1-w, mExec.Breakdown, w)
 			return out
 		}
 	}
+	st = withOnUseSpellMods(st, fight)
 	if len(st.Mods.OnUse) > 0 || len(st.Mods.Procs) > 0 {
 		// Resolve expected proc & on-use uptimes into effective stat deltas,
 		// damage/cost multipliers, and instant proc/extra-attack DPS.
@@ -93,9 +107,13 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		critRate := castRate * (avgCrit / 100)
 		meleeRate := 0.0
 		if st.MainHand.Speed > 0 {
-			meleeRate = (1 + st.MeleeHastePct/100) / st.MainHand.Speed
-			if st.OffHand.Speed > 0 {
-				meleeRate += (1 + st.MeleeHastePct/100) / st.OffHand.Speed
+			// Swings that land: a miss, dodge or parry triggers nothing.
+			mh, oh := meleeSwings(st, NewTargetForFight(st.Level, fight), 0)
+			if mh.sec > 0 {
+				meleeRate = mh.land / mh.sec
+			}
+			if oh.sec > 0 {
+				meleeRate += oh.land / oh.sec
 			}
 		} else if st.ClassFile == "DRUID" && st.Spec == "feral" {
 			meleeRate = 1 + st.MeleeHastePct/100
@@ -127,11 +145,18 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			}
 			m.DPS = m.DPS*ps.DamageMult + extraDPS
 			m.Value = m.DPS
+			m.Breakdown = append(m.Breakdown, ps.Rows...)
 		} else if metric == "hps" && ps.DamageMult != 1 {
 			m.HPS *= ps.DamageMult
 			m.Value = m.HPS
 		}
 		return m
+	}
+	// An ability that needs another kind of weapon than the one in the main
+	// hand is not cast (Backstab without a dagger).
+	actions = usableActions(st, actions)
+	if metric == "dps" && !fight.comboBound && hasFinisher(actions) {
+		return evaluateCombo(st, fight, actions, metric)
 	}
 	tgt := NewTargetForFight(st.Level, fight)
 	m := Metrics{Metric: metric}
@@ -169,6 +194,8 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		autoAtkDPS, autoShotDPS, petDPS = passiveSources(st, tgt, fight, actions)
 	}
 	usesRage, usesEnergy := usesNonMana(actions)
+	finisherPS := 0.0     // finishing moves per second so far
+	energyIncomePS := 0.0 // energy per second the casts return beyond their cost
 	for _, a := range actions {
 		if a.Kind == "wand" || a.Kind == "mana" || a.Kind == "burn" || a.Kind == "execute" ||
 			a.Kind == "autoattack" || a.Kind == "autoshot" || a.Kind == "pet" || a.Spell == nil {
@@ -178,6 +205,14 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		res := ResolveCastIn(a.Spell, st, tgt, ctx, nil)
 		if usesEnergy {
 			res.ManaCost = res.EnergyCost
+			if a.Spell.Cost.ComboPoints {
+				res.ManaCost = math.Max(0, res.ManaCost-st.Mods.FinisherEnergy)
+			}
+			// What the cast returns (Shank) comes off its cost; more than
+			// that is income of the budget.
+			if gain := a.Spell.EnergyGain; gain > 0 {
+				res.ManaCost -= gain
+			}
 		} else if usesRage {
 			res.ManaCost = res.RageCost
 		}
@@ -198,7 +233,13 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		case "dot", "hot", "cooldown", "debuff":
 			p.cycle = res.DurationSec
 			if a.Kind == "cooldown" {
-				p.cycle = math.Max(res.CooldownSec, a.CycleSec)
+				// A cooldown starts when the cast ends (Mind Blast, Aimed
+				// Shot): the cast time is part of the cycle.
+				cd := res.CooldownSec
+				if cd > 0 && !a.Spell.Channeled {
+					cd += sh.CastSec
+				}
+				p.cycle = math.Max(cd, a.CycleSec)
 			}
 			if a.Kind == "debuff" {
 				// Cast once per duration, and at least once per fight: a
@@ -207,6 +248,21 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			}
 			if p.cycle <= 0 {
 				continue
+			}
+			if usesEnergy && a.Spell.Cost.ComboPoints {
+				// A finishing move is cast as often as the combo points
+				// allow (evaluateCombo): the points left for it, in the
+				// rotation's order.
+				if fight.comboBound {
+					most := math.Max(0, fight.finisherPS-finisherPS)
+					if most <= 1e-9 {
+						continue
+					}
+					if 1/p.cycle > most {
+						p.cycle = 1 / most
+					}
+				}
+				finisherPS += 1 / p.cycle
 			}
 			on := 1.0 // casts per cycle (enemies it is kept on, or 1 for ground/area spells)
 			dmgMult := 1.0
@@ -238,6 +294,10 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			p.hps = res.Healing / p.cycle
 			p.mps = res.ManaCost / p.cycle * on
 			p.leech = res.Leech / p.cycle * dmgMult
+			if p.mps < 0 {
+				energyIncomePS -= p.mps
+				p.mps = 0
+			}
 		case "filler", "heal":
 			if fillerIdx >= 0 {
 				continue // one filler is enough for the closed form
@@ -408,6 +468,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if metric == "dps" && (len(st.Mods.StackProcs) > 0 || len(st.Mods.CritDebuffs) > 0) {
 		var schoolCasts [NumSchools]float64
 		var schoolHits [NumSchools]float64
+		baseCasts := map[int]float64{} // landed casts per second by spell (first rank)
 		for i, p := range parts {
 			if i == fillerIdx || p.act.Spell == nil || p.cycle <= 0 {
 				continue
@@ -415,6 +476,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			sc := p.sh.School
 			casts := (p.share / p.res.ExecuteSec) * p.sh.HitChance
 			schoolCasts[sc] += casts
+			baseCasts[p.act.Spell.BaseID] += casts
 			if p.sh.DirectAvg > 0 {
 				schoolHits[sc] += casts
 			}
@@ -427,6 +489,9 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			sc := f.sh.School
 			casts := (fillerShare / fExec) * f.sh.HitChance
 			schoolCasts[sc] += casts
+			if f.act.Spell != nil {
+				baseCasts[f.act.Spell.BaseID] += casts
+			}
 			if f.sh.DirectAvg > 0 {
 				schoolHits[sc] += casts
 			}
@@ -440,9 +505,15 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		}
 		for _, sp := range st.Mods.StackProcs {
 			castsPS := 0.0
-			for sc := School(0); sc < NumSchools; sc++ {
-				if sp.SchoolMask&(1<<uint(sc)) != 0 {
-					castsPS += schoolCasts[sc]
+			if len(sp.TriggerBases) > 0 {
+				for base := range sp.TriggerBases {
+					castsPS += baseCasts[base]
+				}
+			} else {
+				for sc := School(0); sc < NumSchools; sc++ {
+					if sp.SchoolMask&(1<<uint(sc)) != 0 {
+						castsPS += schoolCasts[sc]
+					}
 				}
 			}
 			p := math.Min(1, sp.ChancePct/100)
@@ -686,7 +757,9 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	poolMax := st.ManaMax
 	if usesEnergy {
 		poolMax = 100
-		regenCast, regenIdle = 10.0, 10.0
+		// What keeps Slice and Dice up comes off the income.
+		income := math.Max(0, 10.0+energyIncomePS-st.Mods.ComboUpkeepEnergyPS)
+		regenCast, regenIdle = income, income
 	} else if usesRage {
 		poolMax = 25
 		r := rageBudgetPS(st.Level, autoAtkDPS)
@@ -930,6 +1003,23 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		}
 		return keep[i]
 	}
+	if autoShotDPS > 0 {
+		// A shot with a cast time holds the Auto Shot back until it is
+		// done (Aimed Shot): each cast costs the Auto Shot its mean delay.
+		_, shotSec := rangedAutoShotHit(st, tgt)
+		lost := 0.0
+		for i, p := range parts {
+			if p.sh.CastSec <= 0 || p.res.ExecuteSec <= 0 {
+				continue
+			}
+			casts := p.share / p.res.ExecuteSec * kept(i)
+			if i == fillerIdx {
+				casts = share / p.res.ExecuteSec
+			}
+			lost += casts * autoShotDelay(p.sh.CastSec, shotSec)
+		}
+		autoShotDPS *= math.Max(0, 1-lost)
+	}
 	m.DPS = damage(chosen) + autoAtkDPS + autoShotDPS + petDPS
 	// Weapon imbues ride on the weapon hits: the white swings and the
 	// rotation's weapon abilities as often as the plan casts them.
@@ -951,6 +1041,9 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 			}
 		}
 		imbues = imbueRows(st, tgt, yellowMH, yellowOH)
+		if row, ok := maelstromRow(st, tgt, yellowMH); ok {
+			imbues = append(imbues, row)
+		}
 		for _, r := range imbues {
 			m.DPS += r.Value
 		}
@@ -965,6 +1058,27 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	// every leech spell cut alike.
 	_, _, leechAll := maintenance(share, 1)
 	m.selfHealEven = leechAll*maintScale + share*fLeech + chosen.recover*sLeech
+
+	// Combo points: what the abilities make and what the finishers spend,
+	// per second (evaluateCombo balances the two).
+	if usesEnergy {
+		m.comboSpent = st.Mods.ComboUpkeepPointsPS
+		for i, p := range parts {
+			if p.res.ExecuteSec <= 0 || p.act.Spell == nil {
+				continue
+			}
+			casts := p.share / p.res.ExecuteSec * kept(i)
+			if i == fillerIdx {
+				casts = share / p.res.ExecuteSec
+			}
+			switch sp := p.act.Spell; {
+			case sp.Cost.ComboPoints:
+				m.comboSpent += casts * (MaxComboPoints - st.Mods.FinisherPointPct/100)
+			case sp.IsPhysical && !sp.NoCombo && sp.Cost.Energy > 0:
+				m.comboMade += casts * p.sh.HitChance * (1 + p.sh.CritPct/100*st.Mods.ComboCritPointPct/100)
+			}
+		}
+	}
 
 	// Breakdown.
 	for i, p := range parts {

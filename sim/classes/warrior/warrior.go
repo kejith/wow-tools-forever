@@ -80,10 +80,16 @@ func prepare(cat *catalog.Catalog) {
 			sp.AreaMax = 2
 		}
 	}
+	// Execute's damage is a script on a dummy effect: its base points, plus
+	// 3/6/9/12/15 per point of rage beyond the cost (EffectChainAmplitude),
+	// no share of the attack power. The model casts it at its cost, so only
+	// the base points count.
 	for _, id := range cat.Chains[Execute] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
-			sp.APCoeff = 0.20
+			if bp, ok := executeBase[id]; ok && sp.Direct == nil {
+				sp.Direct = &engine.Effect{BP: bp}
+			}
 		}
 	}
 	for _, id := range cat.Chains[ShieldSlam] {
@@ -111,10 +117,11 @@ func prepare(cat *catalog.Catalog) {
 			}
 		}
 	}
+	// Rend deals its base points per tick: the client gives it no share of
+	// the attack power.
 	for _, id := range cat.Chains[Rend] {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
-			sp.APCoeff = 0.15
 		}
 	}
 }
@@ -130,11 +137,16 @@ func AreaSpells(cat *catalog.Catalog, known map[int]bool, level int) []*engine.S
 	return out
 }
 
+// executeBase is the base damage of each Execute rank (effect 0, a dummy).
+var executeBase = map[int]float64{5308: 125, 20658: 200, 20660: 325, 20661: 450, 20662: 600}
+
 // Choices returns candidate Arms/Fury DPS rotation building blocks.
 func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engine.Choices {
 	best := func(base int) *engine.Spell { return cat.BestRank(base, known, level) }
 	c := engine.Choices{}
-	for _, base := range []int{MortalStrike, Bloodthirst, Whirlwind} {
+	// Slam has a 15 s cooldown in Forever (SpellCooldowns, category 2412;
+	// Improved Slam shortens it): one cast per cooldown, not a filler.
+	for _, base := range []int{MortalStrike, Bloodthirst, Whirlwind, Slam} {
 		if sp := best(base); sp != nil && sp.Direct != nil {
 			c.Optional = append(c.Optional, engine.Action{Kind: "cooldown", Spell: sp})
 		}
@@ -145,10 +157,8 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 	if sp := best(Execute); sp != nil && sp.Direct != nil {
 		c.Tail = append(c.Tail, engine.Action{Kind: "execute", Spell: sp})
 	}
-	for _, base := range []int{HeroicStrike, Slam} {
-		if sp := best(base); sp != nil && sp.Direct != nil {
-			c.Fillers = append(c.Fillers, sp)
-		}
+	if sp := best(HeroicStrike); sp != nil && sp.Direct != nil {
+		c.Fillers = append(c.Fillers, sp)
 	}
 	if enemies > 1 {
 		if sp := best(Cleave); sp != nil && sp.Direct != nil {

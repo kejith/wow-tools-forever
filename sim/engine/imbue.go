@@ -234,3 +234,40 @@ func swingProcWeight(p ProcEffect, meleeRatePS, meleeCritRatePS float64) float64
 	}
 	return up
 }
+
+// MaelstromWeapon is the shaman talent: a landed main-hand hit may add a
+// charge; each charge makes the next Lightning Bolt cast faster, cheaper and
+// stronger, and at Stacks charges it is instant and free. The model casts
+// one bolt per full set of charges.
+type MaelstromWeapon struct {
+	// PPM: charges per minute of swinging. The talent text says the chance
+	// depends on the weapon's speed; that its number is a rate per minute is
+	// an assumption (the table that would say so is not in the cache).
+	PPM         float64
+	PctPerStack float64 // percent more damage per charge
+	Stacks      int     // charges for an instant, free bolt
+	Spell       *Spell  // the Lightning Bolt rank cast (the class module sets it)
+}
+
+// maelstromRow is the damage of the Lightning Bolts Maelstrom Weapon pays
+// for: the landed main-hand hits (white swings and the weapon strikes of
+// the rotation, yellowMH per second) make the charges.
+func maelstromRow(st *State, tgt Target, yellowMH float64) (Row, bool) {
+	mw := st.Mods.Maelstrom
+	if mw == nil || mw.Spell == nil || mw.Stacks <= 0 || mw.PPM <= 0 || st.MainHand.Speed <= 0 {
+		return Row{}, false
+	}
+	mh, _ := meleeSwings(st, tgt, 0)
+	hits := yellowMH
+	if mh.sec > 0 {
+		hits += mh.land / mh.sec
+	}
+	chance := math.Min(1, mw.PPM*st.MainHand.Speed/60)
+	bolts := hits * chance / float64(mw.Stacks)
+	// The bolt is a cast like any other, without its cast time and cost.
+	dmg := ResolveCast(mw.Spell, st, tgt, nil).Damage * (1 + float64(mw.Stacks)*mw.PctPerStack/100)
+	if dps := bolts * dmg; dps > 0 {
+		return Row{SpellID: mw.Spell.ID, BaseID: mw.Spell.BaseID, Label: mw.Spell.Name, Kind: "imbue", Value: dps}, true
+	}
+	return Row{}, false
+}

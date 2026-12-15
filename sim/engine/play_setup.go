@@ -157,6 +157,8 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 		fight.PetKind == string(PetSacrifice) || len(fight.CustomBuffs) > 0 {
 		st, fight = ApplyRaidPreset(st, fight)
 	}
+	actions = usableActions(st, actions)
+	st = withOnUseSpellMods(st, fight)
 	tgt := NewTargetForFight(st.Level, fight)
 	p := &player{
 		st: st, fight: fight, metric: metric, enemies: 1,
@@ -212,7 +214,7 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 		// evaluated dynamically per target during playback.
 		s := slot{act: a, shape: ShapeIn(a.Spell, st, tgt, nil)}
 		if usesEnergy {
-			s.shape.ManaCost = s.shape.EnergyCost
+			s.shape.ManaCost = math.Max(0, s.shape.EnergyCost-s.act.Spell.EnergyGain)
 		} else if usesRage {
 			s.shape.ManaCost = s.shape.RageCost
 		}
@@ -438,6 +440,7 @@ func (p *player) newScratch() playScratch {
 		grpReady: make([]float64, len(p.cdGroups)+1),
 		procs:    newProcRuntime(p.st.Mods),
 	}
+	sc.procs.resolveSpells(p.st, NewTargetForFight(p.st.Level, p.fight))
 	total := 0
 	for d := range p.dots {
 		n := 1

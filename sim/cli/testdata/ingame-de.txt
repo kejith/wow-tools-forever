@@ -114,14 +114,16 @@
    *Geringes Magierblutelixier  1 in den Taschen · +6 Mana pro 5 Sek. (30 Min.)  7s 93c
    *Elixier der geringen Willenskraft  1 in den Taschen · +6 Willenskraft (30 Min.)  5s 45c
    *Rolle der Willenskraft II  +7 Willenskraft (30 Min.)  99c
-  Kampf-Set: Schaden  +16,2 DPS
+  Kampf-Set: Schaden  +16,5 DPS
    *Geringes Arkanelixier  1 in den Taschen · +15 Zaubermacht (30 Min.)  8s 49c
    *Salziger Meeresfrüchteeintopf  +14 Zaubermacht (15 Min.)  10s 97c
    *Schwaches Zauberöl  +8 Zaubermacht, +8 Heilung (30 Min.)  2s 99c
    *Trank des Zauberschlags  +16 Zaubermacht (30 Sek.)  8s
     Rolle der Intelligenz II  +8 Intelligenz (30 Min.)  1s 19c
     Elixier der geringen Intelligenz  5 in den Taschen · +6 Intelligenz (30 Min.)  4s
+    Geringes Magierblutelixier  1 in den Taschen · +6 Mana pro 5 Sek. (30 Min.)  7s 93c
     Elixier der geringen Willenskraft  1 in den Taschen · +6 Willenskraft (30 Min.)  5s 45c
+    Rolle der Willenskraft II  +7 Willenskraft (30 Min.)  99c
   Heiltränke  
    *Großer verfärbter Heiltrank  stellt 975–1105 Gesundheit wieder her  6s 78c
     Verfärbter Heiltrank  stellt 600–680 Gesundheit wieder her  5s 4c

@@ -9,7 +9,7 @@ import (
 )
 
 // Version of the engine contract; printed by --version and in the output.
-const Version = "0.12.0"
+const Version = "0.13.0"
 
 // Input is the bundle the Python side sends. Stats are the character
 // sheet's totals (gear included) from the WoW Tools Forever snapshot; deltas are

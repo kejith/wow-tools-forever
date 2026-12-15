@@ -19,6 +19,12 @@ const (
 )
 
 
+// aimedMultiCategory is the cooldown category Aimed Shot and Multi-Shot share.
+const aimedMultiCategory = 2
+
+// The shots deal the client's base points: Arcane Shot and Serpent Sting
+// carry no share of the attack power in its tables.
+
 // Prepare flags Hunter shots as ranged physical/magic attacks with proper cooldowns
 // and links Volley with its periodic AoE pulse spell.
 func Prepare(cat *catalog.Catalog) {
@@ -44,8 +50,10 @@ func prepare(cat *catalog.Catalog) {
 					sp.Area = true
 					sp.AreaMax = 3
 				}
-				if base == ArcaneShot {
-					sp.APCoeff = 0.15
+				// Aimed Shot and Multi-Shot share one cooldown in Forever
+				// (SpellCategories.Category 2, 6 s).
+				if base == AimedShot || base == MultiShot {
+					sp.CooldownGroup = aimedMultiCategory
 				}
 			}
 		}
@@ -54,7 +62,6 @@ func prepare(cat *catalog.Catalog) {
 		if sp := cat.Spells[id]; sp != nil {
 			sp.IsPhysical = true
 			sp.IsRanged = true
-			sp.APCoeff = 0.10
 		}
 	}
 	cat.LinkAreaDummyPulse(Volley, false, false, true)
@@ -96,4 +103,29 @@ func Choices(cat *catalog.Catalog, known map[int]bool, level, enemies int) engin
 // Rotations returns single-target Hunter DPS rotations.
 func Rotations(cat *catalog.Catalog, known map[int]bool, level int) [][]engine.Action {
 	return Choices(cat, known, level, 1).Rotations()
+}
+
+// AutoShot is the hunter's Auto Shot spell.
+const AutoShot = 75
+
+// huntersMark is the first rank of Hunter's Mark; auraRangedAPVersus is the
+// client's aura 127: ranged attack power of everyone who attacks the target.
+const (
+	huntersMark        = 1130
+	auraRangedAPVersus = 127
+)
+
+// HuntersMark returns the ranged attack power the hunter's own mark on the
+// target adds, and the rank that gives it (nil when the hunter knows none).
+func HuntersMark(cat *catalog.Catalog, known map[int]bool, level int) (float64, *engine.Spell) {
+	sp := cat.BestRank(huntersMark, known, level)
+	if sp == nil {
+		return 0, nil
+	}
+	for _, a := range cat.Auras[sp.ID] {
+		if a.Aura == auraRangedAPVersus && a.BP > 0 {
+			return a.BP, sp
+		}
+	}
+	return 0, nil
 }

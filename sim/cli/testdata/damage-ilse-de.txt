@@ -1,4 +1,4 @@
-Ilse, Stufe 28 Priester | Kampfmodell 0.12.0
+Ilse, Stufe 28 Priester | Kampfmodell 0.13.0
 Heilig: 69 Zaubermacht, 5.0 % Krit | Schatten: 69 Zaubermacht, 5.0 % Krit
 6 % deiner Zauber verfehlen einen Gegner 2 Stufen über dir | Mana 1879 | Zauberstab 26.1 DPS
 Mana pro 5 Sek.: 67.7 beim Zaubern, 113.3 außerhalb der Fünf-Sekunden-Regel
@@ -7,63 +7,66 @@ Mana pro 5 Sek.: 67.7 beim Zaubern, 113.3 außerhalb der Fünf-Sekunden-Regel
   Die Rotationen zaubern von jedem Zauber den höchsten Rang; ein niedrigerer Rang steht wegen seines Schadens pro Mana in der Tabelle.
 
 Welche Rotation wann
-  Maximaler Schaden: 62.5 DPS, dein Mana reicht dafür 45 s
-    Der normale Kampf, als ginge dein Mana nie aus: der meiste Schaden, den du in 60 Sekunden machen kannst, egal was es kostet. Dein Mana reicht dafür 45 s. Ein Kampf, der länger dauert, braucht die Rotation des normalen Kampfs.
-    1. Schattenwort: Schmerz (Rang 3) (10.1 DPS): auf dem Gegner halten
-    2. Verschlingende Seuche (Rang 1) (6.9 DPS): auf dem Gegner halten
-    3. Gedankenschlag (Rang 3) (15.3 DPS): immer wenn bereit
-    4. Göttliche Pein (Rang 4) (30.3 DPS): füllt die restliche Zeit
-    Weggelassen: Heiliges Feuer (Rang 2) (-1.9)
-  Dauerkampf: 42.8 DPS
-    10 Minuten Kampf ohne Pause. Kein Füllzauber: in diesem Kampf ist das Mana bei den Zaubern oben mehr wert, und die Pausen am Zauberstab regenerieren es. Am Ende sind 3 % Mana und 100 % Leben übrig.
-    1. Schattenwort: Schmerz (Rang 3) (9.6 DPS): auf dem Gegner halten
-    2. Gedankenschlag (Rang 3) (13.1 DPS): immer wenn bereit
-    3. Zauberstab (20.1 DPS): füllt die restliche Zeit und kostet kein Mana
-    Weggelassen: Verschlingende Seuche (Rang 1) (-0.5), Heiliges Feuer (Rang 2) (-0.9), Göttliche Pein (Rang 4) (-2.1)
-  Normaler Kampf: 60.6 DPS
-    60 Sekunden gegen einen Gegner 2 Stufen über dir: der Kampf, für den deine Ausrüstung bewertet wird. Ab 59 s ist das Mana leer und der Zauberstab füllt die Lücken. Am Ende sind 3 % Mana und 85 % Leben übrig.
+  Maximaler Schaden: 59.9 DPS, dein Mana reicht dafür 53 s
+    Der normale Kampf, als ginge dein Mana nie aus: der meiste Schaden, den du in 60 Sekunden machen kannst, egal was es kostet. Dein Mana reicht dafür 53 s. Ein Kampf, der länger dauert, braucht die Rotation des normalen Kampfs.
     1. Schattenwort: Schmerz (Rang 3) (9.5 DPS): auf dem Gegner halten
-    2. Verschlingende Seuche (Rang 1) (7.3 DPS): auf dem Gegner halten
+    2. Heiliges Feuer (Rang 2) (11.0 DPS): auf dem Gegner halten
+    3. Verschlingende Seuche (Rang 1) (6.1 DPS): auf dem Gegner halten
+    4. Gedankenschlag (Rang 3) (8.7 DPS): immer wenn bereit
+    5. Göttliche Pein (Rang 4) (24.5 DPS): füllt die restliche Zeit
+  Dauerkampf: 43.0 DPS
+    10 Minuten Kampf ohne Pause. Kein Füllzauber: in diesem Kampf ist das Mana bei den Zaubern oben mehr wert, und die Pausen am Zauberstab regenerieren es. Am Ende sind 6 % Mana und 100 % Leben übrig.
+    1. Schattenwort: Schmerz (Rang 3) (9.9 DPS): auf dem Gegner halten
+    2. Verschlingende Seuche (Rang 1) (2.4 DPS): auf dem Gegner halten
+    3. Gedankenschlag (Rang 3) (10.5 DPS): immer wenn bereit
+    4. Dunkles Opfer (Rang 1): wenn Mana fehlt und das Leben es erlaubt
+    5. Zauberstab (20.2 DPS): füllt die restliche Zeit und kostet kein Mana
+    Weggelassen: Heiliges Feuer (Rang 2) (-1.0), Göttliche Pein (Rang 4) (-2.5)
+  Normaler Kampf: 60.3 DPS
+    60 Sekunden gegen einen Gegner 2 Stufen über dir: der Kampf, für den deine Ausrüstung bewertet wird. Ab 59 s ist das Mana leer und der Zauberstab füllt die Lücken. Am Ende sind 3 % Mana und 71 % Leben übrig.
+    1. Schattenwort: Schmerz (Rang 3) (9.5 DPS): auf dem Gegner halten
+    2. Verschlingende Seuche (Rang 1) (6.9 DPS): auf dem Gegner halten
     3. Gedankenschlag (Rang 3) (13.1 DPS): immer wenn bereit
-    4. Göttliche Pein (Rang 4) (30.3 DPS): füllt die restliche Zeit
+    4. Göttliche Pein (Rang 4) (30.4 DPS): füllt die restliche Zeit
     5. Dunkles Opfer (Rang 1): wenn Mana fehlt und das Leben es erlaubt
     6. Zauberstab (0.4 DPS): wenn das Mana leer ist (zuerst nach 59 s)
-    Weggelassen: Heiliges Feuer (Rang 2) (-0.1)
+    Weggelassen: Heiliges Feuer (Rang 2) (-0.5)
   Schneller Kill: 60.8 DPS
     Ein Gegner, der in 15 Sekunden stirbt. Das Mana reicht für den ganzen Kampf. Am Ende sind 79 % Mana und 100 % Leben übrig.
     1. Schattenwort: Schmerz (Rang 3) (10.6 DPS): auf dem Gegner halten
     2. Gedankenschlag (Rang 3) (17.5 DPS): immer wenn bereit
     3. Göttliche Pein (Rang 4) (32.7 DPS): füllt die restliche Zeit
-    Weggelassen: Verschlingende Seuche (Rang 1) (-2.1), Heiliges Feuer (Rang 2) (-6.4)
-  Boss: 44.7 DPS
-    3 Minuten gegen einen Gegner 3 Stufen über dir. Kein Füllzauber: in diesem Kampf ist das Mana bei den Zaubern oben mehr wert, und die Pausen am Zauberstab regenerieren es. Am Ende sind 5 % Mana und 100 % Leben übrig.
+    Weggelassen: Verschlingende Seuche (Rang 1) (-2.6), Heiliges Feuer (Rang 2) (-6.4)
+  Boss: 43.9 DPS
+    3 Minuten gegen einen Gegner 3 Stufen über dir. Kein Füllzauber: in diesem Kampf ist das Mana bei den Zaubern oben mehr wert, und die Pausen am Zauberstab regenerieren es. Am Ende sind 2 % Mana und 100 % Leben übrig.
     1. Schattenwort: Schmerz (Rang 3) (9.5 DPS): auf dem Gegner halten
-    2. Verschlingende Seuche (Rang 1) (6.1 DPS): auf dem Gegner halten
-    3. Gedankenschlag (Rang 3) (11.6 DPS): immer wenn bereit
-    4. Dunkles Opfer (Rang 1): wenn Mana fehlt und das Leben es erlaubt
-    5. Zauberstab (17.5 DPS): füllt die restliche Zeit und kostet kein Mana
-    Weggelassen: Heiliges Feuer (Rang 2) (-1.0), Göttliche Pein (Rang 4) (-2.1)
-  Mehrere Gegner: 67.0 DPS
-    3 Gegner zugleich, die 30 Sekunden leben; die Zahl ist der Schaden auf allen zusammen. Das Mana reicht für den ganzen Kampf. Am Ende sind 37 % Mana und 100 % Leben übrig.
+    2. Heiliges Feuer (Rang 2) (11.0 DPS): auf dem Gegner halten
+    3. Verschlingende Seuche (Rang 1) (4.1 DPS): auf dem Gegner halten
+    4. Gedankenschlag (Rang 3) (6.4 DPS): immer wenn bereit
+    5. Dunkles Opfer (Rang 1): wenn Mana fehlt und das Leben es erlaubt
+    6. Zauberstab (12.8 DPS): füllt die restliche Zeit und kostet kein Mana
+    Weggelassen: Göttliche Pein (Rang 4) (-1.6)
+  Mehrere Gegner: 66.9 DPS
+    3 Gegner zugleich, die 30 Sekunden leben; die Zahl ist der Schaden auf allen zusammen. Das Mana reicht für den ganzen Kampf. Am Ende sind 38 % Mana und 100 % Leben übrig.
     1. Schattenwort: Schmerz (Rang 3) (27.6 DPS): auf jedem Gegner halten
     2. Verschlingende Seuche (Rang 1) (6.1 DPS): auf einem Gegner halten: die Abklingzeit erlaubt nicht mehr
-    3. Gedankenschlag (Rang 3) (13.1 DPS): immer wenn bereit, auf einen Gegner
-    4. Göttliche Pein (Rang 4) (20.2 DPS): füllt die restliche Zeit, auf einen Gegner
-    Weggelassen: Heiliges Feuer (Rang 2) (-5.1)
+    3. Gedankenschlag (Rang 3) (8.7 DPS): immer wenn bereit, auf einen Gegner
+    4. Göttliche Pein (Rang 4) (24.5 DPS): füllt die restliche Zeit, auf einen Gegner
+    Weggelassen: Heiliges Feuer (Rang 2) (-5.0)
   Viele Gegner: 72.3 DPS
     6 Gegner zugleich, die 20 Sekunden leben; die Zahl ist der Schaden auf allen zusammen. Das Mana reicht für den ganzen Kampf. Am Ende sind 65 % Mana und 100 % Leben übrig.
     1. Schattenwort: Schmerz (Rang 3) (47.7 DPS): auf jedem Gegner halten
     2. Gedankenschlag (Rang 3) (6.6 DPS): immer wenn bereit, auf einen Gegner
     3. Göttliche Pein (Rang 4) (18.0 DPS): füllt die restliche Zeit, auf einen Gegner
     Weggelassen: Verschlingende Seuche (Rang 1) (-2.3), Heiliges Feuer (Rang 2) (-4.0)
-  Deine Ausrüstung wird mit einer schnelleren Schätzung des normalen Kampfs bewertet: 64.6 DPS über 60 s.
+  Deine Ausrüstung wird mit einer schnelleren Schätzung des normalen Kampfs bewertet: 63.6 DPS über 60 s.
 
 Rotationen nach Gruppengröße (1–8, 9+)
 Gruppengröße  DPS   Pro Gegner  Rotation
-1 Gegner      62.3  62.3        Schattenwort: Schmerz (Rang 3) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
+1 Gegner      59.9  59.9        Schattenwort: Schmerz (Rang 3) -> Heiliges Feuer (Rang 2) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
 2 Gegner      61.5  30.8        Schattenwort: Schmerz (Rang 3) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
-3 Gegner      67.0  22.3        Schattenwort: Schmerz (Rang 3) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
-4 Gegner      70.8  17.7        Schattenwort: Schmerz (Rang 3) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
+3 Gegner      66.9  22.3        Schattenwort: Schmerz (Rang 3) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
+4 Gegner      68.5  17.1        Schattenwort: Schmerz (Rang 3) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
 5 Gegner      69.6  13.9        Schattenwort: Schmerz (Rang 3) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
 6 Gegner      71.6  11.9        Schattenwort: Schmerz (Rang 3) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
 7 Gegner      72.0  10.3        Schattenwort: Schmerz (Rang 3) -> Verschlingende Seuche (Rang 1) -> Gedankenschlag (Rang 3) -> Göttliche Pein (Rang 4)
@@ -82,17 +85,17 @@ Schattenwort: Schmerz (Rang 3)  6 x 32 über 18 s           179      95    sofor
 Gedankenschlag (Rang 1)         70-74                      69       50    1.5 s       8.6 pro Abklingzeit   46.0               1.38      41%          -          -
 Gedankenschlag (Rang 2)         99-105                     98       80    1.5 s       12.3 pro Abklingzeit  65.6               1.23      41%          -          -
 Gedankenschlag (Rang 3)         132-140                    131      110   1.5 s       16.4 pro Abklingzeit  87.4               1.19      41%          -          Maximaler Schaden, Dauerkampf, Normaler Kampf, Schneller Kill, Boss, Mehrere Gegner, Viele Gegner
-Verschlingende Seuche (Rang 1)  8 x 23 über 24 s           172      215   sofort      7.2 pro Abklingzeit   114.8              0.80      75%          -          Maximaler Schaden, Normaler Kampf, Boss, Mehrere Gegner
+Verschlingende Seuche (Rang 1)  8 x 23 über 24 s           172      215   sofort      7.2 pro Abklingzeit   114.8              0.80      75%          -          Maximaler Schaden, Dauerkampf, Normaler Kampf, Boss, Mehrere Gegner
 Heiliges Feuer (Rang 1)         104-118 + 5 x 8 über 10 s  151      85    3.5 s       15.1 gehalten         43.1               1.78      102%         -          -
-Heiliges Feuer (Rang 2)         113-128 + 5 x 8 über 10 s  166      95    3.5 s       16.6 gehalten         47.3               1.74      102%         -          -
+Heiliges Feuer (Rang 2)         113-128 + 5 x 8 über 10 s  166      95    3.5 s       16.6 gehalten         47.3               1.74      102%         -          Maximaler Schaden, Boss
 Zauberstab                                                          0                 26.1                  26.1                                      reicht
 * der meiste Schaden pro Mana und der meiste pro Sekunde unter den Zaubern, die du am Stück zaubern kannst
 
 Was ein Punkt bringt (DPS; in Klammern: so viele Punkte Zaubermacht bringen dasselbe)
-  Zaubermacht: 0.342 (1.00) in einem Kampf von 60 s, 0.117 (1.00) in einem von 300 s
-  Intelligenz: 0.043 (0.12) in einem Kampf von 60 s, 0.031 (0.26) in einem von 300 s
-  Willenskraft: 0.010 (0.03) in einem Kampf von 60 s, 0.037 (0.32) in einem von 300 s
+  Zaubermacht: 0.344 (1.00) in einem Kampf von 60 s, 0.118 (1.00) in einem von 300 s
+  Intelligenz: 0.043 (0.12) in einem Kampf von 60 s, 0.030 (0.26) in einem von 300 s
+  Willenskraft: 0.010 (0.03) in einem Kampf von 60 s, 0.038 (0.32) in einem von 300 s
   Ausdauer: 0.000 (0.00) in einem Kampf von 60 s, 0.000 (0.00) in einem von 300 s
-  Mana pro 5 Sek.: 0.024 (0.07) in einem Kampf von 60 s, 0.101 (0.86) in einem von 300 s
-  Zaubertreffer, pro 1 %: 0.345 (1.01) in einem Kampf von 60 s, 0.285 (2.43) in einem von 300 s
-  Zauberkrit, pro 1 %: 0.213 (0.62) in einem Kampf von 60 s, 0.072 (0.62) in einem von 300 s
+  Mana pro 5 Sek.: 0.024 (0.07) in einem Kampf von 60 s, 0.101 (0.85) in einem von 300 s
+  Zaubertreffer, pro 1 %: 0.319 (0.93) in einem Kampf von 60 s, 0.280 (2.38) in einem von 300 s
+  Zauberkrit, pro 1 %: 0.209 (0.61) in einem Kampf von 60 s, 0.062 (0.52) in einem von 300 s

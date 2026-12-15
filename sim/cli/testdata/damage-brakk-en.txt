@@ -1,4 +1,4 @@
-Brakk, level 53 Hexenmeister | combat engine 0.12.0
+Brakk, level 53 Hexenmeister | combat engine 0.13.0
 Shadow: 261 spell power, 5.3% crit | Fire: 189 spell power, 5.3% crit
 1% of your spells miss an enemy 2 levels above you | mana 3346 | wand 46.4 DPS
 Mana per 5 sec.: 10.0 while casting, 118.8 outside the five-second rule | Life Tap: 517 mana for 431 health
@@ -25,7 +25,7 @@ Which rotation when
     5. Zermürben (Rang 1) (108.6 DPS): fills the rest of the time
     6. Aderlass (Rang 5): as soon as the health allows it and the mana has room for it, and when the mana is gone
     7. Blutsauger (Rang 5) (8.0 DPS): when the health is too low to trade for mana and the mana is running out (first after 4:03 min)
-    Left out: Todesmantel (Rang 2) (-4.2), Seelenfeuer (Rang 1) (-17.5), Feuerbrand (Rang 6) (-26.5), Schattenblitz (Rang 8) (-73.1), Seelendieb (Rang 3) (-115.4), Sengender Schmerz (Rang 3) (-117.8)
+    Left out: Todesmantel (Rang 2) (-4.2), Seelenfeuer (Rang 1) (-18.3), Feuerbrand (Rang 6) (-26.5), Schattenblitz (Rang 8) (-73.1), Sengender Schmerz (Rang 3) (-117.8), Seelendieb (Rang 3) (-117.9)
   Normal fight: 304.1 DPS
     60 seconds against an enemy 2 levels above you: the fight your gear is rated for. The mana lasts with Aderlass (Rang 5). At the end 13% mana and 100% health are left.
     1. Fluch der Elemente (Rang 4): cast it first and keep it on the enemy: your spells deal 10% more under it
@@ -52,7 +52,7 @@ Which rotation when
     4. Lebensentzug (Rang 3) (25.6 DPS): keep it on the enemy
     5. Zermürben (Rang 1) (103.5 DPS): fills the rest of the time
     6. Aderlass (Rang 5): as soon as the health bar is full and the mana has room for it, and when the mana is gone
-    Left out: Todesmantel (Rang 2) (-1.8), Seelenfeuer (Rang 1) (-13.3), Feuerbrand (Rang 6) (-29.3), Schattenblitz (Rang 8) (-79.0), Sengender Schmerz (Rang 3) (-98.0), Seelendieb (Rang 3) (-109.6)
+    Left out: Todesmantel (Rang 2) (-1.8), Seelenfeuer (Rang 1) (-14.2), Feuerbrand (Rang 6) (-29.3), Schattenblitz (Rang 8) (-79.0), Sengender Schmerz (Rang 3) (-98.0), Seelendieb (Rang 3) (-109.6)
   Several enemies: 401.7 DPS
     3 enemies at once that live for 30 seconds; the number is the damage on all of them together. The mana lasts for the whole fight. At the end 5% mana and 46% health are left.
     1. Omen der Pein (Rang 5) (111.4 DPS): keep it on every enemy

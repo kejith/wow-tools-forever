@@ -10,6 +10,70 @@
       "source": "Talent text: 'Increases the amount of Mana awarded by your Life Tap spell by $s1%' (10/20 in the trait tables). The Life Tap text of the spellbook does not include it."
     },
     {
+      "name": "Seal Fate",
+      "spells": [14186],
+      "kind": "combo_crit_point",
+      "effect": 0,
+      "perRank": 33.33,
+      "source": "Rogue Assassination talent: critical strikes of abilities that add combo points have a 33/66/100% chance (trait tables) to add another one."
+    },
+    {
+      "name": "Blood Frenzy",
+      "spells": [16958],
+      "kind": "combo_crit_point",
+      "effect": 0,
+      "perRank": 50,
+      "source": "Druid Feral talent: critical strikes of abilities that add combo points have a 50/100% chance (trait tables) to add another one."
+    },
+    {
+      "name": "Ruthlessness",
+      "spells": [14156],
+      "kind": "finisher_point",
+      "effect": 0,
+      "perRank": 20,
+      "source": "Rogue Assassination talent: a finishing move has a 20/40/60% chance (trait tables) to add a combo point."
+    },
+    {
+      "name": "Relentless Strikes",
+      "spells": [14179],
+      "kind": "finisher_energy",
+      "effect": 0,
+      "perRank": 4,
+      "max": 25,
+      "source": "Rogue talent: a finishing move has a 4/8/12/16/20% chance per combo point (trait tables) to restore 25 energy (triggered spell 14181)."
+    },
+    {
+      "name": "Lightning Overload",
+      "spells": [408438],
+      "kind": "mask_damage_pct",
+      "effect": 0,
+      "perRank": 10,
+      "mask": [3],
+      "scale": 0.5,
+      "source": "Shaman Elemental talent: Lightning Bolt and Chain Lightning have a 10/20/30% chance (trait tables) to cast a second, similar spell for half damage at no cost. The second bolt is a spell of its own per rank (408439..., 408479...) with half the base points and half the coefficient and the same class mask, so the talents of the first apply to it. Modeled as that share of half the damage on both spells (class mask 0x1 and 0x2)."
+    },
+    {
+      "name": "Maelstrom Weapon",
+      "spells": [408498],
+      "kind": "maelstrom_weapon",
+      "effect": 1,
+      "perRank": 2,
+      "generic": true,
+      "unverified": true,
+      "source": "Shaman Enhancement talent. Buff 408505 (30 s): per charge Lightning Bolt casts 20% faster, costs 20% less and deals 3/6/9/12/15% more (trait tables, class mask 0x1: Lightning Bolt only); five charges make it instant and free. The model casts one such bolt per five charges. Assumed: the talent's number 6/7/8/9/10 is the charges per minute of main-hand hits (the text says the chance depends on the weapon's speed; the table that holds proc rates is not in the cache), and Windfury's extra attacks add none. The spell hit of the talent is in the character sheet."
+    },
+    {
+      "name": "Improved Mind Flay",
+      "spells": [1225139],
+      "kind": "tick_growth",
+      "effect": 0,
+      "perRank": 17.5,
+      "affectsBases": [15407],
+      "max": 3,
+      "unverified": true,
+      "source": "Priest Shadow talent: 'Each instance of damage of Mind Flay deals 18/35% more than its previous' (trait tables). Over the channel's three ticks the average tick is (1 + r + r^2)/3 of the first. Assumed: the growth compounds; the talent's aura is a dummy."
+    },
+    {
       "name": "Pandemic",
       "spells": [427712],
       "kind": "dot_crit",
@@ -34,6 +98,13 @@
       "countsBases": [172, 980, 18265],
       "max": 3,
       "source": "Talent text: 'Increases the damage done or health drained by your Drain Life, Drain Soul, and Wrack spells by $s1% per each of your Corruption, Siphon Life, and Bane of Agony effects active on the target' (4/8/12). The model counts the DoTs the rotation keeps up. The combat log of 2026-11-20 shows it adding up: Wrack ticks for 1.24 times its amount with two of them on the target and 1.36 times with three, Drain Life the same."
+    },
+    {
+      "name": "Spirit Weapons",
+      "spells": [16268],
+      "kind": "ignore",
+      "reason": "utility",
+      "source": "Shaman Enhancement talent: a chance to parry and less threat from melee attacks. Neither changes the damage."
     },
     {
       "name": "Soul Harvest",
@@ -76,11 +147,11 @@
       "effect": 0,
       "perRank": 33.33,
       "schools": ["shadow"],
-      "value": 2,
+      "value": 3,
       "max": 5,
       "durationSec": 15,
       "unverified": true,
-      "source": "Trait tables: 33/67/100% chance per rank (ranks 1-3) for Shadow spells to apply Shadow Weaving (15258, aura 270: +2% Shadow damage taken per stack, 15s duration). Assumed: stacks up to 5 (+10%)."
+      "source": "Trait tables: 33/67/100% chance per rank (ranks 1-3) for Shadow spells to apply Shadow Weaving (15258, aura 270 with 3 base points: +3% Shadow damage taken per stack, 15 s). Assumed: stacks up to 5 (+15%)."
     },
     {
       "name": "Improved Shadow Bolt",
@@ -132,11 +203,12 @@
       "effect": 0,
       "perRank": 33.33,
       "schools": ["fire"],
+      "affectsBases": [2948],
       "value": 3,
       "max": 5,
       "durationSec": 30,
       "unverified": true,
-      "source": "Mage Fire talent: Scorch has a 33/67/100% chance to apply Fire Vulnerability (+3% Fire damage taken per stack, up to 5 stacks, 30 s)."
+      "source": "Mage Fire talent: Scorch has a 33/67/100% chance to apply Fire Vulnerability (22959: +3% Fire damage taken per stack, 30 s; the talent's aura names Scorch's class mask only, so no other Fire spell adds a stack). Assumed: up to 5 stacks."
     },
     {
       "name": "Master of Elements",
@@ -151,10 +223,12 @@
     {
       "name": "Moonkin Form",
       "spells": [24858],
-      "kind": "generic",
+      "kind": "school_damage_pct",
+      "schools": ["arcane", "nature"],
+      "value": 10,
       "generic": true,
       "unverified": true,
-      "source": "Druid Balance talent: decoded from Moonkin Form's own auras; assumed active whenever the talent is taken."
+      "source": "Druid Balance talent: the form's passive spell (24905) raises Arcane and Nature damage done by 10% (aura 79, school mask 72); the rest is decoded from Moonkin Form's own auras. Assumed: the form is active whenever the talent is taken."
     },
     {
       "name": "Illumination",
@@ -209,10 +283,11 @@
       "effect": 0,
       "perRank": 3,
       "trigger": "melee_crit",
-      "durationSec": 8,
+      "durationSec": 30,
+      "max": 5,
       "damagePct": -1,
       "unverified": true,
-      "source": "Paladin Retribution talent: critical strikes grant +3/6/9/12/15% physical and Holy damage for 8 s."
+      "source": "Paladin Retribution talent: a critical strike grants +1/2/3% (trait tables) physical and Holy damage for 30 s (buff 20050: aura 79 on both schools, 30 s). The talent text lets it stack up to 5 times; the stack limit is not in the cached tables."
     },
     {
       "name": "Nature's Grace",
@@ -220,10 +295,10 @@
       "kind": "proc",
       "value": 100,
       "trigger": "spell_crit",
-      "durationSec": 2.5,
-      "statDelta": {"haste": 20},
+      "durationSec": 3,
+      "statDelta": {"haste": 10},
       "unverified": true,
-      "source": "Druid Balance/Resto talent: spell crits reduce the cast time of your next spell by 0.5 s (modeled as +20% spell haste for one cast)."
+      "source": "Druid Balance/Resto talent: a spell crit triggers Nature's Grace (16886: casting speed +10% and global cooldown -10% for 3 s). Modeled as +10% spell haste for 3 s; the shorter global cooldown is not modeled."
     },
     {
       "name": "Elemental Devastation",

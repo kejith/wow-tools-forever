@@ -12,7 +12,7 @@ The combat engine (`github.com/kejith/wow-tools-forever/sim`) is a data-driven p
   - **Discrete cast-by-cast & Monte-Carlo player** (`play.go`, `mc.go`, `procs.go`): plays rotations event-by-event with deterministic expectation (`Play`) or parallel Monte-Carlo trials (`RunMC`, using per-worker `playScratch` state).
   - **Melee/ranged auto-attacks & pets** (`attack.go`, `pet.go`): shared white-hit table (`autoAttackDPS`) for melee/ranged DPS and Warlock/Hunter pet models.
   - **Healing demand planner** (`demand.go`): LP-based spell mix across demand tiers (light, steady, heavy, burst, group) accounting for the 5-second rule and outgrown heal rank bonus loss.
-  - **Tank survivability & threat** (`tank.go`): EHP, armor DR, avoidance, block, crit/crush tables, incoming DTPS, and TPS (matched by spell `BaseID` with English name fallback so localized clients like `deDE` match accurately).
+  - **Tank survivability & threat** (`tank.go`, rules in "Tank and Heal Rules"): EHP, armor DR, avoidance, block, crit/crush tables, incoming DTPS, and TPS (matched by spell `BaseID` with English name fallback so localized clients like `deDE` match accurately).
 - **`sim/classes/<class>`:** Class-specific spell definitions, area spell preparation, and candidate rotation generators for all 9 Classic/Forever classes (`druid`, `hunter`, `mage`, `paladin`, `priest`, `rogue`, `shaman`, `warlock`, `warrior`).
 - **`sim/run`:** Unified entry point (`run.Run`, `run.Input`, `run.Output`) dispatching via `classRegistry` (`sim/run/registry.go`), computing baseline metrics, batch item/stat deltas, rotation situations (`situations.go`), heal tables (`healtable.go`), damage tables (`damagetable.go`), and coverage/tooltip checks.
 - **`sim/tools/enginebundle`:** Bridges SavedVariables snapshots (`WoWToolsForever.lua`) to `run.Input`, resolving spec, gear deltas, enchants, set bonuses, buffs, raid/world buff presets, and spellbook tooltip verification.
@@ -39,9 +39,63 @@ The combat engine (`github.com/kejith/wow-tools-forever/sim`) is a data-driven p
 
 ### Enhancement shaman
 
-Rotation candidates (`shaman.ChoicesForSpec`): Stormstrike, Lava Lash (strikes with the off-hand weapon, twice as hard with Flametongue on it; needs an off-hand weapon), Flame Shock, Earth Shock, Searing Totem (Magma Totem against several enemies), white swings. Stormstrike leaves the target taking 20% more from the next Nature spell (`CritDebuff.OnHit`). Rage of the Farseer (+30% attack speed for 25 s every 3 min) counts when the talent is taken.
+Rotation candidates (`shaman.ChoicesForSpec`): Stormstrike, Lava Lash (strikes with the off-hand weapon, twice as hard with Flametongue on it; needs an off-hand weapon), Flame Shock, Earth Shock, Searing Totem (Magma Totem against several enemies), white swings. Stormstrike leaves the target taking 20% more from the next Nature spell (`CritDebuff.OnHit`). Rage of the Farseer (+30% attack speed for 25 s every 3 min) counts when the talent is taken. Maelstrom Weapon (`Mods.Maelstrom`, `engine.maelstromRow`): landed main-hand hits make charges, five charges are one instant, free Lightning Bolt with the talent's damage per charge; that the talent's number (6 to 10) is charges per minute of swinging is an assumption.
 
-Not modeled or not verified in the game: an off-hand hit of Stormstrike (spell 410156 exists, the spell text names one strike), Lightning Shield, Frost Shock, Molten Blast, Maelstrom-style procs, whether Windfury's extra swings can trigger themselves, the off hand's half damage for Lava Lash, which imbue the player would really use, and that a shaman may wield two weapons from level 40 without the game saying so (`canDualWield`).
+A shaman wields two weapons only when the snapshot says so (`dualWield`): `upgrades.canDualWield` has no level rule for the class, so the AH upgrades never pair two one-handers for a shaman who cannot hold them.
+
+Not modeled or not verified in the game: an off-hand hit of Stormstrike (spell 410156 exists, the spell text names one strike), Lightning Shield, Frost Shock, Molten Blast, Windfury Totem, whether Windfury's extra swings can trigger themselves or add Maelstrom charges, the off hand's half damage for Lava Lash, and which imbue the player would really use.
+
+## Class Audit against the Client Tables (engine 0.13)
+
+Every DPS spec was compared with a published Monte-Carlo simulator and its numbers checked against the DB2 tables. What changed:
+
+- **Talents that are abilities** (`Catalog.TimedAbility`): a talent whose spell is not passive and has a cooldown, or a duration under five minutes, is no longer decoded as a permanent aura (Death Wish, Bestial Wrath, Arcane Power, Presence of Mind, Adrenaline Rush, ...). It is reported as "an ability you use yourself" unless the class registry plays it as a cooldown (`classHandler.cooldowns`: Death Wish, Avenging Wrath 20%, Power Infusion, Lightning Mastery, Rage of the Farseer, Rapid Fire). A cooldown may carry spell modifiers (`OnUseEffect.SpellMods`), spread over the fight by its uptime.
+- **Weapon kinds** (`Weapon.Kind`, `Spell.WeaponMask`, `Mods.WeaponDamage` from `SpellEquippedItems`): an ability that needs a kind of weapon is dropped from the rotation when another kind is held (Backstab without a dagger; shots look at the ranged slot), and a weapon specialization counts only for its weapons and schools. Dual Wield Specialization (aura 122) raises the off hand.
+- **Combo points** (`engine/combo.go`): finishers are cast as often as the builders pay for (five points each), with Seal Fate, Blood Frenzy, Ruthlessness and Relentless Strikes from the trait tables. The client's per-point values (`EffectPointsPerResource`) replace the former flat scaling of Eviscerate, Rupture, Rip and Ferocious Bite; their attack power shares are Classic's (the client has none). Slice and Dice is kept up from the same points and energy. Instant Poison is the client's proc spell for the level.
+- **Costs**: talents lower rage and energy costs through the same modifier as mana (rage in tenths).
+- **Cooldowns start when the cast ends** (Mind Blast, Aimed Shot, Chain Lightning): the cast time is part of the cycle, in the closed form and in the played fight.
+- **Hunter**: Arcane Shot and Serpent Sting deal the client's base points (no attack power share); Aimed Shot and Multi-Shot share a cooldown (category 2); a shot with a cast time holds the Auto Shot back (`autoShotDelay`); Hunter's Mark adds its ranged attack power; talents that name the Auto Shot's class mask reach it (Mortal Shots).
+- **Warrior**: Slam has its 15 s cooldown (no filler); Rend and Execute carry no attack power share; Execute deals its base points and is cast in the last fifth of the fight (`classHandler.executeShare`), alone on all rage when that is better; the breakdown blends both phases (`blendRows`).
+- **Paladin**: Seal of Command is the client's proc spell (70% weapon damage as Holy, melee roll, spell power share), assumed 7 times a minute; Judgement deals the damage of the judged seal (Judgement of Command halved, as on a target that is not stunned); Judgement of the Crusader adds its Holy damage in full to weapon strikes and by the coefficient to spells (`State.DamageTaken`); Vengeance stacks five times for 30 s; Exorcism and Holy Wrath left the Retribution rotation (Undead and Demons only).
+- **Shaman**: Searing Totem attacks every 2.2 s and the talents of its bolt reach it; Lightning Overload is half a bolt at the talent's chance; Lightning Mastery is a cooldown.
+- **Mage**: Fire Vulnerability stacks from Scorch only (`StackProc.TriggerBases`), and Scorch may be cast every 15 s next to another filler; Arcane Blast cast back to back stands at four stacks of its own buff (`Spell.SelfStack`: +400% cost, 48% of the intellect as spell power).
+- **Priest**: Improved Mind Flay (each tick 18/35% more than the one before); Power Infusion as a cooldown.
+- **Druid**: Moonkin Form's +10% Arcane and Nature damage; Nature's Grace is +10% casting speed for 3 s; the cat's claw damage per level.
+
+Known gaps (reported as "not modeled" by the coverage, or assumptions marked `unverified` in `overrides.json`): Overpower, Deep Wounds, Recklessness and Reckless Swings (warrior); pet talents, Bestial Wrath and Summon Hawk (hunter); Unsealed Wrath and Sanctified Judgement (paladin); Missile Barrage, Pyroblast with Heating Up, Combustion, Arcane Wrath's mana share and weaving Arcane Blast with Arcane Missiles (mage); the Destruction and Demonology kits beyond Shadow Bolt and Immolate (warlock); Shifting Power, Rend and Tear and Eclipse's cast time (druid); Mutilate, Ambush and Adrenaline Rush's energy (rogue); Windfury Totem (shaman). The level-based partial resist and crit suppression against higher-level targets that other simulators assume are not applied: nothing in the client confirms them for Forever.
+
+## Tank and Heal Rules (engine 0.13)
+
+The tank metrics (`engine/tank.go`) and the healing demand plan (`engine/demand.go`) follow these rules. Everything marked *unverified* is an assumption: it has not been checked against a Forever combat log.
+
+**Defense.** The addon exports `defense` from `UnitDefenseSkill` (base plus modifier; the old `UnitDefense` does not exist in Forever). When a snapshot has none (0), the engine takes 5 per level (`State.DefenseSkill`), and a defense delta of gear goes on top of that, not on top of zero. Each point of defense above the level's maximum also adds 0.04% dodge, parry and block (`ApplyDelta`): the character sheet counts them in, a delta does not.
+
+**Attack table** (client `PaperDollFrameStats.lua`, checked for miss, crit and crush):
+
+| Outcome | Rule |
+| --- | --- |
+| Miss | `5% - 0.04% * (boss skill - defense)`, clamped to 0..100 |
+| Crit | `5% + 0.04% * (boss skill - defense)`, clamped to 0..100 (0% at 440 defense against a +3 boss) |
+| Crushing blow | from a skill difference of 15 (a +3 boss): `2 * diff - 15`, with the defense counted only up to the level's maximum, so defense above it does not lower it; 0 for bosses below +3. The single roll squeezes it out: it only gets what miss, dodge, parry, block and crit leave of the 100% |
+| Dodge, parry, block | the sheet's value (it includes defense above the maximum) minus 0.04% per point the boss's skill is above the level's maximum (0.6% against +3). Parry and block count only for a character who has them |
+
+The old TBC-style rule (crush off at 102.4% table coverage) is gone: the client has no such threshold.
+
+**Effective health (`EHP`).** `health * raw swing / expected swing`: how much raw boss damage the tank lasts, with armor, the table (avoidance, block value, crit, crush) and the unmitigated magic share of a hybrid boss in it. Dodge, parry, block and defense gear therefore raise it. It is capped at 100 times the health pool. `ArmorEHP` keeps the old armor-only number (`health / (1 - armor DR)`). The boss swing sizes (`standard`, `heavy`, `fast`, `magic`) are generic profiles, not measured bosses.
+
+**Threat** (`sim/data/threat.json`, from the client's aura 10 `MOD_THREAT`): Defensive Stance +80% (spell 7376), Bear Form +115% (21178), Righteous Fury +80% on everything and +90% more on Holy attacks (25780; the two are multiplied: *unverified*). Defiance (12792, 7/13/20% by rank from the trait tables, a shield needed) comes through `Mods.ThreatPct` and multiplies the stance, as the client's tooltip of Defensive Stance does. Feral Instinct has no threat effect in Forever (Swipe damage and prowl stealth only) and Improved Righteous Fury lowers damage taken, so neither adds threat. Sunder Armor's flat threat is DB2's spell effect 63 (206 at rank 5). Still *unverified*: the flat threat of Heroic Strike, Revenge, Shield Slam and Cleave and the 1.75 multiplier of Maul and Swipe (the client tables have no threat effect for them; Classic values), the 20% extra threat of Holy Shield (tooltip), and every combined number against a combat log.
+
+**Holy Shield** counts as +30% block (spell 20925, aura 51) at an assumed 85% uptime, and only for a protection paladin who has the talent (`Mods.TalentRanks`) and a shield.
+
+**Overhealing.** Healing in a demand plan is healing that lands: single-target heals lose `DefaultOverhealDirect` (10%), the ticks of a HoT `DefaultOverhealHoT` (20%), shields nothing. `HealSource.OverhealPct` overrides both for any source (negative = none; group heals set their own, 10 to 15%). The percentages are assumptions. The plain `hps` metric of the closed-form solver (`cycle.go`, used to rate gear) is still raw healing, so gear ranking is unchanged; only the demand-based guides (`healing`, `rotations`) show effective numbers.
+
+**Not modeled:** Holy Shield's own damage threat, tank-specific avoidance from talents beyond the sheet, block value from strength changes in a delta, and rating conversion of defense, dodge, parry and block rating on items: the item stats are added as skill points and percent without a rating divisor (*unverified*; the client text says "defense rating").
+
+## Open Questions
+
+- **Haste and the GCD / channel length.** Whether haste shortens the global cooldown and channeled spells in Forever is *unverified*. The snapshots of three characters (a warlock, a priest and a shaman) all show 15% spell haste, and Wrack is 75% of the warlock rotation, so the answer moves that spec's numbers by a large amount. The engine does not change its haste or GCD handling until this is settled. A combat log settles it: cast Shadow Bolt and a channel (Drain Life) on a target dummy with and without a known haste value and compare `SPELL_CAST_START` to `SPELL_CAST_SUCCESS` times (cast time) and the time between two instant casts (GCD) with the sheet's haste from `UnitSpellHaste`; the channel length is the time from `SPELL_CAST_SUCCESS` to the last `SPELL_PERIODIC_DAMAGE` tick.
+- **Dodge, parry and block and the defense double count.** The tank table assumes the exported `GetDodgeChance`, `GetParryChance` and `GetBlockChance` already include the defense above the level's maximum, as the client's defense tooltip says. If they do not, the avoidance of a tank with defense gear is understated.
+- **Defense and avoidance rating.** Whether item "defense rating", "dodge rating" and so on are ratings with a divisor in Forever (like hit and crit), or skill points and percent.
 
 ## Testing & Verification
 

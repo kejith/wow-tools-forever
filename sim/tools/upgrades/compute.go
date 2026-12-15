@@ -131,7 +131,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	var eng *enginebundle.Engine
 	classFile := ch.Str("classFile")
 	spec := enginebundle.ResolveSpec(c, o.Spec)
-	dw := canDualWield(classFile, level, spec, ch.Tab("stats"))
+	dw := canDualWield(classFile, level, ch.Tab("stats"))
 	physical := isPhysicalRoleForSpec(c, spec)
 	if o.Engine != "off" {
 		var consumed *Consumed

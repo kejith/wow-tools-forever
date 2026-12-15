@@ -206,7 +206,9 @@ func TestAreaCooldownAndChainFalloff(t *testing.T) {
 	oneHit := 100.0 * (1 + 0.05*0.5) * 0.95
 	for enemies, mult := range map[int]float64{1: 1.0, 2: 1.7, 3: 2.19, 5: 2.19} {
 		fight := Fight{Seconds: 60, TargetDelta: 2, Targets: enemies}
-		want := 10 * oneHit * mult / 60.0 // 10 casts in 60s (at 0, 6, ..., 54)
+		// The cooldown starts when the cast ends: 8 casts in 60 s (at 0,
+		// 7.5, ..., 52.5).
+		want := 8 * oneHit * mult / 60.0
 		almost(t, "closed form", Evaluate(st, fight, actions, "dps").DPS, want, 1e-6)
 		almost(t, "played", Play(st, fight, actions, "dps").Value, want, 1e-6)
 	}

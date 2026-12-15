@@ -95,7 +95,15 @@ func armorAllowed(usable map[int64]bool, sub int64, eqLoc string, physical bool)
 }
 
 // canDualWield reports whether a character can equip a one-hand weapon in slot 17.
-func canDualWield(classFile string, level float64, spec string, stats *sv.Table) bool {
+//
+// Only rogues, warriors and hunters learn Dual Wield in Forever: the client's
+// SkillLineAbility row for spell 674 that covers them is a trained ability
+// (ClassMask 13, AcquireMethod 2). The shaman row of the same spell is a
+// leftover of Season of Discovery (AcquireMethod 3, granted by a rune that
+// Forever does not have), and the Enhancement tree has no Dual Wield talent,
+// so a shaman is limited to a two-hander or a one-hander with a shield. A
+// snapshot taken while the character held two weapons still wins.
+func canDualWield(classFile string, level float64, stats *sv.Table) bool {
 	if stats != nil && sv.Truthy(stats.Get("dualWield")) {
 		return true
 	}
@@ -104,8 +112,6 @@ func canDualWield(classFile string, level float64, spec string, stats *sv.Table)
 		return level >= 10
 	case "WARRIOR", "HUNTER":
 		return level >= 20
-	case "SHAMAN":
-		return spec == "enhancement" && level >= 40
 	}
 	return false
 }

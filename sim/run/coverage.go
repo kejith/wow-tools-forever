@@ -371,6 +371,10 @@ func coverage(cat *catalog.Catalog, known map[int]bool, level int, metric string
 			if ce, ok := chainStatus[cat.BaseOf[sp.ID]]; ok {
 				e.Status, e.Reason, e.Value = ce.Status, ce.Reason, ce.Value
 			}
+		} else if reason, ok := support[info.SpellID]; ok {
+			// A talent that is an ability a class module plays (Death Wish,
+			// Arcane Power, Rage of the Farseer).
+			e.Status, e.Reason = talents.StatusUsed, reason
 		} else if len(info.Mods) > 0 || len(info.Bases) > 0 {
 			status, reason := talents.StatusNone, "nospell"
 			for _, sp := range rotation {

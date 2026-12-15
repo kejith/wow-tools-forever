@@ -29,7 +29,7 @@ func TestPhase3PhysicalClassesAndHybridMelee(t *testing.T) {
 				MainHand: engine.Weapon{Min: 180, Max: 280, Speed: 3.5, NormSpeed: 3.3, DPS: 65.7, Skill: 300},
 			},
 			evalKey: "str+20", evalDelta: map[string]float64{"str": 20},
-			minDPS: 200,
+			minDPS: 150, // Slam has a 15 s cooldown: no filler to pour rage into
 		},
 		{
 			name:      "Warrior Fury Dual-Wield",
@@ -42,7 +42,7 @@ func TestPhase3PhysicalClassesAndHybridMelee(t *testing.T) {
 				OffHand:  engine.Weapon{Min: 75, Max: 135, Speed: 1.8, NormSpeed: 2.4, DPS: 58.3, Skill: 300},
 			},
 			evalKey: "ap+40", evalDelta: map[string]float64{"ap": 40},
-			minDPS: 200,
+			minDPS: 150,
 		},
 		{
 			name:      "Rogue Combat Dual-Wield",

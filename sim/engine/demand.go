@@ -30,8 +30,38 @@ type HealSource struct {
 	// ChainFalloff scales each subsequent jump of a chain heal (e.g. 0.5 for Chain Heal:
 	// 1 + 0.5 + 0.25 = 1.75x). 0 or 1 means equal healing per target.
 	ChainFalloff float64
-	// OverhealPct is expected overhealing fraction (0..1) on group/AoE heals.
+	// OverhealPct is the expected overhealing fraction (0..1) of the spell,
+	// for single-target heals, HoTs and group heals alike. 0 takes the default
+	// of the kind (DefaultOverhealDirect for the direct part,
+	// DefaultOverhealHoT for the ticks); a negative value means none. A
+	// shield (absorb) has no default.
 	OverhealPct float64
+}
+
+// Overhealing a demand plan assumes when a source names none: the healing a
+// heal of that kind wastes on targets that are already (nearly) full. These
+// are assumptions, not measurements: a raid heal that lands on an injured
+// tank wastes less, one on a full group more.
+const (
+	DefaultOverhealDirect = 0.10 // direct heals
+	DefaultOverhealHoT    = 0.20 // periodic ticks (a HoT keeps ticking after the target is topped up)
+	maxOverheal           = 0.9
+)
+
+// overhealShares returns the overhealing fraction of the direct and the
+// periodic part of a source.
+func overhealShares(s HealSource, sp *Spell) (direct, periodic float64) {
+	if oh := s.OverhealPct; oh != 0 {
+		if oh < 0 {
+			return 0, 0
+		}
+		oh = math.Min(oh, maxOverheal)
+		return oh, oh
+	}
+	if sp.Absorb != nil && !sp.IsHeal { // a shield wastes nothing it has not been given
+		return 0, 0
+	}
+	return DefaultOverhealDirect, DefaultOverhealHoT
 }
 
 // DemandLine is one spell of a demand plan.
@@ -111,7 +141,9 @@ func healOptionsOf(st *State, sources []HealSource) []option {
 		}
 		sh := Shape(sp, st, Target{})
 		o := option{src: s, exec: sh.ExecuteSec, cap: 1, group: s.Group}
-		o.perCast = sh.SampleDirect(nil) + sh.Ticks*sh.TickValue
+		// Healing that lands, not healing done: overhealing is taken off.
+		ohDirect, ohTicks := overhealShares(s, sp)
+		o.perCast = sh.SampleDirect(nil)*(1-ohDirect) + sh.Ticks*sh.TickValue*(1-ohTicks)
 		if !sh.IsHeal || o.perCast <= 0 || o.exec <= 0 {
 			continue
 		}
@@ -125,13 +157,7 @@ func healOptionsOf(st *State, sources []HealSource) []option {
 					f *= s.ChainFalloff
 				}
 			}
-			oh := s.OverhealPct
-			if oh < 0 {
-				oh = 0
-			} else if oh > 0.9 {
-				oh = 0.9
-			}
-			o.perCast *= mult * (1 - oh)
+			o.perCast *= mult
 		}
 		o.hps, o.mps = o.perCast/o.exec, sh.ManaCost/o.exec
 		o.cost = o.mps

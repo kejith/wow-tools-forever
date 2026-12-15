@@ -143,12 +143,12 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 	}
 
 	// onSpellLand updates stacking procs (Shadow Weaving) on target k.
-	onSpellLand := func(scSchool School, target int, now, weight float64) {
+	onSpellLand := func(cast *Spell, scSchool School, target int, now, weight float64) {
 		if !p.hasStackProcs || weight <= 0 {
 			return
 		}
 		for i, proc := range st.Mods.StackProcs {
-			if proc.SchoolMask&(1<<uint(scSchool)) == 0 {
+			if !proc.triggeredBy(cast, scSchool) {
 				continue
 			}
 			idx := i*p.enemies + target
@@ -446,7 +446,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 			}
 			mult := liveMult(sp, sh.School, target, now, true) * scale * procMult
 			gain(sp, val*mult, sh.DirectLeech)
-			onSpellLand(sh.School, target, now, 1)
+			onSpellLand(sp, sh.School, target, now, 1)
 			if procs != nil {
 				hitTrig, critTrig := TriggerSpellHit, TriggerSpellCrit
 				if sp.IsPhysical {
@@ -471,7 +471,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		mult := liveMult(sp, sh.School, target, now, true) * scale * procMult
 		val := sh.DirectAvg * (1 + sh.CritPct/100*sh.CritBonus) * sh.HitChance * mult
 		gain(sp, val, sh.DirectLeech)
-		onSpellLand(sh.School, target, now, sh.HitChance)
+		onSpellLand(sp, sh.School, target, now, sh.HitChance)
 		if procs != nil {
 			hitTrig, critTrig := TriggerSpellHit, TriggerSpellCrit
 			if sp.IsPhysical {
@@ -544,7 +544,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 						mult := liveMult(s.act.Spell, sh.School, e, t, true) * sh.TargetMult(e)
 						gain(s.act.Spell, sh.TickValue*w*mult, sh.TickLeech)
 						if tick == 0 {
-							onSpellLand(sh.School, e, t, w)
+							onSpellLand(s.act.Spell, sh.School, e, t, w)
 						}
 						onTickProc(s.act.Spell, t, w)
 					}
@@ -587,7 +587,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 		for e := 0; e < hits; e++ {
 			landDirect(s.act.Spell, sh, e, t, sh.TargetMult(e))
 		}
-		if p.usesEnergy && s.act.Spell.IsPhysical && !s.act.Spell.Cost.ComboPoints && comboPoints < 5 {
+		if p.usesEnergy && s.act.Spell.IsPhysical && !s.act.Spell.Cost.ComboPoints && !s.act.Spell.NoCombo && comboPoints < 5 {
 			comboPoints++
 		}
 		if rem := execTime - castTime; rem > 1e-9 {
@@ -646,7 +646,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 					mult := liveMult(s.act.Spell, sh.School, e, t, true)
 					gain(s.act.Spell, sh.TickValue*w*mult, sh.TickLeech)
 					if tick == 0 {
-						onSpellLand(sh.School, e, t, w)
+						onSpellLand(s.act.Spell, sh.School, e, t, w)
 					}
 				}
 			}
@@ -761,11 +761,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				}
 				if p.usesEnergy {
 					if dots[d].act.Spell.Cost.ComboPoints {
-						if st.ClassFile == "ROGUE" {
-							mana = math.Min(p.resourceMax, mana+float64(comboPoints)*5.0)
-						}
+						mana = math.Min(p.resourceMax, mana+st.Mods.FinisherEnergy*float64(comboPoints)/MaxComboPoints)
 						comboPoints = 0
-					} else if dots[d].act.Spell.IsPhysical && comboPoints < 5 {
+					} else if dots[d].act.Spell.IsPhysical && !dots[d].act.Spell.NoCombo && comboPoints < 5 {
 						comboPoints++
 					}
 				}
@@ -800,7 +798,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 							gain(dots[d].act.Spell, val, sh.DirectLeech)
 						}
 						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, 1, procs.liveDamageMult(t, sh.School, st)
-						onSpellLand(sh.School, k, t, 1)
+						onSpellLand(dots[d].act.Spell, sh.School, k, t, 1)
 					}
 					if rem := sh.ExecuteSec - sh.CastSec; rem > 1e-9 {
 						mana = math.Min(p.resourceMax, mana+p.regenCast*rem)
@@ -863,7 +861,7 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 							gain(dots[d].act.Spell, val, sh.DirectLeech)
 						}
 						dotEnd[idx], dotRem[idx], dotOn[idx], dotSnap[idx] = t+sh.DurationSec, sh.PeriodSec, dotWeight, procs.liveDamageMult(t, sh.School, st)
-						onSpellLand(sh.School, k, t, dotWeight)
+						onSpellLand(dots[d].act.Spell, sh.School, k, t, dotWeight)
 						totalCost := sh.ManaCost * tries * procs.liveCostMult(t, true)
 						remDur := sh.ExecuteSec*tries - sh.CastSec
 						mana -= totalCost
@@ -915,6 +913,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				}
 				note("cooldown", cooldowns[cd].act.Spell)
 				cdReady[cd] = t + cooldowns[cd].cycle
+				if sh.CastSec > 0 && sh.CooldownSec > 0 && !cooldowns[cd].act.Spell.Channeled {
+					cdReady[cd] += sh.CastSec // the cooldown starts when the cast ends
+				}
 				if g := cooldowns[cd].grp; g > 0 {
 					grpReady[g] = t + sh.CooldownSec
 				}
@@ -931,11 +932,9 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 				cpScale := 1.0
 				if isFinisher {
 					cpScale = float64(comboPoints) / 5.0
-					if st.ClassFile == "ROGUE" {
-						mana = math.Min(p.resourceMax, mana+float64(comboPoints)*5.0)
-					}
+					mana = math.Min(p.resourceMax, mana+st.Mods.FinisherEnergy*float64(comboPoints)/MaxComboPoints)
 					comboPoints = 0
-				} else if p.usesEnergy && cooldowns[cd].act.Spell.IsPhysical && comboPoints < 5 {
+				} else if p.usesEnergy && cooldowns[cd].act.Spell.IsPhysical && !cooldowns[cd].act.Spell.NoCombo && comboPoints < 5 {
 					comboPoints++
 				}
 				hits := sh.AreaHits(p.enemies)
