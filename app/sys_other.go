@@ -61,3 +61,6 @@ func detachedProcess() *syscall.SysProcAttr { return &syscall.SysProcAttr{Setsid
 func captureWindow() (image.Image, error) {
 	return nil, errors.New("screenshots need the Windows build")
 }
+
+// wowExeDirs: the folders of the running WoW: Forever clients. Not known outside Windows.
+func wowExeDirs() []string { return nil }

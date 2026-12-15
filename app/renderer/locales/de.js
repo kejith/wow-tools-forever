@@ -1352,4 +1352,8 @@ export default {
   'show minimap button': 'Minimap-Button anzeigen',
   'show toast banner on notable drops': 'Toast-Banner bei besonderen Drops anzeigen',
   'use Dark Stone HUD theme': 'Dark-Stone-HUD-Design verwenden',
+  'Change …': 'Ändern …',
+  'Choose folder …': 'Ordner wählen …',
+  'Pick the folder named _forever_ inside your World of Warcraft folder.': 'Wähle den Ordner _forever_ in deinem World-of-Warcraft-Ordner.',
+  'The app cannot find WoW: Forever.': 'Die App findet WoW: Forever nicht.',
 };

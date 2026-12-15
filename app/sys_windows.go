@@ -43,6 +43,27 @@ func wowRunning() map[string]bool {
 	return map[string]bool{"running": forever, "otherClient": !forever && other}
 }
 
+// wowExeDirs are the folders of the running WoW: Forever clients, taken from the path of their process.
+func wowExeDirs() []string {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil
+	}
+	defer windows.CloseHandle(snap)
+	var entry windows.ProcessEntry32
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	var dirs []string
+	for err = windows.Process32First(snap, &entry); err == nil; err = windows.Process32Next(snap, &entry) {
+		if !strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), "Wow.exe") {
+			continue
+		}
+		if path := processPath(entry.ProcessID); strings.Contains(strings.ToLower(path), "_forever_") {
+			dirs = append(dirs, filepath.Dir(path))
+		}
+	}
+	return dirs
+}
+
 func processPath(pid uint32) string {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err != nil {

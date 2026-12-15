@@ -203,7 +203,8 @@ function gameCard() {
   return `<div class="card" id="card-game"><h2>WoW Forever</h2>
     <h3>${running}</h3>
     <dl class="kv small">
-      <dt>${esc(t('Folder'))}</dt><dd>${s.wowFound ? esc(s.wowDir) : `<span class="badge bad">${esc(t('not found'))}</span> ${esc(s.wowDir)}`}</dd>
+      <dt>${esc(t('Folder'))}</dt><dd>${s.wowFound ? esc(s.wowDir) : `<span class="badge bad">${esc(t('not found'))}</span> ${esc(s.wowDir)}`}
+        <button class="ghost" data-action="choose-wow-dir" style="margin-left:6px">${esc(t('Change …'))}</button></dd>
       <dt>${esc(t('Client'))}</dt><dd>${esc(client?.version || '?')} (${esc(client?.build || '?')})${s.clientLocale ? ` · ${esc(s.clientLocale)}` : ''}</dd>
     </dl></div>`;
 }
@@ -383,6 +384,16 @@ function readyCheck() {
       <span class="ready-text"><b>${esc(title)}</b><span>${esc(sub)}</span></span></button>`).join('')}</div>`;
 }
 
+// Shown instead of the page while the game folder is unknown: the folders the app found, and the picker.
+async function setupBanner() {
+  const found = await api.detectWowDirs();
+  const choices = found.map((dir) => `<button class="ghost" data-action="use-wow-dir" data-dir="${esc(dir)}">${esc(dir)}</button>`).join('');
+  return `<div class="notice" id="wow-setup"><b>${esc(t('The app cannot find WoW: Forever.'))}</b>
+    ${esc(t('Pick the folder named _forever_ inside your World of Warcraft folder.'))}
+    <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px">${choices}
+      <button class="primary" data-action="choose-wow-dir">${esc(t('Choose folder …'))}</button></div></div>`;
+}
+
 export async function renderConnection(token = nextRenderToken()) {
   if (!state.status) {
     content.innerHTML = loading(t('Connecting to WoW Forever …'));
@@ -394,10 +405,11 @@ export async function renderConnection(token = nextRenderToken()) {
     return;
   }
   const a = state.addon;
-  let hint = '';
+  let hint = state.status.wowFound ? '' : await setupBanner();
+  if (!isCurrentRender(token)) return;
   const outdated = [a, state.gphAddon].filter((x) => x?.installed && !x.upToDate && !x.lastInstall);
   if (outdated.length) {
-    hint = `<div class="notice">${t('{names}: the source has a version other than the installed one. “Update addon” copies it into the game; type <code>/reload</code> in the game afterwards.',
+    hint += `<div class="notice">${t('{names}: the source has a version other than the installed one. “Update addon” copies it into the game; type <code>/reload</code> in the game afterwards.',
       { names: esc(outdated.map((x) => x.name).join(', ')) })}</div>`;
   }
   content.innerHTML = `${readyCheck()}${hint}
@@ -442,6 +454,20 @@ content.addEventListener('click', async (e) => {
     button.disabled = true;
     state.marketSync = await api.syncMarketNow();
     showMarketSync();
+    return;
+  }
+  if (action === 'choose-wow-dir' || action === 'use-wow-dir') {
+    button.disabled = true;
+    if (action === 'use-wow-dir') await api.setSettings({ wowDir: button.dataset.dir });
+    else {
+      const result = await api.chooseWowDir();
+      if (result.error && result.error !== 'cancelled') showInlineError(result.error);
+      if (!result.ok) { button.disabled = false; return; }
+    }
+    state.cache.clear();
+    content.innerHTML = loading(t('Reloading data …'));
+    await loadStatus();
+    rerender();
     return;
   }
   const key = button.dataset.addon === 'goldperhour' ? 'goldperhour' : 'wowtoolsforever';

@@ -31,6 +31,8 @@
     onMarketSync: on('market-sync'),
     icons: (itemIds) => call('Icons', Array.isArray(itemIds) ? itemIds : []),
     wowRunning: () => call('WowRunning'),
+    detectWowDirs: () => call('DetectWowDirs'),
+    chooseWowDir: () => call('ChooseWowDir'),
     openPath: (p) => call('OpenPath', String(p ?? '')),
     getSettings: () => call('GetSettings'),
     setSettings: (patch) => call('SetSettings', patch ?? {}),

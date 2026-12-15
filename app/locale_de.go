@@ -55,4 +55,6 @@ var catalogDE = map[string]string{
 	"Sync upload failed with HTTP {status}":                                         "Sync-Upload fehlgeschlagen (HTTP {status})",
 	"Sync server answered with HTTP {status}":                                       "Sync-Server antwortet mit HTTP {status}",
 	"Downloaded sync file does not match its checksum.":                             "Heruntergeladene Sync-Datei passt nicht zu ihrer Prüfsumme.",
+	"Choose the folder of WoW: Forever (the one named _forever_)": "Ordner von WoW: Forever wählen (der Ordner _forever_)",
+	"This is not the folder of the game: it has no WTF folder and no Wow.exe. Pick the folder named _forever_.": "Das ist nicht der Ordner des Spiels: Er enthält weder einen WTF-Ordner noch die Wow.exe. Wähle den Ordner _forever_.",
 }
