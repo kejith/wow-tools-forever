@@ -82,7 +82,7 @@ type Catalog struct {
 	// among them (Stormstrike, Rage of the Farseer) is known only with a point
 	// in it, whatever SkillLineAbility says about its level.
 	talentSpells map[int]bool
-	rankOf       map[int]int    // spell id -> rank number (1 = first rank)
+	rankOf       map[int]int // spell id -> rank number (1 = first rank)
 	// timed marks every spell of the client that is an ability one uses for a
 	// while: not passive, and with a cooldown or a duration that ends.
 	timed map[int]bool
@@ -90,8 +90,8 @@ type Catalog struct {
 	// the client (SpellEquippedItems, item class 2: a subclass mask).
 	weaponMask map[int]uint32
 	names      map[int]string // every spell's name in the client's language
-	prepMu  sync.Mutex
-	prepped bool
+	prepMu     sync.Mutex
+	prepped    bool
 }
 
 // PrepareOnce runs fn at most once on this catalog (used by class modules
@@ -178,10 +178,13 @@ const acquireGranted = 3
 const (
 	effSchoolDamage = 2
 	effApplyAura    = 6
-	effHealthLeech  = 9
-	effHeal         = 10
-	effEnergize     = 30
-	powerEnergy     = 3 // EffectMiscValue_0 of an energize effect: the power type
+	// effApplyAreaPartyAura is the effect of an aura the group around the
+	// caster receives (the Mana Tide Totem's periodic energize).
+	effApplyAreaPartyAura = 35
+	effHealthLeech        = 9
+	effHeal               = 10
+	effEnergize           = 30
+	powerEnergy           = 3 // EffectMiscValue_0 of an energize effect: the power type
 
 	auraPeriodicDamage   = 3
 	auraPeriodicHeal     = 8
@@ -586,6 +589,14 @@ func Build(cacheDir, build, locale, classFile string) (*Catalog, error) {
 				}
 				cat.RawEffects[id][eff.Index] = eff
 				rawAura()
+			}
+		case effApplyAreaPartyAura:
+			// Kept raw for the class module (Mana Tide Totem).
+			if aura == auraPeriodicEnergize {
+				if cat.RawEffects[id] == nil {
+					cat.RawEffects[id] = map[int]*engine.Effect{}
+				}
+				cat.RawEffects[id][eff.Index] = eff
 			}
 		}
 	}

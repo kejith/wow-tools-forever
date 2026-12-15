@@ -36,9 +36,9 @@ func priestInput() Input {
 //	cycle 16.125 s -> 12.4031 hps, 1.86047 mana/s, share 0.093023
 //	rotHPS = 12.4031 + 0.906977*92.25/2.5 = 45.8705
 //	rotMPS = 1.86047 + 0.906977*30/2.5 = 12.7442
-//	regen while casting = 5/5 + (6.5 + 60*0.125) * 15% = 1 + 2.1 = 3.1
+//	regen while casting = 5/5 + (6.25 + 60*0.125) * 15% = 1 + 2.0625 = 3.0625
 //	(Meditation 3/3 = 15 % from the trait tables; the spell row holds rank 1)
-//	budget = 2000/60 + 3.1 = 36.433 -> sustainable, ttoom = 2000/9.6442 = 207.38
+//	budget = 2000/60 + 3.0625 = 36.3958 -> sustainable, ttoom = 2000/9.6817 = 206.58
 func TestPriestHealerGolden(t *testing.T) {
 	in := priestInput()
 	in.Character.Spellbook = []int{139, 2050}
@@ -53,7 +53,7 @@ func TestPriestHealerGolden(t *testing.T) {
 	if out.Baseline.TTOOMSec == nil {
 		t.Fatal("ttoom missing")
 	}
-	almost(t, "ttoom", *out.Baseline.TTOOMSec, 207.38, 0.01)
+	almost(t, "ttoom", *out.Baseline.TTOOMSec, 206.58, 0.01)
 }
 
 // With the whole book the engine tries every known heal rank and keeps the
@@ -62,15 +62,15 @@ func TestPriestHealerGolden(t *testing.T) {
 //
 //	Flash Heal 143.5 per 1.5 s (95.667 hps, 46.667 mana/s per unit of share);
 //	Renew waits 0.9*1.5/2 = 0.675 s: 12.7592 hps, 1.91388 mana/s, share 0.095694
-//	rotMPS = 1.91388 + 0.904306*46.667 = 44.1148 > budget 36.4333:
-//	Renew stays up, Flash Heal gets (36.4333-1.91388)/46.667 = 0.739704
-//	HPS = 12.7592 + 0.739704*95.667 = 83.524 (Heal: 77.40, sustainable)
+//	rotMPS = 1.91388 + 0.904306*46.667 = 44.1148 > budget 36.3958:
+//	Renew stays up, Flash Heal gets (36.3958-1.91388)/46.667 = 0.738898
+//	HPS = 12.7592 + 0.738898*95.667 = 83.447 (Heal: 77.40, sustainable)
 func TestPriestRankChoice(t *testing.T) {
 	out := Run(priestInput())
 	if out.Error != "" {
 		t.Fatal(out.Error)
 	}
-	almost(t, "hps", out.Baseline.Value, 83.524, 0.01)
+	almost(t, "hps", out.Baseline.Value, 83.447, 0.01)
 	found := false
 	for _, row := range out.Baseline.Breakdown {
 		if row.SpellID == 2061 {
