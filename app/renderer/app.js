@@ -169,6 +169,8 @@ api.marketSyncState().then((sync) => {
   state.marketSync ||= sync;
   showMarketSync();
 });
+// Screenshots wait for this: before it the pages have no data to show.
+window.__ready = true;
 showPage(pages[state.page] ? state.page : 'home');
 // Game process and snapshot ages change without file writes; refresh the light status every 30 s.
 setInterval(async () => {

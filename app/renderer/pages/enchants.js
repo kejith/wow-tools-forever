@@ -57,12 +57,13 @@ export function enchantsSection(d) {
       return `${esc(hand)}: <b>${esc(w.name)}</b>${esc(mins)}`;
     }).join(' · ')}</p>` : '';
 
-  const summary = `<div class="card">${statRow([
+  const summaryRow = statRow([
     [t('{unit} now', { unit }), num(d.baseValue, 1)],
     [t('With best enchants'), `${num(d.totalValue, 1)} <span class="small">(${signed(d.totalGain)} ${esc(unit)})</span>`, '', 'good', '', enchantTerms(unit)],
     [t('Enchanted slots'), `${d.enchantedSlots}/${d.totalSlots}`],
     [t('Estimated cost'), d.totalCost ? money(d.totalCost) : '–', d.unpricedCount ? esc(t('{n} without AH price', { n: d.unpricedCount })) : ''],
-  ], 'flat')}${weBox}</div>`;
+  ], weBox ? 'flat' : '');
+  const summary = weBox ? `<div class="card">${summaryRow}${weBox}</div>` : summaryRow;
 
   const slotsHtml = (d.slots || []).map((s) => {
     const it = s.item || {};

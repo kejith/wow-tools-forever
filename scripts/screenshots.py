@@ -17,6 +17,7 @@ Options:
     --padding PX       Extra pixels around cropped addon windows (default: 24)
     --no-crop          Save full-screen screenshots without cropping to the addon frame
     --lang CODE        Desktop app capture language: en or de (default: en)
+    --size WxH         Desktop app window size, e.g. 980x640 for the minimum (default: the app's own)
     --all-pages        Copy every PNG emitted by --capture for the desktop app (default: curated set)
     --build            Rebuild the Windows desktop .exe before capturing
     --dry-run          Print what would be matched/copied without writing files
@@ -473,7 +474,7 @@ def windows_temp_dir() -> Path:
 
 
 def capture_desktop_app(
-    out_dir: Path, lang: str, all_pages: bool, rebuild: bool, dry_run: bool
+    out_dir: Path, lang: str, all_pages: bool, rebuild: bool, dry_run: bool, size: str = ""
 ) -> int:
     exe = REPO_ROOT / "app" / "build" / "bin" / "WoW Tools Forever.exe"
     fixture = REPO_ROOT / "scripts" / "fixtures" / "forever"
@@ -520,12 +521,20 @@ def capture_desktop_app(
         env = os.environ.copy()
         env["WOW_FOREVER_DIR"] = win_fixture
         env["APPDATA"] = win_appdata
+        extra_vars = "WOW_FOREVER_DIR:APPDATA"
+        # A checkout without its own DB2 cache (a git worktree) points at another one.
+        cache = os.environ.get("WOW_TOOLS_CACHE")
+        if cache:
+            env["WOW_TOOLS_CACHE"] = to_windows_path(Path(cache))
+            extra_vars += ":WOW_TOOLS_CACHE"
         if sys.platform != "win32":
             existing_wslenv = env.get("WSLENV", "")
-            extra = "WOW_FOREVER_DIR:APPDATA"
+            extra = extra_vars
             env["WSLENV"] = f"{existing_wslenv}:{extra}" if existing_wslenv else extra
 
         cmd = [str(exe), f"--capture={win_out}", f"--lang={lang}"]
+        if size:
+            cmd.append(f"--size={size}")
         print(f"[Desktop App] Running capture (--lang={lang}, anonymous fixture)...")
         if dry_run:
             print("  DRY RUN:", " ".join(cmd))
@@ -565,6 +574,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None, help="Override output directory (single target only)")
     parser.add_argument("--padding", type=int, default=24, help="Crop padding around addon frames in pixels")
     parser.add_argument("--no-crop", action="store_true", help="Keep full-screen addon screenshots")
+    parser.add_argument("--size", default="", help="Desktop app window size WxH (default: the app's own)")
     parser.add_argument("--lang", choices=["en", "de"], default="en", help="Desktop app capture language")
     parser.add_argument("--all-pages", action="store_true", help="Copy every page captured by the desktop app")
     parser.add_argument("--build", action="store_true", help="Rebuild desktop app .exe before capturing")
@@ -580,7 +590,7 @@ def main(argv: list[str] | None = None) -> int:
     for target in targets:
         if target == "app":
             out_dir = args.out or (REPO_ROOT / "docs" / "screenshots")
-            rc |= capture_desktop_app(out_dir, args.lang, args.all_pages, args.build, args.dry_run)
+            rc |= capture_desktop_app(out_dir, args.lang, args.all_pages, args.build, args.dry_run, args.size)
         else:
             out_dir = args.out or ADDON_SPECS[target]["default_out"]
             res = collect_addon(target, wow_dir, args.account, out_dir, args.padding, args.no_crop, args.dry_run)

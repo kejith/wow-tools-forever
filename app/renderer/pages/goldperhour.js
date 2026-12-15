@@ -2,7 +2,7 @@
 // analytics, auction house sales, cashflow balance and addon settings. GoldPerHourDB is account-wide.
 import { $, ago, api, cached, content, errorBox, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, resetTips, saveView, setTabs, state, when } from '../core.js';
 import { t } from '../i18n.js';
-import { addonCard, gphAbout } from './connection.js';
+import { addonNote } from './connection.js';
 import { renderRatesTab } from './gph/rates.js';
 import { renderAhTab, renderCashflowTab, renderHistoryTab, renderSessionTab, renderWealthTab } from './gph/tabs.js';
 import { gphFormSettings, gphSettingsCard } from './gph/settings.js';
@@ -17,7 +17,7 @@ export async function renderGoldPerHour(token = nextRenderToken()) {
   resetTips();
   if (d.error) { content.innerHTML = errorBox(d.error); return; }
   const top = [];
-  if (!a.installed || !a.upToDate || a.lastInstall) top.push(`<div class="grid" style="margin-bottom:16px">${addonCard(a, gphAbout())}</div>`);
+  if (!a.installed || !a.upToDate || a.lastInstall) top.push(addonNote(a));
   if (state.gph.notice) top.push(`<div class="notice">${state.gph.notice}</div>`);
   if (!d.found) {
     setTabs([], null, null);

@@ -50,6 +50,23 @@ export function addonCard(a, about = '') {
     </div></div>`;
 }
 
+// The same as a card, for the pages that only need to say the addon is not up to date: one line with the action.
+export function addonNote(a) {
+  const key = esc(a.key);
+  const name = esc(t('{name} addon', { name: a.name }));
+  if (a.lastInstall) {
+    return `<div class="notice setup-note"><span class="dot ok"></span><span><b>${name}</b> ${a.lastInstall.firstInstall
+      ? t('Installed. Type <code>/reload</code> in the game. If it does not show up in the addon list afterwards, restart WoW once.')
+      : t('Updated. Type <code>/reload</code> in the game.')}</span></div>`;
+  }
+  const label = a.installed ? t('update available') : t('not installed');
+  const versions = a.installed && a.source ? ` <span class="muted">${esc(a.installedVersion || '?')} → ${esc(a.source.version || '?')}</span>` : '';
+  const action = a.installed ? t('Update addon') : t('Install addon');
+  return `<div class="notice setup-note"><span class="dot ${a.installed ? 'warn' : 'bad'}"></span>
+    <span><b>${name}</b> ${esc(label)}${versions}</span>
+    <button type="button" class="${a.installed ? 'ghost' : 'primary'} small" data-action="install" data-addon="${key}"${a.source ? '' : ' disabled'}>${esc(action)}</button></div>`;
+}
+
 export const gphAbout = () => t('Gold per hour, dynamically split by professions, dungeons, raids and overworld loot. The app shows sessions, history and settings.');
 
 // ---------- The app itself ----------
@@ -205,9 +222,10 @@ function gameCard() {
     <h3>${running}</h3>
     <dl class="kv small">
       <dt>${esc(t('Folder'))}</dt><dd>${s.wowFound ? esc(s.wowDir) : `<span class="badge bad">${esc(t('not found'))}</span> ${esc(s.wowDir)}`}
-        <button class="ghost" data-action="choose-wow-dir" style="margin-left:6px">${esc(t('Change …'))}</button></dd>
+</dd>
       <dt>${esc(t('Client'))}</dt><dd>${esc(client?.version || '?')} (${esc(client?.build || '?')})${s.clientLocale ? ` · ${esc(s.clientLocale)}` : ''}</dd>
-    </dl></div>`;
+    </dl>
+    <div class="card-actions"><button class="ghost" data-action="choose-wow-dir">${esc(t('Change …'))}</button></div></div>`;
 }
 
 function auctionatorCard() {
@@ -359,7 +377,7 @@ function charactersTable() {
   return `<div class="card" id="card-chars"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-// The ready check at the top: every part the app needs at a glance, clickable to jump to its card.
+// The ready check at the top: every part the app needs at a glance (a dot and a word each), clickable to jump to its card.
 function readyCheck() {
   const s = state.status;
   const g = state.game || {};
@@ -380,10 +398,8 @@ function readyCheck() {
     [lists[0], t('Lists in the game'), lists[1], '#lists'],
     [chars.length ? 'ok' : 'bad', t('Characters'), chars.length ? chars.map((c) => c.name).join(', ') : t('No character exported yet.'), '#card-chars'],
   ];
-  const mark = { ok: '✓', warn: '!', bad: '✕', '': '…' };
-  return `<div class="ready">${checks.map(([cls, title, sub, target]) => `<button type="button" class="ready-item ${cls}" data-ready-jump="${target}">
-      <span class="ready-mark">${mark[cls] ?? '…'}</span>
-      <span class="ready-text"><b>${esc(title)}</b><span>${esc(sub)}</span></span></button>`).join('')}</div>`;
+  return `<div class="status-line ready-line">${checks.map(([cls, title, sub, target]) => `<button type="button" class="status-entry ready-entry" data-ready-jump="${target}">
+      <span class="dot ${cls}"></span><span class="muted">${esc(title)}</span> <b>${esc(sub)}</b></button>`).join('')}</div>`;
 }
 
 // Shown instead of the page while the game folder is unknown: the folders the app found, and the picker.
