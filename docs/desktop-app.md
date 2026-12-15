@@ -8,8 +8,10 @@ The desktop app is a single Windows executable built with Go and [Wails](https:/
 - **File watcher (`app/watcher.go`):** Watches `WTF\Account` for WoW SavedVariables writes (`/reload` or logout) with quiet-window debouncing, tracks `Auctionator.lua` changes across multi-file saves, pushes live reload events to the frontend, triggers in-game `AppData.lua` regeneration, and schedules community market sync uploads.
 - **Addon management (`app/addon.go`, `app/releases.go`):** Installs and updates `kejith/WoWToolsForever` and `kejith/GoldPerHour` from GitHub releases (or local checkouts via `addonSources` / `WOWTOOLSFOREVER_ADDON_DIR` / `GOLDPERHOUR_ADDON_DIR`). Requests are written atomically to `AppRequest.lua` and executed by the addon on `/reload`.
 - **Self-updater (`app/update.go`, `app/installer/installer.nsi`):** Checks GitHub `releases/latest` on startup and every 6 hours, downloads the NSIS installer verified against `SHA256SUMS.txt` (and GitHub asset digest when present), and applies silent per-user updates on quit or restart.
-- **Community market sync (`app/marketsync.go`):** Background sync with `https://ah.sane.run`, on by default (opt-out: the switch on the Connection page or `"marketSyncEnabled": false` in `settings.json`; capture mode never syncs) (manifest fetch, snapshot/day gzip download, local day pruning, and debounced Auctionator scan uploads).
+- **Community market sync (`app/marketsync.go`):** Background sync with `https://ah.sane.run`, on by default (opt-out: the switch on the Setup page or `"marketSyncEnabled": false` in `settings.json`; capture mode never syncs) (manifest fetch, snapshot/day gzip download, local day pruning, and debounced Auctionator scan uploads).
 - **Item filters (`app/filters.go`):** Persists excluded item IDs and categories (e.g. `pvp`) in `settings.json` and passes them to `upgrades`, `bis`, and `ingame` bridge calls.
+- **Game folder (`app/wowdir.go`):** finds `_forever_` from a running client and the usual install folders on every drive, adopts it when the saved folder is no game folder, and offers a folder picker (`ChooseWowDir`).
+- **Addon auto-update (`app/addonauto.go`):** installed addons follow their releases at the start and every 3 hours while the game is closed (opt-out `autoUpdateAddons`); a first install and local checkouts are never touched.
 - **Atomic writes (`writeFileAtomic` in `app/app.go`):** Settings, caches, metadata, verified downloads, and addon Lua payloads are written via temp file + rename to avoid half-written files on crash.
 
 ## Renderer (`app/renderer/`)
@@ -20,7 +22,7 @@ Zero-dependency ES modules using native DOM APIs and CSS custom properties:
 - **`i18n.js` & `locales/de.js`:** Gettext-style translations (`t`, `mark`, `data-i18n*`).
 - **`wails.js`:** Thin wrapper around `window.go.main.App.*` bindings.
 - **`pages/`:**
-  - `connection.js`, `character.js`, `writs.js`, `recipes.js`, `enchants.js`, `consumables.js`, `rotations.js`, `damage.js`, `healing.js`, `combatlog.js`, `pricehistory.js`.
+  - `home.js`, `connection.js` (the Setup page), `character.js`, `writs.js`, `recipes.js`, `enchants.js`, `consumables.js`, `rotations.js`, `damage.js`, `healing.js`, `combatlog.js`, `pricehistory.js`.
   - `goldperhour.js` + `pages/gph/{shared.js,tabs.js,settings.js}`.
   - `upgrades.js` + `pages/upgrades/{shared.js,ah.js,bis.js}`.
 

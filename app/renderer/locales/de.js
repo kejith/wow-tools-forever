@@ -35,8 +35,6 @@ export default {
   'Item Level {n}': 'Gegenstandsstufe {n}',
   'Rebuilt from the stats. After the next /reload the original tooltip is shown.': 'Aus den Werten nachgebaut. Nach dem nächsten /reload kommt der Original-Tooltip.',
   'Currently equipped': 'Derzeit angelegt',
-  'WoW Forever is running': 'WoW Forever läuft',
-  'WoW Forever is closed': 'WoW Forever geschlossen',
   'Live sync on · {time}': 'Live-Abgleich · {time}',
   'The app watches the SavedVariables of the game and reloads as soon as WoW writes them: on <code>/reload</code> or logout. The time is the last load.': 'Die App beobachtet die SavedVariables des Spiels und lädt neu, sobald WoW sie schreibt: bei <code>/reload</code> oder Logout. Die Uhrzeit ist das letzte Laden.',
 
@@ -1383,4 +1381,6 @@ export default {
   'per 100 g': 'pro 100 g',
   'per fight': 'pro Kampf',
   'sent': 'gesendet',
+  'Not watching: game folder missing': 'Keine Überwachung: Spielordner fehlt',
+  'keep the installed addons up to date while the game is closed': 'installierte Addons aktualisieren, solange das Spiel geschlossen ist',
 };

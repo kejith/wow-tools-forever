@@ -22,13 +22,14 @@ App, command line tool and addons work with an English and a German game client 
 
 Download `WoW-Tools-Forever-Setup-<version>.exe` from the [latest release](https://github.com/kejith/wow-tools-forever/releases/latest) and run it. It installs for your Windows user only, without administrator rights, into `%LOCALAPPDATA%\Programs\WoW Tools Forever`. The installer is not code signed, so Windows SmartScreen asks once ("More info", then "Run anyway").
 
-From version 2.0.0 on the installed app updates itself: it asks GitHub for a newer release when it starts and every six hours, downloads the installer in the background, compares it with the release's `SHA256SUMS.txt` and installs it when you close the app (or right away with "Restart and update" on the "Connection" page, where the switch "download and install updates automatically" also turns this off). Version 1.12.0 and older are updated by running the new installer once; they were built with Electron and installed into another folder, so uninstall the old "WoW Forever Tools" once under Windows Settings > Apps (settings and downloaded data stay).
+From version 2.0.0 on the installed app updates itself: it asks GitHub for a newer release when it starts and every six hours, downloads the installer in the background, compares it with the release's `SHA256SUMS.txt` and installs it when you close the app (or right away with "Restart and update" on the "Setup" page, where the switch "download and install updates automatically" also turns this off). Version 1.12.0 and older are updated by running the new installer once; they were built with Electron and installed into another folder, so uninstall the old "WoW Forever Tools" once under Windows Settings > Apps (settings and downloaded data stay).
 
-The app brings everything it needs; nothing else is installed. Its window is Microsoft Edge WebView2, which is part of Windows 10 and 11. It fetches game tables and item icons from wago.tools when a page first needs them. It finds the game under `C:\Program Files (x86)\World of Warcraft\_forever_`; for another place set `wowDir` in the settings file (see "Settings").
+The app brings everything it needs; nothing else is installed. Its window is Microsoft Edge WebView2, which is part of Windows 10 and 11. It fetches game tables and item icons from wago.tools when a page first needs them. It finds the game by itself (a running client, the usual install folders on every drive); if it cannot, the "Setup" page has a folder picker.
 
 ### Pages
 
-- **Connection:** Is WoW Forever running? Are WoWToolsForever and GoldPerHour installed and current (install and update with one click)? How old are the auction house scan, the item export and the character snapshots? Which lists did the app send into the game, and has the game loaded them? Requests to the addon (item export, read all items again, character snapshot), community price history sync (`ah.sane.run`, on by default, can be turned off), and automatic app updates.
+- **Home:** the ranked list of what to do next with the selected character (AH gear, enchants and consumables by gain per gold), how fresh the data is, setup problems and all characters of the account.
+- **Setup:** Is WoW Forever running? Are WoWToolsForever and GoldPerHour installed and current (install and update with one click)? How old are the auction house scan, the item export and the character snapshots? Which lists did the app send into the game, and has the game loaded them? Requests to the addon (item export, read all items again, character snapshot), community price history sync (`ah.sane.run`, on by default, can be turned off), and automatic app updates.
 - **Character:** the character window as in the game: stats, equipment with points, professions, talents. For a healer every heal rank with its healing per second and per mana (`sim/tools/healing`); for a damage dealer the rotation for the most damage and the one for a long fight, every damage spell and rank with its DPS and damage per mana, and what a point of each stat adds (`sim/tools/damage`).
 - **Rotations:** situation-based rotation guides from the combat engine (quick, standard, maximum/free-mana, boss, endurance, multi-target packs, and healer demand ladders) with step rules and cast timelines (`sim/tools/rotations`).
 - **Upgrades (AH upgrades & BiS list):** upgrades per equipment slot from the auction house and owned gear with a shopping list optimizer, plus a filterable Best-in-Slot list across quests, dungeons, raids, professions, vendors, reputation, PvP, and world drops (`sim/tools/upgrades`).
@@ -44,7 +45,7 @@ The app watches `WTF\Account` and reloads as soon as the game writes SavedVariab
 
 ### Addons
 
-On the "Connection" page, "Install addon" downloads the newest GitHub release of the addon, keeps it in the app's data folder and copies it to `_forever_\Interface\AddOns`. "Check for updates" asks GitHub right away, otherwise the app asks every 15 minutes at most. Without a network it installs the release it downloaded last.
+On the "Setup" page, "Install addon" downloads the newest GitHub release of the addon, keeps it in the app's data folder and copies it to `_forever_\Interface\AddOns`. "Check for updates" asks GitHub right away, otherwise the app asks every 15 minutes at most. Without a network it installs the release it downloaded last.
 
 By hand: unpack the zip of the latest release ([WoWToolsForever](https://github.com/kejith/WoWToolsForever/releases/latest), [GoldPerHour](https://github.com/kejith/GoldPerHour/releases/latest)) into `_forever_\Interface\AddOns`. Log in once and open the bank once.
 
@@ -59,7 +60,7 @@ What the pages find is also available in the game, through the WoW Tools Forever
 - **Tooltip lines** on the items of the lists, for example the gain of an upgrade or the profit of a recipe.
 - **A chat line at vendors** that sell a recipe worth buying.
 
-The app writes the lists for every character into `Interface\AddOns\WoWToolsForever\AppData.lua` whenever the game has saved (`sim/tools/ingame`); the game loads the file on the next `/reload`. After a new auction house scan that takes two: the first `/reload` saves the scan for the app, the second loads the new lists. The "Connection" page shows what was sent and whether the game has loaded it, and has "Send now" and the switch for sending automatically.
+The app writes the lists for every character into `Interface\AddOns\WoWToolsForever\AppData.lua` whenever the game has saved (`sim/tools/ingame`); the game loads the file on the next `/reload`. After a new auction house scan that takes two: the first `/reload` saves the scan for the app, the second loads the new lists. The "Setup" page shows what was sent and whether the game has loaded it, and has "Send now" and the switch for sending automatically.
 
 ### Language
 
@@ -71,9 +72,10 @@ The language follows the game client (`SET textLocale` in `WTF\Config.wtf`): Ger
 
 | Key | Meaning |
 | --- | --- |
-| `wowDir` | the `_forever_` folder, if the game is not in the default place. The environment variable `WOW_FOREVER_DIR` does the same. |
+| `wowDir` | the `_forever_` folder (the "Setup" page sets it; the app also finds it by itself). The environment variable `WOW_FOREVER_DIR` does the same. |
 | `language` | `auto` (default), `en` or `de` |
-| `sendToGame` | `false`: do not write the lists for the game by itself (the switch on the "Connection" page) |
+| `sendToGame` | `false`: do not write the lists for the game by itself (the switch on the "Setup" page) |
+| `autoUpdateAddons` | `false`: do not update installed addons by itself while the game is closed (the switch on the "Setup" page) |
 | `addonSources` | install an addon from a local checkout instead of the release: `{ "goldperhour": "<folder>", "wowtoolsforever": "<folder>" }`. The environment variables `GOLDPERHOUR_ADDON_DIR` and `WOWTOOLSFOREVER_ADDON_DIR` do the same. |
 
 ## Command line

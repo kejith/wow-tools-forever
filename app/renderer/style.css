@@ -941,3 +941,5 @@ tr.home-row:hover td { background: rgba(255, 209, 0, .06); }
 .tag { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
 .setup-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
 .setup-note span:nth-child(2) { flex: 1; }
+.live-row { display: flex; align-items: center; gap: 7px; line-height: 1.7; }
+.live-row b { margin-left: auto; font-weight: 600; color: var(--text, #e8dcc8); }

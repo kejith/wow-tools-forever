@@ -89,6 +89,7 @@ $('#nav').addEventListener('click', (e) => {
 $('#char-select').addEventListener('change', (e) => {
   state.char = e.target.value;
   showUnit();
+  updateLiveState();
   showPage(state.page);
 });
 // The options of the pages change in their own handlers, which run before the event arrives here.
@@ -114,6 +115,12 @@ api.onDataChanged(async () => {
   state.gph.notice = null;
   await loadStatus();
   showPage(state.page);
+});
+
+// The app brought an installed addon up to date (the game was closed): show the new versions.
+api.onAddonsUpdated(async () => {
+  await loadStatus();
+  if (window.__idle && (state.page === 'connection' || state.page === 'home')) showPage(state.page);
 });
 
 // The main process computed the lists for the game again (at the start, after a /reload, after "Send now").

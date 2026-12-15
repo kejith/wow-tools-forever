@@ -105,6 +105,7 @@ export function appCard() {
     ${u.error ? `<div class="notice small" style="margin:10px 0 0"><span class="badge warn">${esc(t('not possible right now'))}</span> ${esc(u.error)}</div>` : ''}
     <div class="card-actions">${buttons}</div>
     ${u.canInstall ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="u-auto" ${u.automatic ? 'checked' : ''}> ${esc(t('download and install updates automatically'))}</label>` : ''}
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="u-addons-auto" ${state.appSettings?.autoUpdateAddons === false ? '' : 'checked'}> ${esc(t('keep the installed addons up to date while the game is closed'))}</label>
   </div>`;
 }
 
@@ -405,6 +406,7 @@ export async function renderConnection(token = nextRenderToken()) {
     content.innerHTML = errorBox(state.status.error);
     return;
   }
+  state.appSettings = await api.getSettings();
   const a = state.addon;
   let hint = state.status.wowFound ? '' : await setupBanner();
   if (!isCurrentRender(token)) return;
@@ -497,6 +499,10 @@ content.addEventListener('click', async (e) => {
 // The switch of the card "Lists in the game"; the main process syncs again and reports through onGameData.
 content.addEventListener('change', async (e) => {
   // The switch of the app's card: the main process answers through onUpdate.
+  if (e.target.id === 'u-addons-auto') {
+    state.appSettings = await api.setSettings({ autoUpdateAddons: e.target.checked });
+    return;
+  }
   if (e.target.id === 'u-auto') { await api.setSettings({ autoUpdate: e.target.checked }); return; }
   if (e.target.id === 'ms-enable') {
     await api.setSettings({ marketSyncEnabled: e.target.checked });

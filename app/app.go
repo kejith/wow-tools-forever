@@ -273,6 +273,7 @@ func (a *App) startup(ctx context.Context) {
 	a.syncGameData(a.sendsToGame())
 	a.startUpdater()
 	a.startMarketSync()
+	a.startAddonUpdates()
 }
 
 func (a *App) domReady(ctx context.Context) {

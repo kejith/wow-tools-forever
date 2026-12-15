@@ -589,6 +589,7 @@ export function selectChar(key) {
   const select = $('#char-select');
   if (select) select.value = key;
   showUnit();
+  updateLiveState();
   saveView();
   rerender();
 }
@@ -628,7 +629,13 @@ function connectionHealth() {
 export function updateLiveState() {
   $('#nav-dot').className = `dot ${connectionHealth()}`;
   const time = state.lastLoad ? new Date(state.lastLoad).toLocaleTimeString(locale(), { timeStyle: 'short' }) : '–';
-  const game = state.game?.running ? t('WoW Forever is running') : t('WoW Forever is closed');
-  $('#live-state').innerHTML = `${esc(game)}<br>${esc(t('Live sync on · {time}', { time }))} ${help(
-    t('The app watches the SavedVariables of the game and reloads as soon as WoW writes them: on <code>/reload</code> or logout. The time is the last load.'))}`;
+  const char = (state.status?.characters || []).find((c) => c.key === state.char);
+  const row = (cls, label, value) => `<div class="live-row"><span class="dot ${cls}"></span><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+  const watching = state.status?.wowFound;
+  $('#live-state').innerHTML = [
+    row(state.game?.running ? 'ok' : '', t('Game'), state.game?.running ? t('running') : t('closed')),
+    char ? row(snapshotHealth(char.updated), t('Snapshot'), ago(char.updated)) : '',
+    state.status?.auctionator?.scanDate ? row(scanHealth(state.status.auctionator.scanDate), t('AH scan'), state.status.auctionator.scanDate) : '',
+  ].join('') + `<div class="live-row muted"><span class="dot ${watching ? 'ok' : 'bad'}"></span><span>${esc(watching ? t('Live sync on · {time}', { time }) : t('Not watching: game folder missing'))}</span> ${help(
+    t('The app watches the SavedVariables of the game and reloads as soon as WoW writes them: on <code>/reload</code> or logout. The time is the last load.'))}</div>`;
 }

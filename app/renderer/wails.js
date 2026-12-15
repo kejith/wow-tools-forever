@@ -52,5 +52,6 @@
     resetShoppingList: (charKey, listKey) => call('ResetShoppingList', String(charKey ?? ''), String(listKey ?? '')),
     sendShoppingList: (charKey, listKey, mode, items) => call('SendShoppingList', String(charKey ?? ''), String(listKey ?? ''), String(mode ?? 'auto'), items ?? {}),
     onDataChanged: on('data-changed'),
+    onAddonsUpdated: on('addons-updated'),
   };
 })();
