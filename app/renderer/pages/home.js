@@ -3,6 +3,7 @@
 // characters of the account. It computes nothing itself: it asks the same bridge commands as the pages.
 import { $, ago, api, cached, classColor, content, emptyState, errorBox, esc, help, hintAttr, isCurrentRender, loading, money, nextRenderToken, num, scanHealth, selectChar, signed, snapshotHealth, state, th, when } from '../core.js';
 import { t } from '../i18n.js';
+import { loadPrep } from './prep.js';
 
 const goldOf = (copper) => (copper || 0) / 10000;
 
@@ -22,7 +23,7 @@ export function setupIssues() {
 }
 
 // One status entry: a dot, a word, and the age behind a hint.
-const entry = (cls, label, value, hint = '') => `<span class="status-entry"${hintAttr(hint)}><span class="dot ${cls}"></span><span class="muted">${esc(label)}</span> <b>${esc(value)}</b></span>`;
+const entry = (cls, label, value, hint = '', go = '') => `<span class="status-entry"${go ? ` data-go="${esc(go)}"` : ''}${hintAttr(hint)}><span class="dot ${cls}"></span><span class="muted">${esc(label)}</span> <b>${esc(value)}</b></span>`;
 
 function statusLine(char) {
   const s = state.status;
@@ -37,6 +38,15 @@ function statusLine(char) {
   ];
   if (list?.file) entries.push(entry(list.file.hash === list.hash ? 'ok' : 'warn', t('Lists'), list.file.hash === list.hash ? t('sent') : t('changed since sent')));
   return `<div class="status-line">${entries.join('')}</div>`;
+}
+
+// The Prep entry of the status line: the share of the readiness checks that are met; a click opens the tab.
+async function fillPrepEntry(char, token) {
+  const d = await loadPrep(char).catch(() => null);
+  const line = $('.status-line');
+  if (!d || d.error || !d.checks?.length || !line || !isCurrentRender(token)) return;
+  line.insertAdjacentHTML('beforeend', entry(d.status, t('Prep'), t('{n}%', { n: d.percent }),
+    t('Readiness for the next dungeon or raid evening: gear, enchants, consumables, talents and more. A click opens the checklist.'), 'character:prep'));
 }
 
 // ---------- The actions ----------
@@ -179,6 +189,7 @@ export async function renderHome(token = nextRenderToken()) {
     <div class="section"><h2>${esc(t('Next best actions'))} ${help(esc(t('Everything the app can improve for this character, sorted by gain per gold: gear from your other characters (free), gear from the AH, enchants and consumables. A click opens the page with the details. The fight is the default of the pages; change it there.')))}</h2>
       <div id="home-actions">${loading(t('Comparing gear, enchants and consumables …'))}</div></div>
     ${roster()}`;
+  fillPrepEntry(state.char, token);
   const result = await loadActions(state.char, token);
   if (!result || !isCurrentRender(token)) return;
   const box = $('#home-actions');
@@ -188,7 +199,7 @@ export async function renderHome(token = nextRenderToken()) {
 }
 
 content.addEventListener('click', (e) => {
-  const row = e.target.closest('tr[data-go]');
+  const row = e.target.closest('[data-go]');
   if (row && state.page === 'home') {
     const [page, tab] = row.dataset.go.split(':');
     if (tab) state.character.tab = tab;

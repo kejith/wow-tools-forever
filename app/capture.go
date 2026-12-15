@@ -210,6 +210,9 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 			if a.clickTab(`#page-tabs [data-tab="tal"]`) {
 				shot("character-talents")
 			}
+			if a.clickTab(`#page-tabs [data-tab="prep"]`) {
+				shot("character-prep")
+			}
 			a.clickTab(`#page-tabs [data-tab="gear"]`)
 		case "upgrades":
 			a.captureUpgradeDetails(shot)

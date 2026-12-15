@@ -6,6 +6,7 @@ import { consumablesSection, loadConsumables } from './consumables.js';
 import { damageSection } from './damage.js';
 import { enchantsSection, loadEnchants } from './enchants.js';
 import { healingSection } from './healing.js';
+import { loadPrep, prepSection } from './prep.js';
 import { loadTalents, talentsSection } from './talents.js';
 
 // Slot IDs and order of the in-game character window (Classic layout).
@@ -200,7 +201,8 @@ export async function renderCharacter(token = nextRenderToken()) {
       : [[d.heals, 'heal', t('Healing')], [d.deals, 'dmg', t('Damage')]]).filter(([on]) => on).map(([, key, label]) => ({ key, label })),
     { key: 'ench', label: t('Enchants') },
     { key: 'cons', label: t('Consumables') },
-    { key: 'tal', label: t('Talents') }];
+    { key: 'tal', label: t('Talents') },
+    { key: 'prep', label: t('Prep') }];
   const activeTab = tabDefs.some((x) => x.key === state.character.tab) ? state.character.tab : 'gear';
   state.character.tab = activeTab;
   if (state.page === 'character') setTabs(tabDefs, activeTab, activateCharTab);
@@ -229,7 +231,8 @@ export async function renderCharacter(token = nextRenderToken()) {
     ${(d.metric === 'dps' ? [dmg, heal] : [heal, dmg]).join('')}
     <div class="tab-panel" data-char-panel="ench" id="c-ench"${activeTab === 'ench' ? '' : ' hidden'}>${loading(t('Rating permanent enchants per slot …'))}</div>
     <div class="tab-panel" data-char-panel="cons" id="c-cons"${activeTab === 'cons' ? '' : ' hidden'}>${loading(t('Rating the consumables for a fight …'))}</div>
-    <div class="tab-panel" data-char-panel="tal" id="c-tal"${activeTab === 'tal' ? '' : ' hidden'}>${loading(t('Rating every talent point and searching the best moves …'))}</div>`;
+    <div class="tab-panel" data-char-panel="tal" id="c-tal"${activeTab === 'tal' ? '' : ' hidden'}>${loading(t('Rating every talent point and searching the best moves …'))}</div>
+    <div class="tab-panel" data-char-panel="prep" id="c-prep"${activeTab === 'prep' ? '' : ' hidden'}>${loading(t('Checking the character for the next evening …'))}</div>`;
   // The heal table, the damage analysis, the enchants and the consumables take a few engine runs each: the page stands,
   // the sections follow.
   const char = state.char;
@@ -245,6 +248,7 @@ export async function renderCharacter(token = nextRenderToken()) {
     fill('#c-ench', () => loadEnchants(char), enchantsSection),
     fill('#c-cons', () => loadConsumables(char), consumablesSection),
     fill('#c-tal', () => loadTalents(char), talentsSection),
+    fill('#c-prep', () => loadPrep(char), prepSection),
   ]);
 }
 
@@ -267,5 +271,6 @@ content.addEventListener('change', async (e) => {
     reload('#c-dmg', t('Playing the fights and computing every damage spell …'), () => cached(`damage:${char}:${spec}`, () => api.bridge('damage', { char, spec })), damageSection),
     reload('#c-ench', t('Rating permanent enchants per slot …'), () => loadEnchants(char), enchantsSection),
     reload('#c-cons', t('Rating the consumables for a fight …'), () => loadConsumables(char), consumablesSection),
+    reload('#c-prep', t('Checking the character for the next evening …'), () => loadPrep(char), prepSection),
   ]);
 });
