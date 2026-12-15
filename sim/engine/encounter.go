@@ -15,7 +15,7 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	preset := strings.ToLower(strings.TrimSpace(fight.RaidPreset))
 	hasPreset := preset != "" && preset != RaidPresetNone
 	hasWB := fight.WorldBuffs
-	hasSac := st.ClassFile == "WARLOCK" && strings.ToLower(strings.TrimSpace(fight.PetKind)) == "sacrifice"
+	hasSac := st.ClassFile == "WARLOCK" && IsSacrifice(fight.PetKind)
 	hasCustom := len(fight.CustomBuffs) > 0
 	if !hasPreset && !hasWB && !hasSac && !hasCustom {
 		return st, fight
@@ -138,9 +138,11 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	}
 
 	if hasSac {
-		// Demonic Sacrifice: +15% Shadow (Succubus) or +15% Fire (Imp) damage, no active pet.
-		schoolDmg[Shadow] += 15
-		schoolDmg[Fire] += 15
+		// Demonic Sacrifice: +15% damage of one school (the sacrifice buff names it; a plain "sacrifice"
+		// raises both), no active pet.
+		for _, sc := range SacrificeSchools(fight.PetKind) {
+			schoolDmg[sc] += 15
+		}
 	}
 
 	// Individual granular buff/debuff toggles (can be combined freely with presets).

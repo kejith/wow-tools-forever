@@ -146,7 +146,7 @@ var choices = map[string][]string{
 	"metric":     {"", "dps", "hps", "ttoom", "ehp", "tps"},
 	"method":     {"", "expectation", "montecarlo"},
 	"raid-buffs": {"", "none", "dungeon", "raid"},
-	"pet":          {"", "none", "imp", "succubus", "felhunter", "sacrifice"},
+	"pet":          {"", "none", "imp", "succubus", "felhunter", "sacrifice", "sacrifice-shadow", "sacrifice-fire"},
 	"boss-profile": {"", "standard", "heavy", "fast", "magic"},
 	"lang":       {"auto", "en", "de"},
 	"set":        {"best", "value", "custom"},

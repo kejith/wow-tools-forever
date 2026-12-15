@@ -154,7 +154,7 @@ func newPlayer(st *State, fight Fight, actions []Action, metric string) *player 
 		fight.Seconds = 60
 	}
 	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs ||
-		fight.PetKind == string(PetSacrifice) || len(fight.CustomBuffs) > 0 {
+		IsSacrifice(fight.PetKind) || len(fight.CustomBuffs) > 0 {
 		st, fight = ApplyRaidPreset(st, fight)
 	}
 	actions = usableActions(st, actions)

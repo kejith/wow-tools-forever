@@ -46,9 +46,13 @@ func snapshotOf(wow, name string) (*sv.Table, error) {
 }
 
 // modelNumbers is combatlog.model_numbers: what the combat model says one cast of each known spell rank
-// does, at the spell power given (the log's, which moves with the buffs) instead of the snapshot's.
-func modelNumbers(wow, name string, spellPower int64) (map[int64]run.SpellNumbers, error) {
+// does, at the spell power given (the log's, which moves with the buffs) instead of the snapshot's, and at
+// the character level given (the one the casts of the log show) instead of the snapshot's when level is not 0.
+func modelNumbers(wow, name string, spellPower, level int64) (map[int64]run.SpellNumbers, error) {
 	atPower := func(c *sv.Table) {
+		if level > 0 {
+			c.Tab("character").Set("level", level)
+		}
 		schools := c.Tab("character").Tab("stats").Tab("spellDamage")
 		if spellPower == 0 || schools.Len() == 0 {
 			return
@@ -142,8 +146,33 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 	auras := newOmap[auraKey, *event]()
 	buffs := newOmap[int64, *event]()      // the buffs up right now
 	buffRows := newOmap[int64, *buffRow]() // per buff when it was up during the fights
-	level, _ := snapshot.Tab("character").Num("level")
-	var power []float64
+	snapshotLevel, _ := snapshot.Tab("character").Num("level")
+	level := snapshotLevel
+	power := castPower(events, spans)
+	numbers := map[int64]run.SpellNumbers{}
+	modelError := ""
+	modelPower := int64(0)
+	if len(power) > 0 {
+		modelPower = pyfmt.RoundInt(pyfmt.Median(power))
+	}
+	levelFromCasts := false
+	if model {
+		if n, err := modelNumbers(wow, me.name, modelPower, 0); err != nil {
+			modelError = err.Error()
+		} else {
+			numbers = n
+			// The snapshot is of today's character, the log may be from earlier: the ranks it casts say how
+			// high the level was at least. The model and the levels of the enemies then use that level.
+			if seen := LevelOfCasts(events, n); seen > 0 && snapshotLevel > 0 && float64(seen) < snapshotLevel {
+				if n2, err := modelNumbers(wow, me.name, modelPower, int64(seen)); err != nil {
+					modelError = err.Error()
+					numbers = map[int64]run.SpellNumbers{}
+				} else {
+					numbers, level, levelFromCasts = n2, float64(seen), true
+				}
+			}
+		}
+	}
 	type hitCount struct{ casts, misses int64 }
 	byDelta := map[int64]*hitCount{} // casts on enemies and how many missed, by the enemy's level above
 	coverRow := func(on *event, a, b float64) {
@@ -231,7 +260,6 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 				}
 				if e.hpMax != 0 {
 					hp = append(hp, e.hp/e.hpMax*100)
-					power = append(power, e.power)
 				}
 				target := ""
 				if e.hostile {
@@ -381,19 +409,6 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 	}
 
 	active := pyfmt.Sum(fightSeconds...)
-	numbers := map[int64]run.SpellNumbers{}
-	modelError := ""
-	modelPower := int64(0)
-	if len(power) > 0 {
-		modelPower = pyfmt.RoundInt(pyfmt.Median(power))
-	}
-	if model {
-		if n, err := modelNumbers(wow, me.name, modelPower); err != nil {
-			modelError = err.Error()
-		} else {
-			numbers = n
-		}
-	}
 	merge(rows)
 	ends := channels(events, spans, log.deaths, numbers)
 	total := pyfmt.Sum(fightDamage...)
@@ -512,7 +527,11 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 	var levelOut any
 	if level != 0 {
 		levelOut = snapshot.Tab("character").Get("level")
+		if levelFromCasts {
+			levelOut = int64(level)
+		}
 	}
+
 	totalDPS := any(0.0)
 	if active != 0 {
 		totalDPS = pyfmt.Round(total/active, 1)
@@ -529,7 +548,7 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 	for j, f := range fights {
 		fightList[j] = f
 	}
-	return pyjson.New(
+	result := pyjson.New(
 		"file", filepath.Base(path), "modified", modified,
 		"started", clockOf(log.first), "seconds", pyfmt.RoundInt(log.last-log.first),
 		"lines", log.lines, "version", log.version, "advanced", log.advanced, "build", log.build,
@@ -539,5 +558,46 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 			"damage", pyfmt.RoundInt(total), "dps", totalDPS, "healing", totalHealing, "kills", totalKills),
 		"spells", spellList, "hit", hit, "fights", fightList,
 		// Buffs the log saw start (one that was up before the log began is not in it).
-		"buffs", buffObjs, "model", len(numbers) > 0, "modelError", modelError), nil
+		"buffs", buffObjs, "model", len(numbers) > 0, "modelError", modelError)
+	if levelFromCasts { // only when it applies: the other results keep their shape
+		result.Set("levelFromCasts", pyjson.New("snapshot", int64(snapshotLevel), "fromCasts", int64(level)))
+	}
+	return result, nil
+}
+
+// castPower is the spell power the log shows on the player's casts in the fights, one value per cast.
+func castPower(events []*event, spans []span) []float64 {
+	var power []float64
+	i := 0
+	for _, sp := range spans {
+		for i < len(events) && events[i].t <= sp.b {
+			if e := events[i]; e.t >= sp.a && e.kind == "cast" && e.hpMax != 0 {
+				power = append(power, e.power)
+			}
+			i++
+		}
+	}
+	return power
+}
+
+// minRankLevel is the lowest level a rank must be learned at to tell the character's level: the starter ranks
+// (Shadow Bolt 1, Life Tap 1, Corruption 1) are cast at every level, so a log of a level 60 who only cast
+// them would pass for one of level 4.
+const minRankLevel = 10
+
+// LevelOfCasts is the character level the player's own casts show: the highest level a spell rank was
+// learned at among the spells cast (ranks learned below minRankLevel do not count), as the model's numbers
+// know them; 0 when no cast tells. It is a lower bound of the level at the time: the character may have been
+// a few levels past the rank, or have cast an old rank on purpose (downranking), but not the other way round.
+func LevelOfCasts(events []*event, numbers map[int64]run.SpellNumbers) int {
+	seen := 0
+	for _, e := range events {
+		if e.kind != "cast" || e.pet != "" {
+			continue
+		}
+		if n, ok := numbers[e.spell]; ok && n.Level >= minRankLevel && n.Level > seen {
+			seen = n.Level
+		}
+	}
+	return seen
 }

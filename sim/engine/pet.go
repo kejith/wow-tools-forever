@@ -1,6 +1,9 @@
 package engine
 
-import "math"
+import (
+	"math"
+	"strings"
+)
 
 // PetKind identifies the active combat pet modeled by PetDPS.
 type PetKind string
@@ -11,8 +14,37 @@ const (
 	PetImp       PetKind = "imp"
 	PetSuccubus  PetKind = "succubus"
 	PetFelhunter PetKind = "felhunter"
-	PetSacrifice PetKind = "sacrifice"
+	PetSacrifice PetKind = "sacrifice" // Demonic Sacrifice, school not named: +15% shadow and fire (the old default)
+	// What the sacrifice buff on the player says: the pet is gone and one school gets +15%
+	// (PetSacrificeShadow, PetSacrificeFire), or the pet is gone and no damage bonus
+	// (PetSacrificeOther: the Felhunter's and Voidwalker's buffs give mana and stamina).
+	PetSacrificeShadow PetKind = "sacrifice-shadow"
+	PetSacrificeFire   PetKind = "sacrifice-fire"
+	PetSacrificeOther  PetKind = "sacrifice-other"
 )
+
+// IsSacrifice reports whether a Fight.PetKind is a Demonic Sacrifice: no pet, and the damage bonus the
+// kind names (SacrificeSchools).
+func IsSacrifice(kind string) bool {
+	switch PetKind(strings.ToLower(strings.TrimSpace(kind))) {
+	case PetSacrifice, PetSacrificeShadow, PetSacrificeFire, PetSacrificeOther:
+		return true
+	}
+	return false
+}
+
+// SacrificeSchools lists the schools a sacrifice kind raises by 15%.
+func SacrificeSchools(kind string) []School {
+	switch PetKind(strings.ToLower(strings.TrimSpace(kind))) {
+	case PetSacrifice:
+		return []School{Shadow, Fire}
+	case PetSacrificeShadow:
+		return []School{Shadow}
+	case PetSacrificeFire:
+		return []School{Fire}
+	}
+	return nil
+}
 
 // PetDPS computes the expected pet DPS for Hunter pets and Warlock demons,
 // applying Forever's verified 100% owner hit & expertise inheritance
@@ -28,7 +60,7 @@ func PetDPSForKind(st *State, tgt Target, kind PetKind) float64 {
 	if lvl <= 0 {
 		lvl = 60
 	}
-	if kind == PetSacrifice {
+	if IsSacrifice(string(kind)) {
 		return 0
 	}
 	switch st.ClassFile {

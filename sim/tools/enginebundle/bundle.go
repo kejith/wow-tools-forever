@@ -178,6 +178,8 @@ type Engine struct {
 	Spells          []run.SpellNumbers // per known spell rank what one cast does, as a tooltip shows it
 	Fight           engine.Fight       // as evaluated: the engine resolves automatic values
 	TrinketCat      *TrinketCatalog    // cached DB2 + curated proc/on-use catalog
+	PetSource       string             // where Input.Fight.PetKind came from: PetFromBuff, PetFromChoice, "" (default)
+	PetBuffID       int                // the sacrifice buff that decided it, with PetFromBuff
 	sess            *run.Session       // cached prepared session when using the default run.Run
 }
 
@@ -351,6 +353,7 @@ func Start(c *sv.Table, gear Gear, fight engine.Fight, metric string, lifeTap en
 	opt Options) (*Engine, error) {
 	gearMp5, gearHp5 := gear.MP5, gear.HP5
 	ch := c.Tab("character")
+	fight, petSource, petBuff := resolvePet(ch, fight)
 	st := ch.Tab("stats")
 	spec := ResolveSpec(c, opt.Spec)
 	if metric == "" {
@@ -524,7 +527,7 @@ func Start(c *sv.Table, gear Gear, fight engine.Fight, metric string, lifeTap en
 	if len(opt.Buffs) > 0 {
 		in.Buffs = opt.Buffs
 	}
-	return &Engine{Input: in, Fight: fight, TrinketCat: trinketCat}, nil
+	return &Engine{Input: in, Fight: fight, TrinketCat: trinketCat, PetSource: petSource, PetBuffID: petBuff}, nil
 }
 
 var (

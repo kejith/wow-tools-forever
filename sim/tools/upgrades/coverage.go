@@ -62,6 +62,7 @@ var coverageTalent = map[string]string{
 	"nokills":     i18n.Mark("needs your killing blows, and this fight assumes none"),
 	"active":      i18n.Mark("an ability you use yourself, which the model does not play"),
 	"unknown":     i18n.Mark("an effect the model does not know"),
+	"sacrifice":   i18n.Mark("the demon is sacrificed: its damage is gone and one school deals 15% more"),
 }
 
 var coverageAssumed = i18n.Mark("An assumption of the model that has not been measured in the game.")

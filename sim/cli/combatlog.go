@@ -95,6 +95,11 @@ func runCombatlog(args []string, out io.Writer) error {
 	if r.at("modelError").truthy() {
 		fmt.Fprintln(out, i18n.T("No numbers of the combat model: {err}", rvPairs("err", r.at("modelError"))...))
 	}
+	if n := r.at("levelFromCasts"); n.truthy() {
+		fmt.Fprintln(out, i18n.T("The ranks cast in the log show level {level} at least, the snapshot has level {snapshot}: "+
+			"the model's numbers and the enemy levels are for level {level}.",
+			rvPairs("level", n.at("fromCasts"), "snapshot", n.at("snapshot"))...))
+	}
 	if sp := r.at("spellPower"); sp.truthy() {
 		line := i18n.T("Spell power in the log: {low} to {high}.", rvPairs("low", sp.at("low"), "high", sp.at("high"))...)
 		if r.at("modelSpellPower").truthy() {
