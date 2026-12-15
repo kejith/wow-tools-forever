@@ -23,6 +23,7 @@ The combat engine (`github.com/kejith/wow-tools-forever/sim`) is a data-driven p
 - **Shared ratings:** Forever uses unified hit/crit ratings (`ITEM_MOD_HIT_RATING_SHORT`, `ITEM_MOD_CRIT_RATING_SHORT`).
 - **Hit of the gear:** the snapshot's `spellHit` and `meleeHit` are `GetSpellHitModifier` and `GetHitModifier`: talents and auras, without the gear's hit rating (the game's character window adds `GetCombatRatingBonus`). `enginebundle.Start` therefore takes the percent the equipped items give (`enginebundle.Gear.Hit`, summed by `upgrades.EquippedStats`) and adds it to both; the Character page shows the same sum (`gearHit` of the `character` answer). Until 3.16.0 the engine rated without it, so hit beyond the cap kept its value. Not added: hit rating from a set bonus (`itemsets` does not tell it from a flat hit aura, which the sheet has).
 - **Meals and drinks are no trinkets:** an on-use effect whose cooldown category is eating (11) or drinking (59), on the item effect or on its spell (`SpellCategories`), is skipped by `LoadTrinkets`: its regeneration ends when the character stands up. Some equippable items carry the drink of their level with a cooldown on the item (a tankard), which until 3.16.0 counted as several hundred mana per 5 s in every fight. Without the `SpellCategories` table no on-use item gives regeneration.
+- **Haste shortens cast times and the GCD, not channels or ticks.** Settled with a combat log (see "Validation against Combat Logs"): with 15% spell haste a 2.0 s cast takes 1.74 s, the GCD between two instants is 1.30 s (1.5 s without haste), while channel lengths and the tick periods of channels and DoTs stay as they are. `engine.GCDOf` scales a spell's GCD by `1 + haste` (not under 1.0 s, which no log has reached; physical abilities ignore spell haste); `Shape` already scaled the cast time and left channels and periods alone. Before this the GCD was fixed at 1.5 s.
 - **Outgrown heal ranks:** Heal ranks lose 5% healing bonus per caster level beyond `MaxLevel + 12` (clamped to `[0, 1]`).
 - **Trait-table talents:** Exact per-rank values come from `TraitDefinition` + `TraitDefinitionEffectPoints` + `CurvePoint` with fallback to `SpellEffect.EffectBasePoints`.
 
@@ -91,9 +92,61 @@ The old TBC-style rule (crush off at 102.4% table coverage) is gone: the client 
 
 **Not modeled:** Holy Shield's own damage threat, tank-specific avoidance from talents beyond the sheet, block value from strength changes in a delta, and rating conversion of defense, dodge, parry and block rating on items: the item stats are added as skill points and percent without a rating divisor (*unverified*; the client text says "defense rating").
 
+## Validation against Combat Logs
+
+What the model was compared with, what matched, what was fixed and what stays unverified. Tools: `wowtools combatlog` (per-spell table of a log next to the model's numbers; the model is run on the character's snapshot with the log's spell power) and ad-hoc reading of the raw lines. No names from the logs are kept here.
+
+**Logs that exist.** Two real Forever logs (build 1.60.1) of one level 60 Affliction warlock are in the game's `Logs` folder: 2026-11-20 (leveling and dungeon, 113 fights, 44 min in combat, spell power 209 to 231 in the log, 15% haste during about half of it) and 2026-11-27 (a dungeon, 4 fights of 32 to 73 s plus one short, spell power 343 to 365, no haste). A third file in the user's documents folder is a *retail* Midnight (12.0.1) Mythic+ log of a group of five (Shadow Priest, Beast Mastery Hunter, Protection Paladin, Frost Mage, Restoration Druid; no warlock, no Forever spell data): it cannot be matched to any Forever character and was not used. There is no Forever log of a healer, a tank or a melee class, so **healing/HPS, tank (EHP, threat, avoidance) and the physical classes are not validated by any log**.
+
+**Log fields.** `SPELL_DAMAGE` and `SPELL_PERIODIC_DAMAGE` carry `amount` (after crit and target modifiers) and `baseAmount` (before crit, what the tooltip shows). The advanced block of a cast carries one spell power value. A crit divided by the same spell's non-crit `baseAmount` gives the crit multiplier.
+
+### Matched
+
+| Check | Log | Model | Note |
+| --- | --- | --- | --- |
+| Crit multiplier, direct spells | 1.50 (Shadow Bolt, Immolate, Hellfire and Rain of Fire pulses, Death Coil) | `SpellCritBonus` 0.5 | |
+| Crit multiplier, DoT and drain ticks | 2.00 (Corruption, Curse of Agony, Siphon Life, Drain Life, Wrack) | 0.5 plus Pandemic 3/3 (+100%) | the talent is `dot_crit` in `overrides.json`; DoT ticks do crit in Forever |
+| Cast time with 15% haste | Immolate 2.00 s to 1.74 s (21 and 10 casts), Summon Felsteed 3.0 s to 2.6 s | `castMs / (1 + haste)` | exactly 1/1.15 |
+| Channel and tick periods with 15% haste | Wrack, Drain Life, Hellfire: 1.0 s ticks with and without; Curse of Agony 2.0 s, Corruption and Siphon Life 3.0 s (1.5 s while Wrack is channeled), Immolate 3.0 s; a full Wrack channel is 6 ticks either way | not hasted | matches |
+| Soul Siphon (Wrack and Drain Life gain 12% per DoT of the caster on the target at 3/3) | Wrack tick 195 / 213 / 234 with 1 / 2 / 3 DoTs on the target | 192.8 / 213.4 / 234.0 | the three points fit within 1% |
+| Misses | 0 of 20 casts at +0 levels and 0 of 26 at +1 (2026-11-27); no resists above 0.3% | no miss at the hit cap | no log has +3 targets |
+
+### Per-cast numbers (2026-11-27, no haste, spell power 365 in the log)
+
+The model's per-cast numbers are linear in spell power, so a log can be read as "which shadow spell power does this spell imply". With the log's value taken as the spell power of *every* school the model is 12 to 19% below the log for all shadow spells; with the shadow-only bonus of the snapshot added on top of it (shadow 481, fire 272 to 388: the only way to a consistent picture) the independent spells agree:
+
+| Spell (rank) | Log average (before crit) | Model at shadow 481 | Log / model |
+| --- | --- | --- | --- |
+| Corruption (6), tick, 95 ticks | 179.4 | 185.4 | -3% |
+| Curse of Agony (6), tick, 95 ticks | 127.6 | 133.1 | -4% |
+| Siphon Life (4), tick, 63 ticks | 74.6 | 71.6 | +4% |
+| Shadow Bolt (9), 3 casts | 714.3 | 729.5 | -2% |
+| Wrack (1), tick, 3 DoTs on the target | 233.7 | 234.0 | 0% |
+| Drain Life (6), tick, 8 ticks | 170.0 | 146 to 178 (1 to 3 DoTs) | in range |
+| Death Coil (3), 1 cast | 702 | 619 | +13% (a single cast) |
+| Hellfire (3), pulse, 38 | 214.4 | 216.2 | -1% |
+| Immolate (7), hit / tick | 194.2 / 82.1 | 200.4 / 87.4 | -3% / -6% |
+
+Coefficients, base points, Shadow Mastery and the other talent factors of Corruption, Curse of Agony, Siphon Life, Shadow Bolt and Wrack are therefore right to within the sample noise. What the logs cannot tell is the shadow spell power of the moment: the log has one number, the snapshot has one number per school, and they were taken at different times. On 2026-11-20 the same comparison matched with *all* schools at the log's value (Corruption 104.1 / 104.3, Siphon Life 44.1 / 44.6, Rain of Fire 165.0 / 163.0, Hellfire 147.4 / 145.0, Immolate 146.2 / 143.1, Death Coil 449 / 466, Wrack 132.7 / 117.1 and Drain Life 98.5 / 82.0 without the Soul Siphon DoTs). Curse of Agony was 14% below the model that day (66.1 / 77.1), a talent state the logs cannot show. `wowtools combatlog` keeps setting every school to the shift that puts the highest school at the log's spell power.
+
+### Fixed
+
+- **Haste now shortens the GCD of spells** (`engine.GCDOf`, used by `Shape`, Life Tap and mana converters). Before, an instant took 1.5 s at any haste, so instants (Corruption, Curse of Agony, Siphon Life, Death Coil, Life Tap, every instant heal) were cast 15% too rarely with 15% haste. The effect on the three characters that are on the machine: Affliction warlock 515.9 to 529.4 DPS (+2.6%; Wrack, a 6 s channel, is 75% of its time and is not hasted), Discipline priest 170.1 to 173.0 HPS (+1.7%, the best rotation changed to Power Word: Shield, Renew and Lesser Heal), Enhancement shaman unchanged (physical abilities). The synthetic test character of the CLI goldens gains 2.4% DPS in the steady state and 7.6% in a 15 s fight.
+- The spellbook tooltip check (`enginebundle.TooltipCheck`) compares the game's cast time with `max(cast, GCD)` of the spell (`run.SpellNumbers.GCDSec`), not with a fixed 1.5 s.
+
+Golden files regenerated for this: `sim/bridge/testdata/golden.json.gz` and `sim/cli/testdata/{consumables-brakk-en,consumables-brakk-value-en,damage-brakk-en,ingame-de,ingame-en,rotations-brakk-de,upgrades-brakk-en}.txt`; every change is the test warlock's DPS with its haste (`hastePct` of the fixture) and the rotation numbers that follow from it.
+
+### Not matched, not fixed, or not verifiable
+
+- **DPS of a whole fight.** The 2026-11-27 fights (several enemies at once, deaths, movement) did 408 DPS over 187 s. The model's steady state on one target with the same stats (shadow 481, no haste, 12 to 17% crit) is 500 to 522 DPS. The log spends fewer seconds casting (Wrack 5.7 casts a minute, about half of the time; the model plans 75%) and spends about 100 mana a second (model 76); both are properties of those pulls, not a calibration of the formula. A fixed-duration single-target log of a training dummy would be the clean test.
+- **Self-healing of leech spells.** Healing plus overhealing per damage of the same tick is 1.06 for Drain Life, 1.21 for Siphon Life and 1.4 to 1.5 for Death Coil (4 samples); the model returns 1.0 of the damage. Heal is not reduced to the damage after the target's modifiers either. Why it is above 1 (healing bonus on the sheet? a different base?) is unknown; the effect is small (health feeds Life Tap) and it is left as it is.
+- **Crit chance per spell.** The logs show 9 to 11% on DoT ticks and 5 to 6% on direct fire spells on 2026-11-20 (13 to 20% on DoT ticks and about 10% on Hellfire pulses on 2026-11-27); the model has one crit chance per school from the sheet. The sheet of the day is not in the log, so this is not checked.
+- **The snapshot's 15% haste is a temporary buff** (Warchief's Blessing, from the herald in the capital; 49% of the 2026-11-20 fight time). Ratings and DPS shown with it include a buff the player may not have in a fight; the engine treats the sheet as the truth.
+- **Healing, tanking, melee and ranged classes**: no log data, see above. The other Class Audit claims stay as reported there.
+- Curse of the Elements, fire/shadow vulnerability, pet damage and Demonic Sacrifice (the log has the Imp's sacrifice buff 56% of the time) were not compared.
+
 ## Open Questions
 
-- **Haste and the GCD / channel length.** Whether haste shortens the global cooldown and channeled spells in Forever is *unverified*. The snapshots of three characters (a warlock, a priest and a shaman) all show 15% spell haste, and Wrack is 75% of the warlock rotation, so the answer moves that spec's numbers by a large amount. The engine does not change its haste or GCD handling until this is settled. A combat log settles it: cast Shadow Bolt and a channel (Drain Life) on a target dummy with and without a known haste value and compare `SPELL_CAST_START` to `SPELL_CAST_SUCCESS` times (cast time) and the time between two instant casts (GCD) with the sheet's haste from `UnitSpellHaste`; the channel length is the time from `SPELL_CAST_SUCCESS` to the last `SPELL_PERIODIC_DAMAGE` tick.
 - **Dodge, parry and block and the defense double count.** The tank table assumes the exported `GetDodgeChance`, `GetParryChance` and `GetBlockChance` already include the defense above the level's maximum, as the client's defense tooltip says. If they do not, the avoidance of a tank with defense gear is understated.
 - **Defense and avoidance rating.** Whether item "defense rating", "dodge rating" and so on are ratings with a divisor in Forever (like hit and crit), or skill points and percent.
 ## Talent Point Optimizer (`sim/tools/talents`, bridge command `talents`)

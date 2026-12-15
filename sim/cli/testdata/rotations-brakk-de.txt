@@ -3,129 +3,128 @@ Brakk, Stufe 53 Hexenmeister | Kampfmodell 0.13.0
 === Schaden ===
 Jeder Kampf wird Zauber für Zauber mit jeder Rotation durchgespielt, die du wirken könntest; das ist die beste.
 
-Schneller Kill: 250.3 DPS  (Ein Gegner, der in 15 Sekunden stirbt.)
+Schneller Kill: 269.4 DPS  (Ein Gegner, der in 15 Sekunden stirbt.)
   Das Mana reicht für den ganzen Kampf. Am Ende sind 56 % Mana und 100 % Leben übrig.
-  1. Omen der Pein (Rang 5): auf dem Gegner halten  [4.0/min, 11 % der Zeit, 66.2 DPS]
-  2. Verderbnis (Rang 5): auf dem Gegner halten  [4.0/min, 11 % der Zeit, 57.4 DPS]
-  3. Lebensentzug (Rang 3): auf dem Gegner halten  [4.0/min, 11 % der Zeit, 20.4 DPS]
-  4. Todesmantel (Rang 2): immer wenn bereit  [4.0/min, 10 % der Zeit, 28.7 DPS]
-  5. Zermürben (Rang 1): füllt die restliche Zeit  [8.0/min, 56 % der Zeit, 77.6 DPS]
-  Weggelassen: Feuerbrand (Rang 6) (4.5 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Fluch der Elemente (Rang 4) (20.6 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Seelenfeuer (Rang 1) (36.0 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Schattenblitz (Rang 8) (39.2 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Blutsauger (Rang 5) (68.7 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Sengender Schmerz (Rang 3) (73.7 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Seelendieb (Rang 3) (80.8 DPS weniger; in diesem Kampf der schwächere Füller)
-  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Omen der Pein (Rang 5) [100/100] > 2 s Verderbnis (Rang 5) [94/100] > 3 s Lebensentzug (Rang 3) [87/100] > 5 s Todesmantel (Rang 2) [77/100] > 7 s Zermürben (Rang 1) x2 [62/100]
+  1. Omen der Pein (Rang 5): auf dem Gegner halten  [4.0/min, 10 % der Zeit, 72.3 DPS]
+  2. Verderbnis (Rang 5): auf dem Gegner halten  [4.0/min, 10 % der Zeit, 57.4 DPS]
+  3. Lebensentzug (Rang 3): auf dem Gegner halten  [4.0/min, 10 % der Zeit, 23.8 DPS]
+  4. Todesmantel (Rang 2): immer wenn bereit  [4.0/min, 8 % der Zeit, 28.7 DPS]
+  5. Zermürben (Rang 1): füllt die restliche Zeit  [8.0/min, 62 % der Zeit, 87.3 DPS]
+  Weggelassen: Fluch der Elemente (Rang 4) (14.3 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Feuerbrand (Rang 6) (18.4 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Seelenfeuer (Rang 1) (52.5 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Schattenblitz (Rang 8) (52.8 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Blutsauger (Rang 5) (80.7 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Sengender Schmerz (Rang 3) (91.2 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Seelendieb (Rang 3) (92.3 DPS weniger; in diesem Kampf der schwächere Füller)
+  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Omen der Pein (Rang 5) [100/100] > 2 s Verderbnis (Rang 5) [94/100] > 3 s Lebensentzug (Rang 3) [87/100] > 4 s Todesmantel (Rang 2) [77/100] > 6 s Zermürben (Rang 1) x2 [62/100]
 
-Normaler Kampf: 266.3 DPS  (90 Sekunden gegen einen Gegner 3 Stufen über dir: der Kampf, für den deine Ausrüstung bewertet wird.)
-  Das Mana reicht mit Aderlass (Rang 5). Am Ende sind 18 % Mana und 84 % Leben übrig.
+Normaler Kampf: 281.5 DPS  (90 Sekunden gegen einen Gegner 3 Stufen über dir: der Kampf, für den deine Ausrüstung bewertet wird.)
+  Das Mana reicht mit Aderlass (Rang 5). Am Ende sind 12 % Mana und 95 % Leben übrig.
   1. Fluch der Elemente (Rang 4): zuerst wirken und auf dem Gegner halten: darunter machen deine Zauber 10 % mehr Schaden  [0.7/min, 2 % der Zeit]
-  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.7/min, 8 % der Zeit, 72.9 DPS]
-  3. Verderbnis (Rang 5): auf dem Gegner halten  [3.3/min, 8 % der Zeit, 55.6 DPS]
-  4. Lebensentzug (Rang 3): auf dem Gegner halten  [2.0/min, 6 % der Zeit, 29.3 DPS]
-  5. Todesmantel (Rang 2): immer wenn bereit  [0.7/min, 2 % der Zeit, 5.3 DPS]
-  6. Zermürben (Rang 1): füllt die restliche Zeit  [6.7/min, 67 % der Zeit, 103.2 DPS]
-  7. Aderlass (Rang 5): sobald das Leben voll ist und das Mana Platz dafür hat, und wenn das Mana leer ist  [3.3/min, 8 % der Zeit]
-  Weggelassen: Feuerbrand (Rang 6) (0.9 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Seelenfeuer (Rang 1) (10.9 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Schattenblitz (Rang 8) (72.7 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Sengender Schmerz (Rang 3) (92.2 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Seelendieb (Rang 3) (117.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 5 s Lebensentzug (Rang 3) [80/100] > 7 s Todesmantel (Rang 2) [71/100] > 8 s Aderlass (Rang 5) x2 [55/100] > 11 s Zermürben (Rang 1) [86/70] > 17 s Aderlass (Rang 5) [80/79] > 19 s Zermürben (Rang 1) [96/62] > 25 s Verderbnis (Rang 5) [90/72] > 26 s Omen der Pein (Rang 5) [83/74] > 28 s Zermürben (Rang 1) [77/74] > 34 s Aderlass (Rang 5) [71/83] > 36 s Lebensentzug (Rang 3) [87/69] > 37 s Zermürben (Rang 1) [77/69] > 43 s Verderbnis (Rang 5) [72/78] > 45 s Zermürben (Rang 1) [64/81] > 51 s Omen der Pein (Rang 5) [59/90] > 53 s Zermürben (Rang 1) x2 [53/90] > 1:04 min Verderbnis (Rang 5) [42/100] > 1:06 min Lebensentzug (Rang 3) [34/100] > 1:08 min Zermürben (Rang 1) x2 [25/100] > 1:20 min Omen der Pein (Rang 5) [13/100] > 1:22 min Zermürben (Rang 1) [8/100] > 1:28 min Aderlass (Rang 5) [2/100] > 1:29 min Verderbnis (Rang 5) [18/84]
+  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.7/min, 6 % der Zeit, 77.3 DPS]
+  3. Verderbnis (Rang 5): auf dem Gegner halten  [2.7/min, 6 % der Zeit, 61.6 DPS]
+  4. Lebensentzug (Rang 3): auf dem Gegner halten  [2.0/min, 5 % der Zeit, 28.0 DPS]
+  5. Zermürben (Rang 1): füllt die restliche Zeit  [8.0/min, 75 % der Zeit, 114.6 DPS]
+  6. Aderlass (Rang 5): sobald das Leben voll ist und das Mana Platz dafür hat, und wenn das Mana leer ist  [2.7/min, 6 % der Zeit]
+  Weggelassen: Feuerbrand (Rang 6) (5.4 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Todesmantel (Rang 2) (7.0 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Seelenfeuer (Rang 1) (14.3 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Schattenblitz (Rang 8) (78.2 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Blutsauger (Rang 5) (86.7 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Sengender Schmerz (Rang 3) (95.7 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Seelendieb (Rang 3) (124.4 DPS weniger; in diesem Kampf der schwächere Füller)
+  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 4 s Lebensentzug (Rang 3) [80/100] > 6 s Aderlass (Rang 5) [70/100] > 7 s Zermürben (Rang 1) x2 [86/84] > 19 s Aderlass (Rang 5) [75/100] > 20 s Zermürben (Rang 1) [90/86] > 26 s Omen der Pein (Rang 5) [85/95] > 28 s Verderbnis (Rang 5) [79/95] > 29 s Aderlass (Rang 5) [71/97] > 31 s Zermürben (Rang 1) [87/81] > 37 s Lebensentzug (Rang 3) [81/88] > 38 s Zermürben (Rang 1) x2 [72/88] > 50 s Verderbnis (Rang 5) [61/100] > 52 s Omen der Pein (Rang 5) [53/100] > 53 s Zermürben (Rang 1) x3 [47/100] > 1:10 min Verderbnis (Rang 5) [30/100] > 1:12 min Lebensentzug (Rang 3) [23/100] > 1:13 min Zermürben (Rang 1) [13/100] > 1:19 min Omen der Pein (Rang 5) [8/100] > 1:21 min Aderlass (Rang 5) [2/100] > 1:22 min Zermürben (Rang 1) x2 [18/86]
 
-Maximaler Schaden: 288.5 DPS  (Der normale Kampf, als ginge dein Mana nie aus: der meiste Schaden, den du in 90 Sekunden machen kannst, egal was es kostet.)
-  Dein Mana reicht dafür 34 s. Ein Kampf, der länger dauert, braucht die Rotation des normalen Kampfs.
+Maximaler Schaden: 299.9 DPS  (Der normale Kampf, als ginge dein Mana nie aus: der meiste Schaden, den du in 90 Sekunden machen kannst, egal was es kostet.)
+  Dein Mana reicht dafür 32 s. Ein Kampf, der länger dauert, braucht die Rotation des normalen Kampfs.
   1. Fluch der Elemente (Rang 4): zuerst wirken und auf dem Gegner halten: darunter machen deine Zauber 10 % mehr Schaden  [0.7/min, 2 % der Zeit]
-  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.7/min, 8 % der Zeit, 77.3 DPS]
-  3. Verderbnis (Rang 5): auf dem Gegner halten  [3.3/min, 10 % der Zeit, 60.1 DPS]
-  4. Lebensentzug (Rang 3): auf dem Gegner halten  [2.0/min, 6 % der Zeit, 24.9 DPS]
-  5. Feuerbrand (Rang 6): auf dem Gegner halten  [3.3/min, 11 % der Zeit, 24.7 DPS]
-  6. Todesmantel (Rang 2): immer wenn bereit  [0.7/min, 2 % der Zeit, 5.3 DPS]
-  7. Zermürben (Rang 1): füllt die restliche Zeit  [6.7/min, 63 % der Zeit, 96.3 DPS]
-  Weggelassen: Seelenfeuer (Rang 1) (21.4 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Schattenblitz (Rang 8) (40.1 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Blutsauger (Rang 5) (85.7 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Sengender Schmerz (Rang 3) (97.8 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Seelendieb (Rang 3) (129.6 DPS weniger; in diesem Kampf der schwächere Füller)
-  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 5 s Lebensentzug (Rang 3) [80/100] > 7 s Feuerbrand (Rang 6) [71/100] > 9 s Todesmantel (Rang 2) [61/100] > 10 s Zermürben (Rang 1) x2 [45/100] > 22 s Verderbnis (Rang 5) [34/100] > 24 s Feuerbrand (Rang 6) [26/100] > 26 s Omen der Pein (Rang 5) [16/100] > 28 s Zermürben (Rang 1) x2 [11/100] > 40 s Lebensentzug (Rang 3) [0/100] > 41 s Verderbnis (Rang 5) [0/100] > 43 s Feuerbrand (Rang 6) [0/100] > 45 s Zermürben (Rang 1) [0/100] > 51 s Omen der Pein (Rang 5) [0/100] > 53 s Zermürben (Rang 1) x2 [0/100] > 1:04 min Verderbnis (Rang 5) [0/100] > 1:06 min Feuerbrand (Rang 6) [0/100] > 1:08 min Zermürben (Rang 1) [0/100] > 1:14 min Lebensentzug (Rang 3) [0/100] > 1:16 min Omen der Pein (Rang 5) [0/100] > 1:17 min Zermürben (Rang 1) [0/100] > 1:23 min Verderbnis (Rang 5) [0/100] > 1:25 min Feuerbrand (Rang 6) [0/100] > 1:27 min Zermürben (Rang 1) [0/100]
+  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.7/min, 6 % der Zeit, 72.9 DPS]
+  3. Verderbnis (Rang 5): auf dem Gegner halten  [3.3/min, 8 % der Zeit, 66.1 DPS]
+  4. Lebensentzug (Rang 3): auf dem Gegner halten  [2.0/min, 5 % der Zeit, 26.2 DPS]
+  5. Feuerbrand (Rang 6): auf dem Gegner halten  [3.3/min, 11 % der Zeit, 26.2 DPS]
+  6. Todesmantel (Rang 2): immer wenn bereit  [0.7/min, 1 % der Zeit, 5.3 DPS]
+  7. Zermürben (Rang 1): füllt die restliche Zeit  [7.3/min, 67 % der Zeit, 103.2 DPS]
+  Weggelassen: Seelenfeuer (Rang 1) (18.2 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Schattenblitz (Rang 8) (45.5 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Blutsauger (Rang 5) (93.4 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Sengender Schmerz (Rang 3) (95.5 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Seelendieb (Rang 3) (146.2 DPS weniger; in diesem Kampf der schwächere Füller)
+  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 4 s Lebensentzug (Rang 3) [80/100] > 6 s Feuerbrand (Rang 6) [70/100] > 8 s Todesmantel (Rang 2) [61/100] > 9 s Zermürben (Rang 1) x2 [45/100] > 21 s Verderbnis (Rang 5) [34/100] > 22 s Zermürben (Rang 1) [26/100] > 28 s Omen der Pein (Rang 5) [21/100] > 30 s Feuerbrand (Rang 6) [15/100] > 32 s Zermürben (Rang 1) [5/100] > 38 s Lebensentzug (Rang 3) [0/100] > 39 s Verderbnis (Rang 5) [0/100] > 41 s Zermürben (Rang 1) [0/100] > 47 s Feuerbrand (Rang 6) [0/100] > 49 s Zermürben (Rang 1) [0/100] > 55 s Omen der Pein (Rang 5) [0/100] > 56 s Zermürben (Rang 1) [0/100] > 1:02 min Verderbnis (Rang 5) [0/100] > 1:03 min Feuerbrand (Rang 6) [0/100] > 1:05 min Zermürben (Rang 1) [0/100] > 1:11 min Lebensentzug (Rang 3) [0/100] > 1:13 min Zermürben (Rang 1) [0/100] > 1:19 min Omen der Pein (Rang 5) [0/100] > 1:20 min Verderbnis (Rang 5) [0/100] > 1:21 min Feuerbrand (Rang 6) [0/100] > 1:23 min Zermürben (Rang 1) x2 [0/100]
 
-Boss: 267.6 DPS  (3 Minuten gegen einen Gegner 3 Stufen über dir.)
-  Das Mana reicht mit Aderlass (Rang 5). Am Ende sind 18 % Mana und 79 % Leben übrig.
+Boss: 279.2 DPS  (3 Minuten gegen einen Gegner 3 Stufen über dir.)
+  Das Mana reicht mit Aderlass (Rang 5). Am Ende sind 19 % Mana und 81 % Leben übrig.
   1. Fluch der Elemente (Rang 4): zuerst wirken und auf dem Gegner halten: darunter machen deine Zauber 10 % mehr Schaden  [0.3/min, 1 % der Zeit]
-  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.3/min, 7 % der Zeit, 72.3 DPS]
-  3. Verderbnis (Rang 5): auf dem Gegner halten  [3.0/min, 8 % der Zeit, 66.1 DPS]
-  4. Lebensentzug (Rang 3): auf dem Gegner halten  [2.0/min, 6 % der Zeit, 25.6 DPS]
-  5. Zermürben (Rang 1): füllt die restliche Zeit  [7.0/min, 67 % der Zeit, 103.5 DPS]
-  6. Aderlass (Rang 5): sobald das Leben voll ist und das Mana Platz dafür hat, und wenn das Mana leer ist  [4.3/min, 11 % der Zeit]
-  Weggelassen: Todesmantel (Rang 2) (1.8 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Seelenfeuer (Rang 1) (14.2 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Feuerbrand (Rang 6) (29.3 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Schattenblitz (Rang 8) (79.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Sengender Schmerz (Rang 3) (98.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Seelendieb (Rang 3) (109.6 DPS weniger; in diesem Kampf der schwächere Füller)
-  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 5 s Lebensentzug (Rang 3) [80/100] > 7 s Aderlass (Rang 5) [71/100] > 8 s Zermürben (Rang 1) [86/86] > 14 s Aderlass (Rang 5) [80/95] > 16 s Zermürben (Rang 1) [96/79] > 22 s Verderbnis (Rang 5) [90/88] > 24 s Aderlass (Rang 5) [83/90] > 25 s Zermürben (Rang 1) [98/74] > 31 s Omen der Pein (Rang 5) [93/83] > 33 s Zermürben (Rang 1) [87/85] > 39 s Lebensentzug (Rang 3) [81/88] > 40 s Verderbnis (Rang 5) [72/88] > 42 s Aderlass (Rang 5) [64/91] > 44 s Zermürben (Rang 1) [80/74] > 50 s Aderlass (Rang 5) [74/83] > 51 s Zermürben (Rang 1) [90/69] > 57 s Omen der Pein (Rang 5) [84/78] > 59 s Verderbnis (Rang 5) [79/79] > 1:00 min Aderlass (Rang 5) [71/81] > 1:02 min Zermürben (Rang 1) x2 [87/65] > 1:14 min Lebensentzug (Rang 3) [75/76] > 1:15 min Aderlass (Rang 5) [66/77] > 1:17 min Verderbnis (Rang 5) [81/62] > 1:19 min Zermürben (Rang 1) [74/63] > 1:25 min Omen der Pein (Rang 5) [68/72] > 1:26 min Zermürben (Rang 1) [62/74] > 1:32 min Aderlass (Rang 5) [57/83] > 1:34 min Zermürben (Rang 1) [72/67] > 1:40 min Verderbnis (Rang 5) [67/76] > 1:41 min Aderlass (Rang 5) [59/78] > 1:43 min Zermürben (Rang 1) [75/62] > 1:49 min Omen der Pein (Rang 5) [69/65] > 1:51 min Lebensentzug (Rang 3) [63/65] > 1:52 min Zermürben (Rang 1) [54/65] > 1:58 min Verderbnis (Rang 5) [48/74] > 2:00 min Aderlass (Rang 5) [41/77] > 2:02 min Zermürben (Rang 1) x2 [56/60] ... und 15 weitere Aktionen
-
-Dauerkampf: 245.9 DPS  (10 Minuten Kampf ohne Pause.)
-  Ab 3:46 min ist das Leben zu niedrig für Aderlass (Rang 5): Blutsauger (Rang 5) holt es zurück. Am Ende sind 16 % Mana und 75 % Leben übrig.
-  1. Fluch der Elemente (Rang 4): zuerst wirken und auf dem Gegner halten: darunter machen deine Zauber 10 % mehr Schaden  [0.2/min, 1 % der Zeit]
-  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.3/min, 6 % der Zeit, 67.2 DPS]
-  3. Verderbnis (Rang 5): auf dem Gegner halten  [2.9/min, 8 % der Zeit, 58.8 DPS]
-  4. Lebensentzug (Rang 3): auf dem Gegner halten  [1.7/min, 5 % der Zeit, 22.8 DPS]
-  5. Zermürben (Rang 1): füllt die restliche Zeit  [5.6/min, 55 % der Zeit, 84.2 DPS]
-  6. Aderlass (Rang 5): sobald das Leben es erlaubt und das Mana Platz dafür hat, und wenn das Mana leer ist  [5.4/min, 14 % der Zeit]
-  7. Blutsauger (Rang 5): wenn das Leben zu niedrig ist, um es gegen Mana zu tauschen, und das Mana ausgeht (zuerst nach 3:46 min)  [1.3/min, 11 % der Zeit, 12.7 DPS]
-  8. Zauberstab: wenn das Mana leer ist (zuerst nach 3:41 min)  [0.1/min, 0 % der Zeit, 0.2 DPS]
+  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.7/min, 6 % der Zeit, 77.8 DPS]
+  3. Verderbnis (Rang 5): auf dem Gegner halten  [2.7/min, 6 % der Zeit, 59.4 DPS]
+  4. Lebensentzug (Rang 3): auf dem Gegner halten  [2.0/min, 5 % der Zeit, 28.7 DPS]
+  5. Todesmantel (Rang 2): immer wenn bereit  [0.7/min, 1 % der Zeit, 5.3 DPS]
+  6. Zermürben (Rang 1): füllt die restliche Zeit  [7.0/min, 70 % der Zeit, 108.1 DPS]
+  7. Aderlass (Rang 5): sobald das Leben voll ist und das Mana Platz dafür hat, und wenn das Mana leer ist  [5.0/min, 11 % der Zeit]
   Weggelassen: Seelenfeuer (Rang 1) (14.4 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Todesmantel (Rang 2) (19.1 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Feuerbrand (Rang 6) (28.9 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Schattenblitz (Rang 8) (59.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Sengender Schmerz (Rang 3) (90.5 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Seelendieb (Rang 3) (94.1 DPS weniger; in diesem Kampf der schwächere Füller)
-  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 5 s Lebensentzug (Rang 3) [80/100] > 7 s Aderlass (Rang 5) [71/100] > 8 s Zermürben (Rang 1) [86/86] > 14 s Aderlass (Rang 5) [80/95] > 16 s Zermürben (Rang 1) [96/79] > 22 s Verderbnis (Rang 5) [90/88] > 24 s Aderlass (Rang 5) [83/90] > 25 s Zermürben (Rang 1) [98/74] > 31 s Omen der Pein (Rang 5) [93/83] > 33 s Zermürben (Rang 1) [87/85] > 39 s Lebensentzug (Rang 3) [81/88] > 40 s Verderbnis (Rang 5) [72/88] > 42 s Aderlass (Rang 5) [64/91] > 44 s Zermürben (Rang 1) [80/74] > 50 s Aderlass (Rang 5) [74/83] > 51 s Zermürben (Rang 1) [90/69] > 57 s Omen der Pein (Rang 5) [84/78] > 59 s Verderbnis (Rang 5) [79/79] > 1:00 min Aderlass (Rang 5) [71/81] > 1:02 min Zermürben (Rang 1) x2 [87/65] > 1:14 min Lebensentzug (Rang 3) [75/76] > 1:15 min Aderlass (Rang 5) [66/77] > 1:17 min Verderbnis (Rang 5) [81/62] > 1:19 min Zermürben (Rang 1) [74/63] > 1:25 min Omen der Pein (Rang 5) [68/72] > 1:26 min Zermürben (Rang 1) [62/74] > 1:32 min Aderlass (Rang 5) [57/83] > 1:34 min Zermürben (Rang 1) [72/67] > 1:40 min Verderbnis (Rang 5) [67/76] > 1:41 min Aderlass (Rang 5) [59/78] > 1:43 min Zermürben (Rang 1) [75/62] > 1:49 min Omen der Pein (Rang 5) [69/65] > 1:51 min Lebensentzug (Rang 3) [63/65] > 1:52 min Zermürben (Rang 1) [54/65] > 1:58 min Verderbnis (Rang 5) [48/74] > 2:00 min Aderlass (Rang 5) [41/77] > 2:02 min Zermürben (Rang 1) x2 [56/60] ... und 153 weitere Aktionen
+  Weggelassen: Feuerbrand (Rang 6) (36.8 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Schattenblitz (Rang 8) (77.0 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Sengender Schmerz (Rang 3) (104.2 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Seelendieb (Rang 3) (122.5 DPS weniger; in diesem Kampf der schwächere Füller)
+  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 4 s Lebensentzug (Rang 3) [80/100] > 6 s Todesmantel (Rang 2) [70/100] > 7 s Aderlass (Rang 5) x2 [55/100] > 10 s Zermürben (Rang 1) [86/69] > 16 s Aderlass (Rang 5) [80/79] > 17 s Zermürben (Rang 1) [96/64] > 23 s Verderbnis (Rang 5) [90/74] > 24 s Zermürben (Rang 1) [83/74] > 30 s Omen der Pein (Rang 5) [77/83] > 32 s Aderlass (Rang 5) [71/85] > 33 s Zermürben (Rang 1) [87/69] > 39 s Lebensentzug (Rang 3) [81/72] > 41 s Zermürben (Rang 1) [72/72] > 47 s Verderbnis (Rang 5) [66/81] > 48 s Aderlass (Rang 5) [59/81] > 49 s Zermürben (Rang 1) [74/67] > 55 s Omen der Pein (Rang 5) [68/76] > 57 s Zermürben (Rang 1) [63/76] > 1:02 min Aderlass (Rang 5) [57/85] > 1:04 min Zermürben (Rang 1) [73/71] > 1:10 min Verderbnis (Rang 5) [67/78] > 1:11 min Lebensentzug (Rang 3) [59/78] > 1:12 min Aderlass (Rang 5) [50/78] > 1:14 min Zermürben (Rang 1) [65/62] > 1:20 min Omen der Pein (Rang 5) [60/71] > 1:21 min Zermürben (Rang 1) [54/74] > 1:27 min Aderlass (Rang 5) [48/83] > 1:28 min Verderbnis (Rang 5) [64/66] > 1:30 min Zermürben (Rang 1) [56/69] > 1:36 min Aderlass (Rang 5) [51/78] > 1:37 min Zermürben (Rang 1) [66/62] > 1:43 min Lebensentzug (Rang 3) [61/69] > 1:45 min Omen der Pein (Rang 5) [51/69] > 1:46 min Zermürben (Rang 1) [45/69] > 1:52 min Verderbnis (Rang 5) [40/78] > 1:54 min Aderlass (Rang 5) [32/80] > 1:55 min Zermürben (Rang 1) x2 [48/64] ... und 19 weitere Aktionen
 
-Mehrere Gegner: 374.7 DPS  (3 Gegner zugleich, die 30 Sekunden leben; die Zahl ist der Schaden auf allen zusammen.)
-  Das Mana reicht für den ganzen Kampf. Am Ende sind 0 % Mana und 46 % Leben übrig.
-  1. Omen der Pein (Rang 5): auf jedem Gegner halten  [8.0/min, 23 % der Zeit, 108.4 DPS]
-  2. Verderbnis (Rang 5): auf jedem Gegner halten  [6.0/min, 17 % der Zeit, 73.8 DPS]
-  3. Höllenfeuer (Rang 2): sobald die Zauber darüber laufen, solange dein Leben über 40 % liegt: trifft alle Gegner und kostet dich 146 Leben pro Sekunde  [2.0/min, 33 % der Zeit, 132.0 DPS]
-  4. Feuerregen (Rang 3): füllt die restliche Zeit und trifft alle Gegner zugleich  [2.0/min, 27 % der Zeit, 60.4 DPS]
-  5. Zauberstab: wenn das Mana leer ist (zuerst nach 30 s)  [2.0/min, 0 % der Zeit, 0.1 DPS]
-  Weggelassen: Seelendieb (Rang 3) (10.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Schattenblitz (Rang 8) (10.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Feuerbrand (Rang 6) (10.0 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Blutsauger (Rang 5) (10.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Sengender Schmerz (Rang 3) (10.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Zermürben (Rang 1) (10.0 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Fluch der Elemente (Rang 4) (22.2 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Lebensentzug (Rang 3) (22.9 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Omen der Pein (Rang 5) x3 [100/100] > 5 s Verderbnis (Rang 5) x3 [83/100] > 10 s Höllenfeuer (Rang 2) [60/100] > 20 s Feuerregen (Rang 3) [32/45] > 28 s Omen der Pein (Rang 5) [6/46] > 30 s Zauberstab [0/46]
+Dauerkampf: 262.9 DPS  (10 Minuten Kampf ohne Pause.)
+  Ab 3:28 min ist das Leben zu niedrig für Aderlass (Rang 5): Blutsauger (Rang 5) holt es zurück. Am Ende sind 19 % Mana und 82 % Leben übrig.
+  1. Fluch der Elemente (Rang 4): zuerst wirken und auf dem Gegner halten: darunter machen deine Zauber 10 % mehr Schaden  [0.2/min, 0 % der Zeit]
+  2. Omen der Pein (Rang 5): auf dem Gegner halten  [2.4/min, 6 % der Zeit, 72.5 DPS]
+  3. Verderbnis (Rang 5): auf dem Gegner halten  [2.8/min, 7 % der Zeit, 57.7 DPS]
+  4. Lebensentzug (Rang 3): auf dem Gegner halten  [1.9/min, 5 % der Zeit, 26.4 DPS]
+  5. Todesmantel (Rang 2): immer wenn bereit  [0.5/min, 1 % der Zeit, 3.9 DPS]
+  6. Zermürben (Rang 1): füllt die restliche Zeit  [6.0/min, 59 % der Zeit, 91.0 DPS]
+  7. Aderlass (Rang 5): sobald das Leben es erlaubt und das Mana Platz dafür hat, und wenn das Mana leer ist  [6.1/min, 13 % der Zeit]
+  8. Blutsauger (Rang 5): wenn das Leben zu niedrig ist, um es gegen Mana zu tauschen, und das Mana ausgeht (zuerst nach 3:28 min)  [1.1/min, 9 % der Zeit, 11.3 DPS]
+  Weggelassen: Seelenfeuer (Rang 1) (17.7 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Feuerbrand (Rang 6) (41.2 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Schattenblitz (Rang 8) (67.9 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Sengender Schmerz (Rang 3) (99.0 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Seelendieb (Rang 3) (113.1 DPS weniger; in diesem Kampf der schwächere Füller)
+  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) [100/100] > 2 s Omen der Pein (Rang 5) [93/100] > 3 s Verderbnis (Rang 5) [88/100] > 4 s Lebensentzug (Rang 3) [80/100] > 6 s Todesmantel (Rang 2) [70/100] > 7 s Aderlass (Rang 5) x2 [55/100] > 10 s Zermürben (Rang 1) [86/69] > 16 s Aderlass (Rang 5) [80/79] > 17 s Zermürben (Rang 1) [96/64] > 23 s Verderbnis (Rang 5) [90/74] > 24 s Zermürben (Rang 1) [83/74] > 30 s Omen der Pein (Rang 5) [77/83] > 32 s Aderlass (Rang 5) [71/85] > 33 s Zermürben (Rang 1) [87/69] > 39 s Lebensentzug (Rang 3) [81/72] > 41 s Zermürben (Rang 1) [72/72] > 47 s Verderbnis (Rang 5) [66/81] > 48 s Aderlass (Rang 5) [59/81] > 49 s Zermürben (Rang 1) [74/67] > 55 s Omen der Pein (Rang 5) [68/76] > 57 s Zermürben (Rang 1) [63/76] > 1:02 min Aderlass (Rang 5) [57/85] > 1:04 min Zermürben (Rang 1) [73/71] > 1:10 min Verderbnis (Rang 5) [67/78] > 1:11 min Lebensentzug (Rang 3) [59/78] > 1:12 min Aderlass (Rang 5) [50/78] > 1:14 min Zermürben (Rang 1) [65/62] > 1:20 min Omen der Pein (Rang 5) [60/71] > 1:21 min Zermürben (Rang 1) [54/74] > 1:27 min Aderlass (Rang 5) [48/83] > 1:28 min Verderbnis (Rang 5) [64/66] > 1:30 min Zermürben (Rang 1) [56/69] > 1:36 min Aderlass (Rang 5) [51/78] > 1:37 min Zermürben (Rang 1) [66/62] > 1:43 min Lebensentzug (Rang 3) [61/69] > 1:45 min Omen der Pein (Rang 5) [51/69] > 1:46 min Zermürben (Rang 1) [45/69] > 1:52 min Verderbnis (Rang 5) [40/78] > 1:54 min Aderlass (Rang 5) [32/80] > 1:55 min Zermürben (Rang 1) x2 [48/64] ... und 168 weitere Aktionen
+
+Mehrere Gegner: 380.7 DPS  (3 Gegner zugleich, die 30 Sekunden leben; die Zahl ist der Schaden auf allen zusammen.)
+  Das Mana reicht für den ganzen Kampf. Am Ende sind 6 % Mana und 46 % Leben übrig.
+  1. Fluch der Elemente (Rang 4): zuerst auf jeden Gegner wirken: darunter machen deine Zauber 10 % mehr Schaden  [6.0/min, 14 % der Zeit]
+  2. Omen der Pein (Rang 5): auf jedem Gegner halten  [8.0/min, 18 % der Zeit, 122.6 DPS]
+  3. Verderbnis (Rang 5): auf jedem Gegner halten  [6.0/min, 14 % der Zeit, 85.7 DPS]
+  4. Höllenfeuer (Rang 2): sobald die Zauber darüber laufen, solange dein Leben über 40 % liegt: trifft alle Gegner und kostet dich 146 Leben pro Sekunde  [2.0/min, 33 % der Zeit, 145.2 DPS]
+  5. Zermürben (Rang 1): füllt die restliche Zeit, auf einen Gegner  [2.0/min, 20 % der Zeit, 27.3 DPS]
+  Weggelassen: Feuerregen (Rang 3) (0.6 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Seelendieb (Rang 3) (11.7 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Schattenblitz (Rang 8) (11.7 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Feuerbrand (Rang 6) (11.7 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Blutsauger (Rang 5) (11.7 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Sengender Schmerz (Rang 3) (11.7 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Lebensentzug (Rang 3) (21.8 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Beginn (Mana/Leben in % vor jeder Aktion): 0 s Fluch der Elemente (Rang 4) x3 [100/100] > 4 s Omen der Pein (Rang 5) x3 [80/100] > 9 s Verderbnis (Rang 5) x3 [63/100] > 13 s Höllenfeuer (Rang 2) [40/100] > 23 s Zermürben (Rang 1) [12/45] > 29 s Omen der Pein (Rang 5) [6/46]
 
 Viele Gegner: 622.5 DPS  (6 Gegner zugleich, die 20 Sekunden leben; die Zahl ist der Schaden auf allen zusammen.)
   Das Mana reicht für den ganzen Kampf. Am Ende sind 45 % Mana und 46 % Leben übrig.
   1. Höllenfeuer (Rang 2): sobald die Zauber darüber laufen, solange dein Leben über 40 % liegt: trifft alle Gegner und kostet dich 146 Leben pro Sekunde  [3.0/min, 50 % der Zeit, 396.0 DPS]
   2. Feuerregen (Rang 3): füllt die restliche Zeit und trifft alle Gegner zugleich  [6.0/min, 50 % der Zeit, 226.5 DPS]
-  Weggelassen: Omen der Pein (Rang 5) (61.1 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Seelendieb (Rang 3) (62.8 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Schattenblitz (Rang 8) (62.8 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Blutsauger (Rang 5) (62.8 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Sengender Schmerz (Rang 3) (62.8 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Zermürben (Rang 1) (62.8 DPS weniger; in diesem Kampf der schwächere Füller)
-  Weggelassen: Verderbnis (Rang 5) (93.9 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Omen der Pein (Rang 5) (8.2 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Zermürben (Rang 1) (8.2 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Sengender Schmerz (Rang 3) (8.3 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Blutsauger (Rang 5) (9.5 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Seelendieb (Rang 3) (14.2 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Schattenblitz (Rang 8) (14.2 DPS weniger; in diesem Kampf der schwächere Füller)
+  Weggelassen: Verderbnis (Rang 5) (42.0 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Lebensentzug (Rang 3) (141.4 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
+  Weggelassen: Fluch der Elemente (Rang 4) (180.4 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
   Weggelassen: Feuerbrand (Rang 6) (186.9 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Lebensentzug (Rang 3) (192.9 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
-  Weggelassen: Fluch der Elemente (Rang 4) (228.7 DPS weniger; kostet in diesem Kampf mehr Zauberzeit, als er zurückgibt)
   Beginn (Mana/Leben in % vor jeder Aktion): 0 s Höllenfeuer (Rang 2) [100/100] > 10 s Feuerregen (Rang 3) x2 [71/45]
 
 Rotationen nach Gruppengröße (1–8, 9+)
 Gruppengröße  DPS    Pro Gegner  Rotation
-1 Gegner      263.0  263.0       Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Lebensentzug (Rang 3) -> Feuerbrand (Rang 6) -> Todesmantel (Rang 2) -> Zermürben (Rang 1)
-2 Gegner      288.9  144.5       Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Feuerbrand (Rang 6) -> Höllenfeuer (Rang 2) -> Zermürben (Rang 1)
-3 Gegner      374.7  124.9       Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Zauberstab
-4 Gegner      441.4  110.3       Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Schattenblitz (Rang 8) -> Blutsauger (Rang 5)
-5 Gegner      513.1  102.6       Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Zauberstab
-6 Gegner      592.6  98.8        Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3)
-7 Gegner      683.8  97.7        Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3)
+1 Gegner      278.8  278.8       Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Lebensentzug (Rang 3) -> Feuerbrand (Rang 6) -> Todesmantel (Rang 2) -> Zermürben (Rang 1)
+2 Gegner      302.1  151.1       Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Lebensentzug (Rang 3) -> Zermürben (Rang 1)
+3 Gegner      380.7  126.9       Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Zermürben (Rang 1)
+4 Gegner      448.2  112.0       Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Schattenblitz (Rang 8) -> Blutsauger (Rang 5) -> Zauberstab
+5 Gegner      531.2  106.2       Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Zauberstab
+6 Gegner      602.2  100.4       Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Zauberstab
+7 Gegner      693.4  99.1        Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Zauberstab
 8 Gegner      680.1  85.0        Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Zauberstab
 9+ Gegner     764.4  84.9        Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Zauberstab

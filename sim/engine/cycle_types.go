@@ -53,7 +53,7 @@ type converter struct {
 
 func converterOf(st *State, fight Fight, actions []Action) *converter {
 	if mana := st.LifeTap.ManaPerCast * (1 + st.Mods.LifeTapPct/100); mana > 0 {
-		return &converter{kind: "lifetap", mana: mana, health: st.LifeTap.HealthPerCast, gcd: lifeTapGCDSec}
+		return &converter{kind: "lifetap", mana: mana, health: st.LifeTap.HealthPerCast, gcd: GCDOf(0, st.HastePct, false)}
 	}
 	for _, a := range actions {
 		if a.Kind != "mana" || a.Spell == nil {
@@ -68,10 +68,8 @@ func converterOf(st *State, fight Fight, actions []Action) *converter {
 		if sp.Energize != nil && sp.Energize.PeriodMs > 0 && sp.DurationMs > 0 {
 			ticks = float64(sp.DurationMs) / float64(sp.Energize.PeriodMs)
 		}
-		c := &converter{kind: "mana", spell: sp, gcd: lifeTapGCDSec, duration: duration, cooldown: CooldownSec(sp, st)}
-		if sp.GCDMs > 0 {
-			c.gcd = float64(sp.GCDMs) / 1000
-		}
+		c := &converter{kind: "mana", spell: sp, gcd: GCDOf(sp.GCDMs, st.HastePct, sp.IsPhysical), duration: duration,
+			cooldown: CooldownSec(sp, st)}
 		if sp.Channeled && duration > c.gcd {
 			c.gcd = duration
 		}
@@ -189,8 +187,6 @@ const burnUseFraction = 0.6
 // BurnFloorPct is the share of the health pool at which a played fight
 // stops such a channel, in percent.
 const BurnFloorPct = (1 - burnUseFraction) * 100
-
-const lifeTapGCDSec = 1.5
 
 // blendRows joins the rows of two phases of a fight, each weighted by its
 // share of the time; a row both phases have is one row.

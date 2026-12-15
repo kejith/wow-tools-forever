@@ -260,6 +260,9 @@ type SpellNumbers struct {
 	Absorb    float64 `json:"absorb,omitempty"`
 	Mana      float64 `json:"mana"`
 	CastSec   float64 `json:"castSec"`
+	// GCDSec is the global cooldown of the spell with the sheet's haste: no
+	// cast occupies less time (CastSec is the longer of cast time and GCD).
+	GCDSec float64 `json:"gcdSec,omitempty"`
 	// Channeled says that the ticks land while the spell is cast: CastSec
 	// is the whole channel, and what ends it early loses the ticks left.
 	Channeled bool `json:"channeled,omitempty"`

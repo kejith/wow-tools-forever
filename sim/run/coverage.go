@@ -26,7 +26,7 @@ func spellNumbers(cat *catalog.Catalog, known map[int]bool, st *engine.State, tg
 		}
 		sh := engine.Shape(sp, st, tgt)
 		n := SpellNumbers{SpellID: id, BaseID: sp.BaseID, Rank: cat.RankNumber(id), Level: sp.Levels.Spell,
-			Mana: sh.ManaCost, CastSec: sh.ExecuteSec, Channeled: sp.Channeled, Heal: sp.IsHeal, Periodic: sh.Ticks * sh.TickBase}
+			Mana: sh.ManaCost, CastSec: sh.ExecuteSec, GCDSec: sh.GCDSec, Channeled: sp.Channeled, Heal: sp.IsHeal, Periodic: sh.Ticks * sh.TickBase}
 		if n.Periodic != 0 {
 			n.Ticks = sh.Ticks
 		}
