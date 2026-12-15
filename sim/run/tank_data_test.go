@@ -2,6 +2,8 @@ package run
 
 import (
 	"encoding/json"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/kejith/wow-tools-forever/sim/catalog"
@@ -13,6 +15,11 @@ import (
 // Defiance comes from the trait tables: checked against the real tables.
 func TestThreatDataMatchesTheClientTables(t *testing.T) {
 	cache, build := realCacheBuild(t)
+	// Righteous Fury's threat changed from 33% to 80% in build 71346: threat.json follows the newest client, so
+	// the older tables (CI holds the build of its test folder) cannot be compared.
+	if n, _ := strconv.Atoi(build[strings.LastIndex(build, ".")+1:]); n < 71346 {
+		t.Skipf("build %s predates the Righteous Fury threat change", build)
+	}
 	var tt struct {
 		Stances map[string]struct {
 			Multiplier     float64 `json:"multiplier"`
