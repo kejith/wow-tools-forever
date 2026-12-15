@@ -224,7 +224,7 @@ func TestOverridesFile(t *testing.T) {
 		"wand_pct": true, "dot_stack": true, "channel_dot_haste": true, "kill_proc": true, "cast_regen_proc": true,
 		"stack_proc": true, "crit_debuff": true, "instant_proc": true, "proc": true, "generic": true, "ignore": true,
 		"combo_crit_point": true, "finisher_point": true, "finisher_energy": true, "mask_damage_pct": true,
-		"maelstrom_weapon": true, "tick_growth": true}
+		"maelstrom_weapon": true, "tick_growth": true, "mask_points_pct": true}
 	for id, o := range over {
 		if o.Source == "" {
 			t.Errorf("%d (%s): no source", id, o.Name)
@@ -285,6 +285,27 @@ func TestShieldTalents(t *testing.T) {
 	}
 	if len(infos[14748].Mods) != 1 || len(infos[402000].Mods) != 2 {
 		t.Errorf("infos = %+v", infos)
+	}
+}
+
+// The rule that carries Improved Inner Fire onto the shield turns the
+// talent's value into a percent change of all base points on the given class
+// mask, and the shipped overrides file has it for the real talent.
+func TestMaskPointsRule(t *testing.T) {
+	var mods engine.Mods
+	info := Info{SpellID: 1, Rank: 2}
+	applyRule(nil, &mods, &info, override{Kind: "mask_points_pct", Value: 30, Mask: []uint32{1}, Source: "test"})
+	want := engine.SpellMod{Op: engine.OpAllPoints, Pct: true, Value: 30, Mask: [4]uint32{1}}
+	if len(mods.SpellMods) != 1 || mods.SpellMods[0] != want || len(info.Mods) != 1 || info.Mods[0] != want {
+		t.Errorf("mods = %+v, info = %+v", mods.SpellMods, info.Mods)
+	}
+	over, err := loadOverrides()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := over[14747]
+	if o.Kind != "mask_points_pct" || !o.Unverified || len(o.Mask) != 1 || o.Mask[0] != 1 || !o.Generic {
+		t.Errorf("Improved Inner Fire rule = %+v", o)
 	}
 }
 

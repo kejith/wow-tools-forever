@@ -53,6 +53,16 @@
       "source": "Shaman Elemental talent: Lightning Bolt and Chain Lightning have a 10/20/30% chance (trait tables) to cast a second, similar spell for half damage at no cost. The second bolt is a spell of its own per rank (408439..., 408479...) with half the base points and half the coefficient and the same class mask, so the talents of the first apply to it. Modeled as that share of half the damage on both spells (class mask 0x1 and 0x2)."
     },
     {
+      "name": "Improved Inner Fire",
+      "spells": [14747],
+      "kind": "mask_points_pct",
+      "effect": 0,
+      "generic": true,
+      "mask": [1],
+      "unverified": true,
+      "source": "Priest Discipline talent: 15/30/45% (trait tables) more armor from Inner Fire (class mask 0x2, decoded generically). Measured on a level-29 priest's spellbook tooltips: with the talent at 2/3 Power Word: Shield (class mask 0x1) absorbs exactly 1.3 times the base points of the same priest without it (ranks 2 to 4 of the shield fit 1.2 [Improved Power Word: Shield 3/3] x 1.3 [this talent] x level-scaled base points + 0.1 x healing power to the point; Inner Fire rank 1 went from 315 to 409 in the same snapshot pair, the same 30%). The tables give the talent no effect on the shield, so this is a rule read off the client's numbers and not a mechanic seen in the tables; whether the shield really absorbs that much in combat is untested."
+    },
+    {
       "name": "Maelstrom Weapon",
       "spells": [408498],
       "kind": "maelstrom_weapon",

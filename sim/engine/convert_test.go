@@ -65,6 +65,22 @@ func TestAbsorbShape(t *testing.T) {
 	almost(t, "cooldown without the talent", CooldownSec(sp, healerState()), 4, 1e-9)
 }
 
+// Two talents can raise the same shield and they multiply: Improved Power
+// Word: Shield changes the points of effect 0, a second modifier on the
+// points of every effect comes first, and the healing bonus is added after
+// both (the spellbook tooltips of a level-29 priest: 1.2 x 1.3 x the
+// level-scaled points + a tenth of the healing power for ranks 2 to 4).
+func TestAbsorbPointModifiersMultiply(t *testing.T) {
+	st := healerState()
+	st.Mods.SpellMods = []SpellMod{
+		{Op: OpPoints0, Pct: true, Value: 20, Mask: mask(1)},
+		{Op: OpAllPoints, Pct: true, Value: 30, Mask: mask(1)},
+		{Op: OpAllPoints, Pct: true, Value: 50, Mask: mask(2)}, // another spell's mask
+	}
+	r := ResolveCast(shieldSpell(), st, NewTarget(20, 0), nil)
+	almost(t, "absorb", r.Healing, 100*1.2*1.3+0.1*100, 1e-9)
+}
+
 // Weakened Soul sets the shield's pace on one target, whatever its cooldown:
 // with the 2.5 s heal as the filler it comes due 0.9*2.5/2 = 1.125 s late on
 // average, so one shield per 16.125 s.

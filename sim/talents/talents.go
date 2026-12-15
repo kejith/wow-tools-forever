@@ -135,7 +135,8 @@ type override struct {
 	StatDelta     map[string]float64 `json:"statDelta"`
 	Generic       bool               `json:"generic"` // also decode the spell's auras
 	// Kind "mask_damage_pct": the spells of this class mask (word 0) deal
-	// value * Scale percent more direct damage.
+	// value * Scale percent more direct damage. Kind "mask_points_pct": their
+	// base points change by that percentage.
 	Mask       []uint32 `json:"mask"`
 	Scale      float64  `json:"scale"`
 	Reason     string   `json:"reason"` // kind "ignore": why
@@ -415,6 +416,18 @@ func applyRule(cat *catalog.Catalog, mods *engine.Mods, info *Info, o override) 
 			scale = 1
 		}
 		m := engine.SpellMod{Op: engine.OpDamage, Pct: true, Value: v * scale}
+		copy(m.Mask[:], o.Mask)
+		mods.SpellMods = append(mods.SpellMods, m)
+		info.Mods = append(info.Mods, m)
+	case "mask_points_pct":
+		// The talent's value as a percent change of the base points of every
+		// effect of the spells in a class mask other than the one its own
+		// modifier names (Improved Inner Fire on Power Word: Shield).
+		scale := o.Scale
+		if scale == 0 {
+			scale = 1
+		}
+		m := engine.SpellMod{Op: engine.OpAllPoints, Pct: true, Value: v * scale}
 		copy(m.Mask[:], o.Mask)
 		mods.SpellMods = append(mods.SpellMods, m)
 		info.Mods = append(info.Mods, m)
