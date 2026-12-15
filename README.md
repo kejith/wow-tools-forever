@@ -39,7 +39,7 @@ The app brings everything it needs; nothing else is installed. Its window is Mic
 - **Writs:** the cheapest crafting writ per tier, net of the coin pouch, and the trade crates by silver per Merchant's Favor (`sim/tools/writs`).
 - **Professions:** profit per craft of the recipes you know, and missing recipes that pay more, with the source and price of the recipe (`sim/tools/recipes`).
 - **Price history:** historical auction house prices per item from local Auctionator scans and optional community price sync (`sim/tools/pricehistory`, `sim/tools/marketsync`). Filter by the auction house's categories (class, subclass from the game's `ItemSubClass` table, slot) and compare up to eight items in one chart, in prices or as the change since each one's first day.
-- **Combat log:** compares your real fights from `WoWCombatLog*.txt` against the combat engine (`sim/tools/combatlog`).
+- **Combat log:** compares your real fights from `WoWCombatLog*.txt` against the combat engine (`sim/tools/combatlog`). The Fight coach ranks what cost you most (idle gaps, DoT uptime, early refreshes, cut channels, casts below the rotation plan, running out of mana) with a DPS estimate and a concrete action per line.
 - **Gold per hour:** live sessions, account & character wealth history, always-on loot/farm zones, dungeon runs, top drops, auction house sales, cashflow balance, and addon settings (`sim/tools/goldperhour`).
 
 The app watches `WTF\Account` and reloads as soon as the game writes SavedVariables.

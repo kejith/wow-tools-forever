@@ -94,7 +94,7 @@ The old TBC-style rule (crush off at 102.4% table coverage) is gone: the client 
 
 ## Validation against Combat Logs
 
-What the model was compared with, what matched, what was fixed and what stays unverified. Tools: `wowtools combatlog` (per-spell table of a log next to the model's numbers; the model is run on the character's snapshot with the log's spell power) and ad-hoc reading of the raw lines. No names from the logs are kept here.
+What the model was compared with, what matched, what was fixed and what stays unverified. Tools: `wowtools combatlog` (per-spell table of a log next to the model's numbers; its Fight coach prices every shortfall with the engine's per-cast numbers and the quick/standard plan; the model is run on the character's snapshot with the log's spell power) and ad-hoc reading of the raw lines. No names from the logs are kept here.
 
 **Logs that exist.** Two real Forever logs (build 1.60.1) of one level 60 Affliction warlock are in the game's `Logs` folder: 2026-11-20 (leveling and dungeon, 113 fights, 44 min in combat, spell power 209 to 231 in the log, 15% haste during about half of it) and 2026-11-27 (a dungeon, 4 fights of 32 to 73 s plus one short, spell power 343 to 365, no haste). A third file in the user's documents folder is a *retail* Midnight (12.0.1) Mythic+ log of a group of five (Shadow Priest, Beast Mastery Hunter, Protection Paladin, Frost Mage, Restoration Druid; no warlock, no Forever spell data): it cannot be matched to any Forever character and was not used. There is no Forever log of a healer, a tank or a melee class, so **healing/HPS, tank (EHP, threat, avoidance) and the physical classes are not validated by any log**.
 

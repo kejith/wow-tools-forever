@@ -1,7 +1,7 @@
 // Page "Combat log": compares the newest WoWCombatLog*.txt against the combat model's per-spell
 // predictions (average hit, periodic tick, crit rate, miss rate, partial resists, buff uptimes).
-import { $, DASH as dash, ago, api, cached, content, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, state, statRow, terms, th } from '../core.js';
-import { t } from '../i18n.js';
+import { $, DASH as dash, ago, api, cached, content, emptyState, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, state, statRow, terms, th } from '../core.js';
+import { mark, t } from '../i18n.js';
 import { clock } from './rotations.js';
 
 const diffBadge = (pct) => {
@@ -17,6 +17,143 @@ const modelCompareCell = (measured, modelVal, diffPct) => {
   if (modelVal === null || modelVal === undefined) return num(measured, 1);
   return `<b>${num(measured, 1)}</b><div class="small muted">${esc(t('Model {val}', { val: num(modelVal, 1) }))}${diffBadge(diffPct)}</div>`;
 };
+
+// ---------- Fight coach ----------
+// What the player's own log says they could do better, ranked by what it costs (bridge command `combatcoach`):
+// per fight or for the whole log. The Go side sends numbers; the sentences are made here.
+
+const DOT = { red: 'bad', yellow: 'warn', green: 'ok' };
+const IMPACT = { red: mark('big'), yellow: mark('medium'), green: mark('small') };
+const SCHOOL = { melee: mark('Melee'), physical: mark('Physical'), holy: mark('Holy'), fire: mark('Fire'), nature: mark('Nature'), frost: mark('Frost'), shadow: mark('Shadow'), arcane: mark('Arcane') };
+
+// A short time with a decimal; a long one as minutes.
+const secs = (sec) => (sec < 60 ? t('{n} s', { n: num(sec, 1) }) : clock(sec));
+// The time of a pause or a dry bar, with its fight when the coach looks at the whole log.
+const when = (sec, fight, whole) => (whole && fight ? t('{time} in fight {n}', { time: secs(sec), n: fight }) : secs(sec));
+
+const coachLine = (f, whole) => {
+  const spell = f.label || '';
+  const p = (v) => percent(num(v, 0));
+  switch (f.kind) {
+    case 'uptime': return t('Keep {spell} up: {pct} uptime on the main target', { spell, pct: p(f.uptimePct) });
+    case 'clip': return t('Let {spell} run out before you refresh it: {n} early refreshes lost {ticks} ticks', { spell, n: f.refreshes, ticks: f.lostTicks });
+    case 'channel': return t('Finish your {spell} channels: {got} of {full} ticks completed', { spell, got: f.ticks, full: f.fullTicks });
+    case 'idle': return t('Keep casting: idle {pct} of the time, longest pause {sec} at {time}', { pct: p(f.idlePct), sec: secs(f.longest), time: when(f.at, f.fight, whole) });
+    case 'casts': return t('Cast {spell} more often: {perMin} per minute, the plan has {plan}', { spell, perMin: num(f.perMin, 1), plan: num(f.planPerMin, 1) });
+    case 'missing': return t('Cast {spell}: the plan has {plan} per minute, the log has none', { spell, plan: num(f.planPerMin, 1) });
+    case 'mana': return t('Pace your mana: it ran dry at {time}', { time: when(f.at, f.fight, whole) });
+    case 'overheal': return t('Heal later or smaller: {pct} of your healing was overhealing', { pct: p(f.overhealPct) });
+    case 'idleOk': return t('Casting well: busy {pct} of the fight', { pct: p(f.busyPct) });
+    case 'uptimeOk': return t('{spell} stays up: {pct} uptime', { spell, pct: p(f.uptimePct) });
+    case 'manaOk': return t('Mana lasted: {pct} left at the end', { pct: p(f.endPct) });
+    default: return f.kind;
+  }
+};
+
+const coachFindings = (c, whole) => {
+  const unit = c.unit === 'hps' ? 'HPS' : 'DPS';
+  const rows = (c.findings || []).map((f) => `<tr>
+      <td class="nowrap"><span class="dot ${DOT[f.severity] || ''}"></span> ${esc(t(f.cost ? IMPACT[f.severity] : mark('fine')))}</td>
+      <td>${esc(coachLine(f, whole))}</td>
+      <td class="num nowrap">${f.cost ? `<b>−${num(f.cost, 0)}</b> <span class="small muted">${esc(unit)}</span>` : ''}</td></tr>`).join('');
+  return rows ? `<table class="compact"><tbody>${rows}</tbody></table>` : '';
+};
+
+const coachDetails = (c, whole) => {
+  const u = c.usage || {};
+  const parts = [statRow([
+    [t('Casting'), percent(num(u.busyPct || 0, 0)), '', '', '', t('Share of the fight spent in casts, channels and their global cooldown.')],
+    [t('Idle'), percent(num(u.idlePct || 0, 0)), esc(secs(u.idleSeconds || 0)), '', '', t('Pauses over 1.5 s between two actions; a pause while the mana bar was empty counts for the mana line.')],
+    c.perSec ? [c.unit === 'hps' ? t('Healing per second') : t('Damage per second'), num(c.perSec, 1)] : null,
+  ], 'flat')];
+  if ((u.gaps || []).length) {
+    parts.push(`<table class="compact"><thead><tr>${th([t('Biggest pauses')], [t('From pull'), 'num'], [t('Length'), 'num'])}</tr></thead><tbody>${
+      u.gaps.map((g) => `<tr><td class="muted">${whole && g.fight ? esc(t('Fight {n}', { n: g.fight })) : ''}</td><td class="num">${esc(secs(g.at))}</td><td class="num">${esc(secs(g.seconds))}</td></tr>`).join('')}</tbody></table>`);
+  }
+  if ((c.casts || []).length) {
+    parts.push(`<table class="compact"><thead><tr>${th([t('Spell')], [t('Casts'), 'num'], [t('Per minute'), 'num'], [t('Plan per minute'), 'num', t('How often the combat model’s rotation plan casts it; the plan is for one target.')])}</tr></thead><tbody>${
+      c.casts.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${num(r.casts)}</td><td class="num">${num(r.perMin, 1)}</td><td class="num">${r.planPerMin === null || r.planPerMin === undefined ? dash : num(r.planPerMin, 1)}</td></tr>`).join('')}</tbody></table>`);
+  }
+  if ((c.uptimes || []).length) {
+    parts.push(`<table class="compact"><thead><tr>${th([t('Debuff on the main target')], [t('Uptime'), 'num'], [t('Applied'), 'num'], [t('Early refreshes'), 'num', t('A refresh while ticks were still to come loses them.')], [t('Ticks lost'), 'num'])}</tr></thead><tbody>${
+      c.uptimes.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${percent(num(r.uptimePct, 0))}</td><td class="num">${num(r.applies)}</td><td class="num">${r.early ? num(r.early) : dash}</td><td class="num">${r.lostTicks ? num(r.lostTicks) : dash}</td></tr>`).join('')}</tbody></table>`);
+  }
+  if ((c.channels || []).length) {
+    parts.push(`<table class="compact"><thead><tr>${th([t('Channel')], [t('Casts'), 'num'], [t('Ticks'), 'num'], [t('Cut by a cast'), 'num'], [t('Stopped early'), 'num'], [t('Target died'), 'num'])}</tr></thead><tbody>${
+      c.channels.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${num(r.casts)}</td><td class="num">${num(r.ticks)} / ${num(r.fullTicks)}</td><td class="num">${r.lostCut ? num(r.lostCut) : dash}</td><td class="num">${r.lostShort ? num(r.lostShort) : dash}</td><td class="num">${r.lostDied ? num(r.lostDied) : dash}</td></tr>`).join('')}</tbody></table>`);
+  }
+  if (c.mana) {
+    const m = c.mana;
+    parts.push(statRow([
+      [t('Mana'), `${percent(num(m.startPct, 0))} → ${percent(num(m.endPct, 0))}`, esc(t('lowest {pct}', { pct: percent(num(m.lowPct, 0)) }))],
+      m.spent !== undefined ? [t('Spent'), num(m.spent), esc(t('regained {n}', { n: num(m.regained) }))] : null,
+      m.fromSpells ? [t('From spells'), num(m.fromSpells)] : null,
+      m.dryFights ? [t('Ran dry'), `<span class="dot bad"></span> ${num(m.dryFights)}`, esc((m.dry || []).map((d) => when(d.at, d.fight, whole)).join(' · '))] : null,
+    ], 'flat'));
+  }
+  if (c.heal) {
+    parts.push(statRow([
+      [t('Healing'), num(c.heal.healing), esc(t('{n} overhealing', { n: num(c.heal.overheal) }))],
+      [t('Overhealing'), percent(num(c.heal.overhealPct, 0))],
+    ], 'flat'));
+  }
+  if (c.taken) {
+    parts.push(`<table class="compact"><thead><tr>${th([t('Damage taken from')], [t('Amount'), 'num'], [t('Share'), 'num'])}</tr></thead><tbody>${
+      c.taken.sources.map((r) => `<tr><td>${esc(SCHOOL[r.source] ? t(SCHOOL[r.source]) : r.source)}</td><td class="num">${num(r.amount)}</td><td class="num">${percent(num(r.pct, 0))}</td></tr>`).join('')}</tbody></table>`);
+  }
+  if (c.buffs) {
+    parts.push(`<table class="compact"><thead><tr>${th([t('Own buffs')], [t('Uptime'), 'num'])}</tr></thead><tbody>${
+      c.buffs.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${percent(num(r.uptimePct, 0))}</td></tr>`).join('')}</tbody></table>`);
+  }
+  return parts.join('');
+};
+
+const coachHelp = () => terms([
+  [t('Uptime'), t('Share of the fight a debuff was on the main target (the enemy you hurt most), priced with its damage per second while it was up.')],
+  [t('Idle'), t('Pauses over 1.5 s between two casts, priced with the model’s filler damage per second of casting, else with your own average.')],
+  [t('Channels'), t('Ticks that did not land because the next cast came first, or the channel stopped; a cut channel is priced less the damage of the cast that took its time.')],
+  [t('Refresh'), t('A DoT cast again before it ran out loses the ticks it had left.')],
+  [t('Plan'), t('Cooldowns and debuffs the combat model casts that the log shows less often; single target only.')],
+  [t('Cost'), t('What fixing the line would add per second, an estimate: some pauses are movement or mechanics, and lines can overlap.')],
+], t('Ranked by that cost: red from 5% of your output, yellow from 1.5%.'));
+
+export const renderCoachBody = (d, scope) => {
+  const whole = scope === 'all';
+  const f = whole ? null : (d.fights || []).find((x) => String(x.n) === String(scope));
+  const c = whole ? d.all : f?.coach;
+  if (!c) return emptyState(t('No fight to coach.'));
+  const lines = coachFindings(c, whole);
+  const details = coachDetails(c, whole);
+  return `${lines || emptyState(t('Nothing to coach in this fight: too short, or no casts recorded.'))}${
+    details ? `<details style="margin-top:8px"><summary>${esc(t('Details'))}</summary><div class="coach-details">${details}</div></details>` : ''}`;
+};
+
+const renderCoach = (el, d) => {
+  if (d.error) {
+    el.innerHTML = '';
+    return;
+  }
+  const options = [selectOption('all', t('Whole log'), 'all')].concat((d.fights || []).map((f) => selectOption(String(f.n),
+    `${f.n}. ${f.start} · ${clock(f.seconds || 0)}${f.encounter ? ` · ${f.encounter}` : ''}`, 'all')));
+  el.innerHTML = `<div class="card section" id="cl-coach-card">
+      <h2 class="heading">${esc(t('Fight coach'))} ${help(coachHelp())}
+        <select id="cl-scope" style="float:right">${options.join('')}</select></h2>
+      ${d.modelError ? `<div class="notice small">${esc(d.modelError)}</div>` : ''}
+      <div id="cl-coach-body">${renderCoachBody(d, 'all')}</div></div>`;
+  $('#cl-scope')?.addEventListener('change', (e) => {
+    const body = $('#cl-coach-body');
+    if (body) body.innerHTML = renderCoachBody(d, e.target.value);
+  });
+};
+
+async function loadCoach(token) {
+  const el = $('#cl-coach');
+  if (!el) return;
+  const d = await cached(`combatcoach:${state.char || ''}`, () => api.bridge('combatcoach', { char: state.char || '' }));
+  if (!isCurrentRender(token)) return;
+  const slot = $('#cl-coach');
+  if (slot) renderCoach(slot, d || {});
+}
 
 export async function renderCombatlog(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
@@ -139,5 +276,6 @@ export async function renderCombatlog(token = nextRenderToken()) {
         <tbody>${diagnostics.map((g) => `<tr><td><b>${esc(g.label)}</b></td>
           <td class="num">${diffBadge(g.diff)}</td><td class="small muted">${esc(g.hint)}</td></tr>`).join('')}</tbody></table></div>` : '';
 
-  body.innerHTML = `${summaryHtml}${diagHtml}${spellsHtml}${hitHtml}${buffsHtml}${fightsHtml}`;
+  body.innerHTML = `${summaryHtml}<div id="cl-coach">${loading(t('Coaching the fights …'))}</div>${diagHtml}${spellsHtml}${hitHtml}${buffsHtml}${fightsHtml}`;
+  await loadCoach(token); // the page counts as loaded (screenshots) once the coach is in
 }
