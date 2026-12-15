@@ -1,7 +1,7 @@
 // Page "Home": what to do next with the selected character. One ranked table over the answers of the engine pages
 // (AH upgrades, enchants, consumables), the freshness of the data they rest on, setup problems, and the
 // characters of the account. It computes nothing itself: it asks the same bridge commands as the pages.
-import { $, ago, api, cached, classColor, content, emptyState, errorBox, esc, help, hintAttr, isCurrentRender, loading, money, nextRenderToken, num, scanHealth, selectChar, signed, snapshotHealth, state, th, when } from '../core.js';
+import { $, ago, api, cached, classColor, content, emptyState, errorBox, esc, help, hintAttr, isCurrentRender, loading, money, nextRenderToken, num, selectChar, signed, snapshotHealth, state, th, when } from '../core.js';
 import { t } from '../i18n.js';
 import { loadPrep } from './prep.js';
 
@@ -25,17 +25,10 @@ export function setupIssues() {
 // One status entry: a dot, a word, and the age behind a hint.
 const entry = (cls, label, value, hint = '', go = '') => `<span class="status-entry"${go ? ` data-go="${esc(go)}"` : ''}${hintAttr(hint)}><span class="dot ${cls}"></span><span class="muted">${esc(label)}</span> <b>${esc(value)}</b></span>`;
 
-function statusLine(char) {
-  const s = state.status;
-  const au = s.auctionator;
-  const g = state.game || {};
+// Snapshot age, AH scan and game state are in the sidebar on every page; this line adds what only Home knows.
+function statusLine() {
   const list = state.ingame && !state.ingame.error ? state.ingame : null;
-  const entries = [
-    entry(snapshotHealth(char?.updated), t('Snapshot'), char?.updated ? ago(char.updated) : t('never'),
-      t('Age of the character data. WoW saves it only on /reload or logout; /wtf sync in the game does both.')),
-    entry(scanHealth(au?.scanDate), t('AH scan'), au?.scanDate || t('none'), t('Prices are from the last Auctionator scan.')),
-    entry(g.running ? 'ok' : '', t('Game'), g.running ? t('running') : g.otherClient ? t('another WoW client is open') : t('closed')),
-  ];
+  const entries = [];
   if (list?.file) entries.push(entry(list.file.hash === list.hash ? 'ok' : 'warn', t('Lists'), list.file.hash === list.hash ? t('sent') : t('changed since sent')));
   return `<div class="status-line">${entries.join('')}</div>`;
 }
@@ -185,12 +178,14 @@ export async function renderHome(token = nextRenderToken()) {
     content.innerHTML = `${setup}${setup ? '' : emptyState(t('No character exported yet. Log in and type <code>/wtf sync</code>.').replace(/<[^>]+>/g, ''), 'connection', t('Open setup'))}${roster()}`;
     return;
   }
-  content.innerHTML = `${setup}${statusLine(char)}
+  content.innerHTML = `${setup}${statusLine()}
     <div class="section"><h2>${esc(t('Next best actions'))} ${help(esc(t('Everything the app can improve for this character, sorted by gain per gold: gear from your other characters (free), gear from the AH, enchants and consumables. A click opens the page with the details. The fight is the default of the pages; change it there.')))}</h2>
       <div id="home-actions">${loading(t('Comparing gear, enchants and consumables …'))}</div></div>
     ${roster()}`;
-  fillPrepEntry(state.char, token);
+  // The page is done (window.__idle) when the Prep entry is in, too.
+  const prep = fillPrepEntry(state.char, token);
   const result = await loadActions(state.char, token);
+  await prep;
   if (!result || !isCurrentRender(token)) return;
   const box = $('#home-actions');
   if (!box) return;

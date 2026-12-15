@@ -1,6 +1,6 @@
 // Section "Talents" of the Character page: which talent points are worth the most on this gear and which
 // re-spec (moving points) gains the most, rated by the combat engine (bridge command `talents`).
-import { api, cached, esc, help, hintAttr, num, percent, signed, terms, th } from '../core.js';
+import { api, cached, esc, help, hintAttr, num, percent, signed, statRow, terms, th } from '../core.js';
 import { mark, t } from '../i18n.js';
 
 export function loadTalents(char) {
@@ -104,19 +104,22 @@ export function talentsSection(d) {
     [t('Model'), t('A talent the engine has no number for is shown as not modeled; its points are never moved, and nothing is moved into it.')],
     [t('Cost'), t('What a re-spec costs in gold is not part of the game data and is not shown.')],
   ]);
-  const stat = (label, value, extra = '') => `<div><h2>${esc(label)}</h2><div class="big">${value}</div>${extra}</div>`;
-  const summary = `<div class="card"><div class="row" style="gap:36px;align-items:flex-start">
-      ${stat(t('{unit} now', { unit }), num(d.baseline, 1), d.specName ? `<div class="small muted">${esc(d.specName)}</div>` : '')}
-      ${stat(t('With the best moves'), best ? `<span class="good">${num(best.value, 1)}</span> <span class="small">(${signed(best.gain, 1)} ${esc(unit)}, ${esc(percent(num(best.gainPct, 1)))})</span>` : num(d.baseline, 1),
-    best ? `<div class="small muted">${esc(t('{n} points move', { n: best.points }))}</div>` : '')}
-      ${d.unspent ? stat(t('Unspent points'), String(d.unspent)) : ''}
-      <span class="spacer"></span>${help(methodHelp)}</div>
-    ${d.unmodeled?.length ? `<div class="small" style="margin-top:10px"><span class="dot bad"></span> ${esc(t('Not modeled, value unknown:'))} ${esc(d.unmodeled.join(', '))}</div>` : ''}
-    ${d.truncated ? `<div class="small muted" style="margin-top:6px"><span class="dot warn"></span> ${esc(t('The search ran out of time; a better plan may exist.'))}</div>` : ''}</div>`;
+  const notes = [
+    d.unmodeled?.length ? `<div class="small"><span class="dot bad"></span> ${esc(t('Not modeled, value unknown:'))} ${esc(d.unmodeled.join(', '))}</div>` : '',
+    d.truncated ? `<div class="small muted"><span class="dot warn"></span> ${esc(t('The search ran out of time; a better plan may exist.'))}</div>` : '',
+  ].join('');
+  const summary = `<div class="card">${statRow([
+    [t('{unit} now', { unit }), num(d.baseline, 1), d.specName ? esc(d.specName) : '', '', '', methodHelp],
+    [t('With the best moves'), num(best ? best.value : d.baseline, 1), best ? `${esc(signed(best.gain, 1))} ${esc(unit)}, ${esc(percent(num(best.gainPct, 1)))} · ${esc(t('Points to move: {n}', { n: best.points }))}` : '', 'good'],
+    d.unspent ? [t('Unspent points'), String(d.unspent)] : null,
+  ], 'flat')}${notes}</div>`;
   const plan = best?.steps?.length
     ? `<div class="card section"><h2>${esc(t('Best re-spec'))} ${help(t('The moves are played one after the other; every row is legal on its own. The unit of the gain is {unit}; the percent are of the {unit} now.', { unit }))}</h2>${planTable(best, unit)}</div>`
     : `<div class="notice section">${esc(t('The points are already well placed for {unit}: no legal move gains more than a twentieth of a percent.', { unit }))}</div>`;
-  const alts = d.alternatives?.length > 1
-    ? `<div class="card section"><h2>${esc(t('Other first moves'))} ${help(t('The best single moves from the current build, each on its own.'))}</h2>${alternativesTable(d.alternatives, unit)}</div>` : '';
+  // The best single move is the first row of the plan above.
+  const first = best?.steps?.[0];
+  const others = (d.alternatives || []).filter((p) => !(first && p.steps[0].fromName === first.fromName && p.steps[0].toName === first.toName && p.steps[0].points === first.points));
+  const alts = others.length
+    ? `<div class="card section"><h2>${esc(t('Other first moves'))} ${help(t('The best single moves from the current build, each on its own.'))}</h2>${alternativesTable(others, unit)}</div>` : '';
   return `${summary}${plan}${alts}${pointsTables(d, unit)}`;
 }

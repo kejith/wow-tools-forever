@@ -2,7 +2,8 @@ package main
 
 // --capture=<folder>: renders every page once and saves screenshots, for checking the UI without clicking.
 // With --lang=en or --lang=de the pages come in that language, whatever the settings say, and --char=<name>
-// picks the character. Next to the screenshots goes report.json with the error each page showed, if any. With
+// picks the character, --size=<width>x<height> resizes the window first (the minimum size of the app is the
+// interesting one). Next to the screenshots goes report.json with the error each page showed, if any. With
 // --require=<pages> (comma separated) the app exits with code 1 when one of these pages shows an error or
 // never finishes; CI uses that as a smoke test of the installed app.
 //
@@ -156,6 +157,16 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 			shotErrors = append(shotErrors, name+": "+err.Error())
 		}
 	}
+	var width, height int
+	if n, _ := fmt.Sscanf(argValue("size"), "%dx%d", &width, &height); n == 2 {
+		wails.WindowSetSize(a.ctx, width, height)
+		wait(600)
+	}
+	// The page is loaded before its script has the status of the game folder: before window.__ready a page
+	// renders empty.
+	for i := 0; i < 600 && !a.evalBool("window.__ready === true"); i++ {
+		wait(250)
+	}
 	for _, page := range pages {
 		a.runJS(fmt.Sprintf("window.__showPage(%s)", jsQuote(page)))
 		idle := false
@@ -202,6 +213,9 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 				shot("character-damage")
 				a.captureScrolled(shot, "#c-dmg .dmg-spells", "character-damage-spells")
 				a.captureScrolled(shot, "#c-dmg .dmg-grid", "character-damage-fights")
+			}
+			if a.clickTab(`#page-tabs [data-tab="ench"]`) {
+				shot("character-enchants")
 			}
 			if a.clickTab(`#page-tabs [data-tab="cons"]`) {
 				shot("character-consumables")
@@ -299,6 +313,11 @@ func (a *App) clickTab(selector string) bool {
 		return false
 	}
 	wait(300)
+	// A tab that asks the engine shows a spinner until the answer is in.
+	for i := 0; i < 240 && a.evalBool(`!!document.querySelector("#content .loading")`); i++ {
+		wait(500)
+	}
+	wait(200)
 	return true
 }
 

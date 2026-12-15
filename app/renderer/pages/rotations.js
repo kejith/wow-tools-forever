@@ -72,8 +72,7 @@ function card(s, healer, guideMetric) {
     : s.oomSeconds == null ? `<span class="badge ok">${esc(t('Mana lasts'))}</span>`
       : `<span class="badge warn">${esc(t('Mana lasts {time}', { time: clock(s.oomSeconds) }))}</span>`;
   return `<div class="card rot-card" id="rot-${esc(guideMetric)}-${esc(s.key)}" data-key="${esc(s.key)}">
-      <div class="rot-head"><h3>${esc(s.title)} ${mana}</h3><div class="big">${num(s.value, 1)} <span class="small muted">${esc(s.unit)}</span></div></div>
-      <div class="small muted">${esc(s.about)}</div>
+      <div class="rot-head"><h3>${esc(s.title)} ${mana} ${s.about ? help(esc(s.about)) : ''}</h3><div class="big">${num(s.value, 1)} <span class="small muted">${esc(s.unit)}</span></div></div>
       <p class="rot-verdict">${esc(s.verdict)}</p>
       ${stepsTable(s, healer)}
       ${skippedChips(s.skipped, s.unit)}${timeline(s)}</div>`;
