@@ -30,11 +30,12 @@ type Action struct {
 	// Kind "mana" is a spell that restores mana on a cooldown (Dark Sacrifice,
 	// Evocation, Innervate, Mana Tide Totem): it returns Spell.Energize per
 	// tick over its duration, plus ManaPerSpirit*spirit, ManaRegenMult*duration*RegenPS,
-	// or ManaPctMax*ManaMax, and optionally costs HealthCost per tick.
+	// ManaPctMax*ManaMax or ManaFlat, and optionally costs HealthCost per tick.
 	HealthCost    *Effect
 	ManaPerSpirit float64
 	ManaRegenMult float64 // extra multiples of spirit regeneration over duration (Evocation 15, Innervate 4)
-	ManaPctMax    float64 // fraction of ManaMax restored per cast (Mana Tide Totem 0.24)
+	ManaPctMax    float64 // fraction of ManaMax restored per cast
+	ManaFlat      float64 // mana restored per cast, a fixed amount (Mana Tide Totem: the ticks of its group aura)
 }
 
 // converter is what turns health into mana when the rotation runs short:
@@ -59,7 +60,7 @@ func converterOf(st *State, fight Fight, actions []Action) *converter {
 		if a.Kind != "mana" || a.Spell == nil {
 			continue
 		}
-		if a.Spell.Energize == nil && a.ManaRegenMult <= 0 && a.ManaPctMax <= 0 {
+		if a.Spell.Energize == nil && a.ManaRegenMult <= 0 && a.ManaPctMax <= 0 && a.ManaFlat <= 0 {
 			continue
 		}
 		sp := a.Spell
@@ -83,6 +84,7 @@ func converterOf(st *State, fight Fight, actions []Action) *converter {
 		if a.ManaPctMax > 0 {
 			c.mana += a.ManaPctMax * st.ManaMax
 		}
+		c.mana += a.ManaFlat
 		if a.HealthCost != nil {
 			c.health = ticks * a.HealthCost.avgBase(st.Level, sp.Levels)
 		}

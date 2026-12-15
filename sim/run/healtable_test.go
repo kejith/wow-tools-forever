@@ -97,8 +97,8 @@ func TestHealTable(t *testing.T) {
 	almost(t, "crit", tab.CritPct, 5, 1e-9)
 	almost(t, "mana", tab.ManaMax, 2000, 1e-9)
 	almost(t, "gear mp5", tab.GearMP5, 5, 1e-9)
-	almost(t, "regen casting", tab.RegenCastingPS, 1+14*0.15, 1e-9)
-	almost(t, "regen idle", tab.RegenIdlePS, 15, 1e-9)
+	almost(t, "regen casting", tab.RegenCastingPS, 1+13.75*0.15, 1e-9)
+	almost(t, "regen idle", tab.RegenIdlePS, 14.75, 1e-9)
 	almost(t, "casting share", tab.CastingRegenPct, 15, 1e-9)
 
 	// Not asked for, not sent; a class without heals has none.
@@ -170,5 +170,5 @@ func TestSheetRegeneration(t *testing.T) {
 	almost(t, "never below zero", Run(in).HealTable.GearMP5, 0, 1e-9)
 	// A snapshot without the sheet's numbers keeps the class formula.
 	in.Character.Stats.SpiritRegen = 0
-	almost(t, "class formula", Run(in).HealTable.RegenIdlePS, 15, 1e-9)
+	almost(t, "class formula", Run(in).HealTable.RegenIdlePS, 14.75, 1e-9)
 }

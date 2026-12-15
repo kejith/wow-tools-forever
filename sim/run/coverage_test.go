@@ -256,14 +256,14 @@ func TestSelfHealing(t *testing.T) {
 }
 
 // The trait tables decide the rank's value: Meditation 1/3 is 5 %, 3/3 15 %.
-// budget = 2000/60 + 5/5 + (6.5 + 60*0.125) * pct
+// budget = 2000/60 + 5/5 + (6.25 + 60*0.125) * pct
 func TestTalentRankValues(t *testing.T) {
 	in := priestInput()
 	in.Character.Talents = map[string]int{"14521": 1}
 	out := Run(in)
-	almost(t, "budget at rank 1", out.Baseline.ManaBudgetPS, 2000.0/60+1+14*0.05, 1e-6)
+	almost(t, "budget at rank 1", out.Baseline.ManaBudgetPS, 2000.0/60+1+13.75*0.05, 1e-6)
 	out = Run(priestInput())
-	almost(t, "budget at rank 3", out.Baseline.ManaBudgetPS, 2000.0/60+1+14*0.15, 1e-6)
+	almost(t, "budget at rank 3", out.Baseline.ManaBudgetPS, 2000.0/60+1+13.75*0.15, 1e-6)
 }
 
 // Without the trait tables in the cache the answer says that the talent
@@ -293,7 +293,7 @@ func TestCoverageWithoutTraitTables(t *testing.T) {
 	if out.Coverage.TalentValues != "basepoints" {
 		t.Errorf("talent values = %q", out.Coverage.TalentValues)
 	}
-	almost(t, "budget with the spell's own 5 %", out.Baseline.ManaBudgetPS, 2000.0/60+1+14*0.05, 1e-6)
+	almost(t, "budget with the spell's own 5 %", out.Baseline.ManaBudgetPS, 2000.0/60+1+13.75*0.05, 1e-6)
 }
 
 // Curse of the Elements comes from its aura (87: percent damage taken, the

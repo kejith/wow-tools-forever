@@ -66,15 +66,17 @@ var Metrics = map[string][]string{
 
 // regen is the mana regeneration while not casting, per second:
 // base + spirit * factor, used as it is for a snapshot without the sheet's
-// regeneration (Stats.SpiritRegen).
+// regeneration (Stats.SpiritRegen). Forever's character sheet reports
+// 6.25 + 0.125 * spirit for every class snapshot checked (priest 110 spirit ->
+// 20.0, warlock 191 -> 30.125, shaman 89 -> 17.375), so one line serves all.
 var regen = map[string][2]float64{
 	"WARLOCK": {6.25, 0.125},
-	"PRIEST":  {6.5, 0.125},
+	"PRIEST":  {6.25, 0.125},
 	"MAGE":    {6.25, 0.125},
-	"DRUID":   {7.5, 0.10},
-	"SHAMAN":  {7.5, 0.10},
-	"PALADIN": {7.5, 0.10},
-	"HUNTER":  {7.5, 0.10},
+	"DRUID":   {6.25, 0.125},
+	"SHAMAN":  {6.25, 0.125},
+	"PALADIN": {6.25, 0.125},
+	"HUNTER":  {6.25, 0.125},
 }
 
 // Supported reports whether the engine models a class yet.

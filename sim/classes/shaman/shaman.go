@@ -5,6 +5,8 @@
 package shaman
 
 import (
+	"math"
+
 	"github.com/kejith/wow-tools-forever/sim/catalog"
 	"github.com/kejith/wow-tools-forever/sim/engine"
 )
@@ -343,8 +345,23 @@ func manaTide(cat *catalog.Catalog, known map[int]bool, level int) *engine.Actio
 	if sp == nil {
 		return nil
 	}
-	// Mana Tide Totem restores 24% of max mana over 12 s on a 5 min cooldown.
-	return &engine.Action{Kind: "mana", Spell: sp, ManaPctMax: 0.24}
+	// Forever's Mana Tide Totem is a fixed amount, not the 24% of the maximum
+	// mana of later versions: the totem (13 s, "${$d-1}" = 12 s in its text)
+	// casts a group aura on the spell one above it (16190 -> 16191 ... 1325256
+	// -> 1325257) that restores base points mana every 3 s (88/133/197/290 per
+	// tick by rank, 4 ticks = 352/532/788/1160), on a 5 min cooldown. The
+	// shaman is one of the group members.
+	for _, eff := range cat.RawEffects[sp.ID+1] {
+		if eff.BP <= 0 || eff.PeriodMs <= 0 {
+			continue
+		}
+		ticks := math.Floor((float64(sp.DurationMs) - 1000) / float64(eff.PeriodMs))
+		if ticks < 1 {
+			ticks = 1
+		}
+		return &engine.Action{Kind: "mana", Spell: sp, ManaFlat: ticks * eff.BP}
+	}
+	return nil
 }
 
 // AreaSpells returns known Shaman AoE spells (Chain Lightning, Magma Totem).

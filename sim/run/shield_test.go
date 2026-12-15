@@ -89,9 +89,9 @@ func TestShieldInTheRotation(t *testing.T) {
 // health, which comes off the healing. Only the mana that is missing is
 // converted (TestPriestHealerGolden has the rotation):
 //
-//	rotation 12.7442 mana/s, budget 300/60 + 3.1 = 8.1 -> 4.6442 missing
+//	rotation 12.7442 mana/s, budget 300/60 + 3.0625 = 8.0625 -> 4.6817 missing
 //	a cast gives 360 mana and takes 1.5 s from the heal (12 mana/s):
-//	4.6442 / (360 + 18) = 0.012286 casts per second
+//	4.6817 / (360 + 18) = 0.012385 casts per second
 func TestDarkSacrificeWhenManaRunsShort(t *testing.T) {
 	in := shieldInput()
 	in.Character.Stats.ManaMax = 300
@@ -114,9 +114,9 @@ func TestDarkSacrificeWhenManaRunsShort(t *testing.T) {
 	if sac == nil || sac.Kind != "mana" || sac.Rank != 1 {
 		t.Fatalf("no Dark Sacrifice row: %+v", out.Baseline.Breakdown)
 	}
-	almost(t, "casts per minute", sac.PerMin, 0.012286*60, 1e-4)
-	almost(t, "mana per second", sac.ManaGain, 0.012286*360, 1e-3)
-	almost(t, "health per second", sac.HealthCost, 0.012286*200, 1e-3)
+	almost(t, "casts per minute", sac.PerMin, 0.012385*60, 1e-4)
+	almost(t, "mana per second", sac.ManaGain, 0.012385*360, 1e-3)
+	almost(t, "health per second", sac.HealthCost, 0.012385*200, 1e-3)
 	if e := spellEntry(t, out.Coverage, 1277324); e.Status != talents.StatusUsed || e.Reason != "regen" {
 		t.Errorf("dark sacrifice: %+v", e)
 	}

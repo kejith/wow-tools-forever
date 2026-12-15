@@ -217,10 +217,10 @@ func TestHealSituations(t *testing.T) {
 		last = *s.OOMSec
 	}
 
-	// Everything there is: Renew and Flash Heal, 44 mana/s against 3.1.
+	// Everything there is: Renew and Flash Heal, 44 mana/s against 3.0625.
 	burst := situation(t, out, "burst")
 	almost(t, "burst", burst.Value, 88.15667, 1e-3)
-	almost(t, "burst oom", *burst.OOMSec, 2000/(44-3.1), 1e-3)
+	almost(t, "burst oom", *burst.OOMSec, 2000/(44-3.0625), 1e-3)
 	if f := step(burst, "heal", 2061); f == nil || math.Abs(f.PerCast-129.15) > 1e-9 || f.Rank != 1 {
 		t.Errorf("burst: %+v", burst.Steps)
 	}
