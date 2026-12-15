@@ -15,22 +15,22 @@ func demandState() *State {
 }
 
 func slowHeal() HealSource {
-	return HealSource{Action: Action{Kind: "heal", Spell: &Spell{ID: 1, BaseID: 1, Name: "Slow", School: Holy, IsHeal: true,
+	return HealSource{OverhealPct: -1, Action: Action{Kind: "heal", Spell: &Spell{ID: 1, BaseID: 1, Name: "Slow", School: Holy, IsHeal: true,
 		CastMs: 2000, Cost: Cost{Mana: 20}, Direct: &Effect{BP: 100}}}}
 }
 
 func fastHeal() HealSource {
-	return HealSource{Action: Action{Kind: "heal", Spell: &Spell{ID: 2, BaseID: 2, Name: "Fast", School: Holy, IsHeal: true,
+	return HealSource{OverhealPct: -1, Action: Action{Kind: "heal", Spell: &Spell{ID: 2, BaseID: 2, Name: "Fast", School: Holy, IsHeal: true,
 		CastMs: 1500, Cost: Cost{Mana: 90}, Direct: &Effect{BP: 150}}}}
 }
 
 func renewOn(targets int) HealSource {
-	return HealSource{Targets: targets, Action: Action{Kind: "hot", Spell: &Spell{ID: 3, BaseID: 3, Name: "Renew", School: Holy,
+	return HealSource{OverhealPct: -1, Targets: targets, Action: Action{Kind: "hot", Spell: &Spell{ID: 3, BaseID: 3, Name: "Renew", School: Holy,
 		IsHeal: true, DurationMs: 15000, Cost: Cost{Mana: 30}, Periodic: &Effect{BP: 18, PeriodMs: 3000}}}}
 }
 
 func shieldOn(targets int) HealSource {
-	return HealSource{Targets: targets, Action: Action{Kind: "cooldown", Spell: shieldSpell(), CycleSec: 15}}
+	return HealSource{OverhealPct: -1, Targets: targets, Action: Action{Kind: "cooldown", Spell: shieldSpell(), CycleSec: 15}}
 }
 
 func lineOf(p DemandPlan, id int) DemandLine {
@@ -133,7 +133,7 @@ func TestPlanDemandUpkeep(t *testing.T) {
 func TestPlanDemandRanksShareTargets(t *testing.T) {
 	st := demandState()
 	fight := Fight{Seconds: 60}
-	small := HealSource{Targets: 1, Group: 3, Action: Action{Kind: "hot", Spell: &Spell{ID: 4, BaseID: 3, Name: "Renew", School: Holy,
+	small := HealSource{OverhealPct: -1, Targets: 1, Group: 3, Action: Action{Kind: "hot", Spell: &Spell{ID: 4, BaseID: 3, Name: "Renew", School: Holy,
 		IsHeal: true, DurationMs: 15000, Cost: Cost{Mana: 6}, Periodic: &Effect{BP: 9, PeriodMs: 3000}}}}
 	big := renewOn(1)
 	big.Group = 3
@@ -178,7 +178,7 @@ func TestPlanDemandRanksShareTargets(t *testing.T) {
 func TestPlanDemandCountsTheFiveSecondRule(t *testing.T) {
 	st := demandState()
 	heal := func(id, castMs int, mana, points float64) HealSource {
-		return HealSource{Action: Action{Kind: "heal", Spell: &Spell{ID: id, BaseID: id, Name: "Heal", School: Holy, IsHeal: true,
+		return HealSource{OverhealPct: -1, Action: Action{Kind: "heal", Spell: &Spell{ID: id, BaseID: id, Name: "Heal", School: Holy, IsHeal: true,
 			CastMs: castMs, Cost: Cost{Mana: mana}, Direct: &Effect{BP: points}}}}
 	}
 	p := PlanDemand(st, Fight{Seconds: 60}, []HealSource{heal(1, 1500, 10, 50), heal(2, 2500, 46, 200)}, 10, nil)

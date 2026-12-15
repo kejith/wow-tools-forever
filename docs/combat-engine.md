@@ -12,7 +12,7 @@ The combat engine (`github.com/kejith/wow-tools-forever/sim`) is a data-driven p
   - **Discrete cast-by-cast & Monte-Carlo player** (`play.go`, `mc.go`, `procs.go`): plays rotations event-by-event with deterministic expectation (`Play`) or parallel Monte-Carlo trials (`RunMC`, using per-worker `playScratch` state).
   - **Melee/ranged auto-attacks & pets** (`attack.go`, `pet.go`): shared white-hit table (`autoAttackDPS`) for melee/ranged DPS and Warlock/Hunter pet models.
   - **Healing demand planner** (`demand.go`): LP-based spell mix across demand tiers (light, steady, heavy, burst, group) accounting for the 5-second rule and outgrown heal rank bonus loss.
-  - **Tank survivability & threat** (`tank.go`): EHP, armor DR, avoidance, block, crit/crush tables, incoming DTPS, and TPS (matched by spell `BaseID` with English name fallback so localized clients like `deDE` match accurately).
+  - **Tank survivability & threat** (`tank.go`, rules in "Tank and Heal Rules"): EHP, armor DR, avoidance, block, crit/crush tables, incoming DTPS, and TPS (matched by spell `BaseID` with English name fallback so localized clients like `deDE` match accurately).
 - **`sim/classes/<class>`:** Class-specific spell definitions, area spell preparation, and candidate rotation generators for all 9 Classic/Forever classes (`druid`, `hunter`, `mage`, `paladin`, `priest`, `rogue`, `shaman`, `warlock`, `warrior`).
 - **`sim/run`:** Unified entry point (`run.Run`, `run.Input`, `run.Output`) dispatching via `classRegistry` (`sim/run/registry.go`), computing baseline metrics, batch item/stat deltas, rotation situations (`situations.go`), heal tables (`healtable.go`), damage tables (`damagetable.go`), and coverage/tooltip checks.
 - **`sim/tools/enginebundle`:** Bridges SavedVariables snapshots (`WoWToolsForever.lua`) to `run.Input`, resolving spec, gear deltas, enchants, set bonuses, buffs, raid/world buff presets, and spellbook tooltip verification.
@@ -63,6 +63,39 @@ Every DPS spec was compared with a published Monte-Carlo simulator and its numbe
 - **Druid**: Moonkin Form's +10% Arcane and Nature damage; Nature's Grace is +10% casting speed for 3 s; the cat's claw damage per level.
 
 Known gaps (reported as "not modeled" by the coverage, or assumptions marked `unverified` in `overrides.json`): Overpower, Deep Wounds, Recklessness and Reckless Swings (warrior); pet talents, Bestial Wrath and Summon Hawk (hunter); Unsealed Wrath and Sanctified Judgement (paladin); Missile Barrage, Pyroblast with Heating Up, Combustion, Arcane Wrath's mana share and weaving Arcane Blast with Arcane Missiles (mage); the Destruction and Demonology kits beyond Shadow Bolt and Immolate (warlock); Shifting Power, Rend and Tear and Eclipse's cast time (druid); Mutilate, Ambush and Adrenaline Rush's energy (rogue); Windfury Totem (shaman). The level-based partial resist and crit suppression against higher-level targets that other simulators assume are not applied: nothing in the client confirms them for Forever.
+
+## Tank and Heal Rules (engine 0.13)
+
+The tank metrics (`engine/tank.go`) and the healing demand plan (`engine/demand.go`) follow these rules. Everything marked *unverified* is an assumption: it has not been checked against a Forever combat log.
+
+**Defense.** The addon exports `defense` from `UnitDefenseSkill` (base plus modifier; the old `UnitDefense` does not exist in Forever). When a snapshot has none (0), the engine takes 5 per level (`State.DefenseSkill`), and a defense delta of gear goes on top of that, not on top of zero. Each point of defense above the level's maximum also adds 0.04% dodge, parry and block (`ApplyDelta`): the character sheet counts them in, a delta does not.
+
+**Attack table** (client `PaperDollFrameStats.lua`, checked for miss, crit and crush):
+
+| Outcome | Rule |
+| --- | --- |
+| Miss | `5% - 0.04% * (boss skill - defense)`, clamped to 0..100 |
+| Crit | `5% + 0.04% * (boss skill - defense)`, clamped to 0..100 (0% at 440 defense against a +3 boss) |
+| Crushing blow | from a skill difference of 15 (a +3 boss): `2 * diff - 15`, with the defense counted only up to the level's maximum, so defense above it does not lower it; 0 for bosses below +3. The single roll squeezes it out: it only gets what miss, dodge, parry, block and crit leave of the 100% |
+| Dodge, parry, block | the sheet's value (it includes defense above the maximum) minus 0.04% per point the boss's skill is above the level's maximum (0.6% against +3). Parry and block count only for a character who has them |
+
+The old TBC-style rule (crush off at 102.4% table coverage) is gone: the client has no such threshold.
+
+**Effective health (`EHP`).** `health * raw swing / expected swing`: how much raw boss damage the tank lasts, with armor, the table (avoidance, block value, crit, crush) and the unmitigated magic share of a hybrid boss in it. Dodge, parry, block and defense gear therefore raise it. It is capped at 100 times the health pool. `ArmorEHP` keeps the old armor-only number (`health / (1 - armor DR)`). The boss swing sizes (`standard`, `heavy`, `fast`, `magic`) are generic profiles, not measured bosses.
+
+**Threat** (`sim/data/threat.json`, from the client's aura 10 `MOD_THREAT`): Defensive Stance +80% (spell 7376), Bear Form +115% (21178), Righteous Fury +80% on everything and +90% more on Holy attacks (25780; the two are multiplied: *unverified*). Defiance (12792, 7/13/20% by rank from the trait tables, a shield needed) comes through `Mods.ThreatPct` and multiplies the stance, as the client's tooltip of Defensive Stance does. Feral Instinct has no threat effect in Forever (Swipe damage and prowl stealth only) and Improved Righteous Fury lowers damage taken, so neither adds threat. Sunder Armor's flat threat is DB2's spell effect 63 (206 at rank 5). Still *unverified*: the flat threat of Heroic Strike, Revenge, Shield Slam and Cleave and the 1.75 multiplier of Maul and Swipe (the client tables have no threat effect for them; Classic values), the 20% extra threat of Holy Shield (tooltip), and every combined number against a combat log.
+
+**Holy Shield** counts as +30% block (spell 20925, aura 51) at an assumed 85% uptime, and only for a protection paladin who has the talent (`Mods.TalentRanks`) and a shield.
+
+**Overhealing.** Healing in a demand plan is healing that lands: single-target heals lose `DefaultOverhealDirect` (10%), the ticks of a HoT `DefaultOverhealHoT` (20%), shields nothing. `HealSource.OverhealPct` overrides both for any source (negative = none; group heals set their own, 10 to 15%). The percentages are assumptions. The plain `hps` metric of the closed-form solver (`cycle.go`, used to rate gear) is still raw healing, so gear ranking is unchanged; only the demand-based guides (`healing`, `rotations`) show effective numbers.
+
+**Not modeled:** Holy Shield's own damage threat, tank-specific avoidance from talents beyond the sheet, block value from strength changes in a delta, and rating conversion of defense, dodge, parry and block rating on items: the item stats are added as skill points and percent without a rating divisor (*unverified*; the client text says "defense rating").
+
+## Open Questions
+
+- **Haste and the GCD / channel length.** Whether haste shortens the global cooldown and channeled spells in Forever is *unverified*. The snapshots of three characters (a warlock, a priest and a shaman) all show 15% spell haste, and Wrack is 75% of the warlock rotation, so the answer moves that spec's numbers by a large amount. The engine does not change its haste or GCD handling until this is settled. A combat log settles it: cast Shadow Bolt and a channel (Drain Life) on a target dummy with and without a known haste value and compare `SPELL_CAST_START` to `SPELL_CAST_SUCCESS` times (cast time) and the time between two instant casts (GCD) with the sheet's haste from `UnitSpellHaste`; the channel length is the time from `SPELL_CAST_SUCCESS` to the last `SPELL_PERIODIC_DAMAGE` tick.
+- **Dodge, parry and block and the defense double count.** The tank table assumes the exported `GetDodgeChance`, `GetParryChance` and `GetBlockChance` already include the defense above the level's maximum, as the client's defense tooltip says. If they do not, the avoidance of a tank with defense gear is understated.
+- **Defense and avoidance rating.** Whether item "defense rating", "dodge rating" and so on are ratings with a divisor in Forever (like hit and crit), or skill points and percent.
 
 ## Testing & Verification
 

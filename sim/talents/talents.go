@@ -69,6 +69,9 @@ const (
 	auraModBonusArmor       = 674
 )
 
+// allSchoolsMask is the school mask of an aura that works on every school.
+const allSchoolsMask = 127
+
 // What the model does with a talent or a spell.
 const (
 	StatusUsed      = "used"      // changes the number
@@ -177,6 +180,12 @@ func Decode(cat *catalog.Catalog, ranks map[int]int) (engine.Mods, []Info, error
 		}
 	}
 	sort.Ints(ids)
+	if len(ids) > 0 {
+		mods.TalentRanks = make(map[int]int, len(ids))
+		for _, id := range ids {
+			mods.TalentRanks[id] = ranks[id]
+		}
+	}
 	var infos []Info
 	for _, id := range ids {
 		rank := ranks[id]
@@ -304,6 +313,9 @@ func decodeAura(mods *engine.Mods, info *Info, a catalog.Aura, v float64) {
 			info.set(StatusUnmodeled, "unknown")
 		}
 	case auraModThreat, auraModResistance, auraModDamagePctTaken, auraModMoveSpeed, auraModSpellPen:
+		if a.Aura == auraModThreat && a.Misc0&allSchoolsMask == allSchoolsMask {
+			mods.ThreatPct += v // Defiance: the tank metrics apply it
+		}
 		info.set(StatusNone, "utility")
 	case auraProcTriggerSpell:
 		info.set(StatusUnmodeled, "situational")

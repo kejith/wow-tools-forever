@@ -287,3 +287,28 @@ func TestShieldTalents(t *testing.T) {
 		t.Errorf("infos = %+v", infos)
 	}
 }
+
+// Defiance is aura 10 on every school: the tank metrics take it from Mods.
+// A threat aura on one school (Holy attacks) or none is no talent threat.
+func TestThreatAura(t *testing.T) {
+	var mods engine.Mods
+	var info Info
+	decodeAura(&mods, &info, catalog.Aura{Aura: auraModThreat, Misc0: allSchoolsMask}, 20)
+	if mods.ThreatPct != 20 || info.Status != StatusNone {
+		t.Errorf("all schools: threat %g, info %+v", mods.ThreatPct, info)
+	}
+	decodeAura(&mods, &info, catalog.Aura{Aura: auraModThreat, Misc0: 2}, 90)
+	if mods.ThreatPct != 20 {
+		t.Errorf("Holy only must not count: %g", mods.ThreatPct)
+	}
+}
+
+func TestDecodeKeepsTheTalentRanks(t *testing.T) {
+	mods, _ := decode(t, map[int]int{7778: 2, 7779: 0})
+	if mods.TalentRanks[7778] != 2 {
+		t.Errorf("ranks = %v", mods.TalentRanks)
+	}
+	if _, ok := mods.TalentRanks[7779]; ok {
+		t.Errorf("a talent without points is not taken: %v", mods.TalentRanks)
+	}
+}

@@ -1,17 +1,21 @@
 {
-  "comment": "Baseline Classic/Forever threat multipliers and flat ability threat bonuses (server-side; marked unverified until measured from Forever combat logs).",
+  "comment": "Threat multipliers of the tank stances and forms and flat ability threat bonuses. Stance values are the client's aura 10 (MOD_THREAT) in the DB2 spell tables; flat values are marked unverified when the client has no threat effect (spell effect 63) for the ability. Nothing here is measured from Forever combat logs yet. Talents (Defiance) are not listed: they come from the trait tables through Mods.ThreatPct.",
   "stanceMultipliers": {
-    "WARRIOR": { "multiplier": 1.30, "talentBonus": 0.15, "source": "Classic Defensive Stance 1.30x + Defiance up to +15%", "unverified": true },
-    "DRUID":   { "multiplier": 1.30, "talentBonus": 0.15, "source": "Classic Bear Form 1.30x + Feral Instinct up to +15%", "unverified": true },
-    "PALADIN": { "multiplier": 1.60, "talentBonus": 0.30, "source": "Classic Righteous Fury 1.60x Holy + Imp. RF up to 1.90x", "unverified": true }
+    "WARRIOR": { "multiplier": 1.80, "source": "Defensive Stance Passive (spell 7376): aura 10, +80% all schools; the tooltip multiplies Defiance (spell 12792, 7/13/20% by rank, a shield needed) on top", "unverified": true },
+    "DRUID":   { "multiplier": 2.15, "source": "Bear Form (Passive2) (spell 21178): aura 10, +115% all schools; Feral Instinct has no threat effect in Forever (it raises Swipe damage and prowl stealth)", "unverified": true },
+    "PALADIN": { "multiplier": 1.80, "holyMultiplier": 1.90, "source": "Righteous Fury (spell 25780): aura 10, +80% all schools and +90% more on Holy attacks (the tooltip says 'additional'; multiplying them is assumed); Improved Righteous Fury lowers damage taken and adds no threat", "unverified": true }
   },
   "entries": [
-    { "baseId": 78,    "name": "Heroic Strike",   "flat": 145, "mult": 1.0,  "source": "Classic rank 8 flat bonus threat", "unverified": true },
-    { "baseId": 7386,  "name": "Sunder Armor",    "flat": 260, "mult": 1.0,  "source": "Classic rank 5 flat threat", "unverified": true },
-    { "baseId": 6572,  "name": "Revenge",         "flat": 315, "mult": 1.0,  "source": "Classic rank 5 flat threat", "unverified": true },
-    { "baseId": 23922, "name": "Shield Slam",     "flat": 250, "mult": 1.0,  "source": "Classic rank 4 flat threat", "unverified": true },
-    { "baseId": 845,   "name": "Cleave",          "flat": 100, "mult": 1.0,  "source": "Classic rank 5 flat threat split", "unverified": true },
-    { "baseId": 6807,  "name": "Maul",            "flat": 0,   "mult": 1.75, "source": "Classic Bear Form Maul multiplier", "unverified": true },
-    { "baseId": 779,   "name": "Swipe",           "flat": 0,   "mult": 1.75, "source": "Classic Bear Form Swipe multiplier", "unverified": true }
+    { "baseId": 78,    "name": "Heroic Strike",   "flat": 145, "mult": 1.0,  "source": "Classic rank 8 flat bonus threat (no threat effect in the client tables)", "unverified": true },
+    { "baseId": 7386,  "name": "Sunder Armor",    "flat": 206, "mult": 1.0,  "source": "Spell 11597 (rank 5), SpellEffect 63 (threat) base 206" },
+    { "baseId": 6572,  "name": "Revenge",         "flat": 315, "mult": 1.0,  "source": "Classic rank 5 flat threat (no threat effect in the client tables)", "unverified": true },
+    { "baseId": 23922, "name": "Shield Slam",     "flat": 250, "mult": 1.0,  "source": "Classic rank 4 flat threat (no threat effect in the client tables)", "unverified": true },
+    { "baseId": 845,   "name": "Cleave",          "flat": 100, "mult": 1.0,  "source": "Classic rank 5 flat threat split (no threat effect in the client tables)", "unverified": true },
+    { "baseId": 6807,  "name": "Maul",            "flat": 0,   "mult": 1.75, "source": "Classic Bear Form Maul multiplier (no threat effect in the client tables)", "unverified": true },
+    { "baseId": 779,   "name": "Swipe",           "flat": 0,   "mult": 1.75, "source": "Classic Bear Form Swipe multiplier (no threat effect in the client tables)", "unverified": true },
+    { "baseId": 20925, "name": "Holy Shield",     "flat": 0,   "mult": 1.2,  "school": "holy", "source": "Holy Shield tooltip (spell 20925): 'Damage caused by Holy Shield causes 20% additional threat'" },
+    { "baseId": 26573, "name": "Consecration",    "flat": 0,   "mult": 1.0,  "school": "holy", "source": "Holy attack: gets Righteous Fury's Holy bonus" },
+    { "baseId": 679,   "name": "Holy Strike",     "flat": 0,   "mult": 1.0,  "school": "holy", "source": "Holy attack: gets Righteous Fury's Holy bonus" },
+    { "baseId": 20271, "name": "Judgement",       "flat": 0,   "mult": 1.0,  "school": "holy", "source": "Holy attack: gets Righteous Fury's Holy bonus" }
   ]
 }

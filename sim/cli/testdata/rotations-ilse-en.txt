@@ -4,33 +4,32 @@ Ilse, level 28 Priester | combat engine 0.13.0
 How to heal a given amount per second for the least mana. The levels are shares of the most you can heal.
 With consumables: Manatrank, Triagetee, Geringes Klerikerelixier, Schwaches Manaöl, Rolle der Intelligenz II, Elixier der geringen Intelligenz, Geringes Magierblutelixier, Elixier der geringen Willenskraft, Rolle der Willenskraft II (+51.8 HPS).
 
-Light damage: 50.9 HPS  (One target needs 51 healing per second: 25% of the most you can heal.)
-  The mana lasts: 10.4 mana per second against 24.0 regenerated. You cast 38% of the time. 11% of the time is outside the five-second rule and regenerates in full.
-  1. Erneuerung (Rang 1): keep it on the target  [4.0/min, 10% of the time, 14.9 HPS]
-  2. Geringes Heilen (Rang 3): the default heal, with pauses in between  [6.7/min, 28% of the time, 36.0 HPS]
+Light damage: 45.8 HPS  (One target needs 46 healing per second: 25% of the most you can heal.)
+  The mana lasts: 11.9 mana per second against 25.1 regenerated. You cast 40% of the time. 21% of the time is outside the five-second rule and regenerates in full.
+  1. Geringes Heilen (Rang 3): the default heal, with pauses in between  [9.5/min, 40% of the time, 45.8 HPS]
 
-Tank healing: 101.7 HPS  (One target needs 102 healing per second: 50% of the most you can heal.)
-  The mana lasts: 22.3 mana per second against 22.8 regenerated. You cast 78% of the time.
-  1. Erneuerung (Rang 1): keep it on the target  [4.0/min, 10% of the time, 14.9 HPS]
-  2. Geringes Heilen (Rang 3): the default heal, with pauses in between  [16.3/min, 68% of the time, 86.8 HPS]
+Tank healing: 91.6 HPS  (One target needs 92 healing per second: 50% of the most you can heal.)
+  The mana lasts: 22.7 mana per second against 22.8 regenerated. You cast 79% of the time.
+  1. Erneuerung (Rang 1): keep it on the target  [4.0/min, 10% of the time, 11.9 HPS]
+  2. Geringes Heilen (Rang 3): the default heal, with pauses in between  [16.6/min, 69% of the time, 79.7 HPS]
 
-Heavy damage: 152.6 HPS  (One target needs 153 healing per second: 75% of the most you can heal.)
-  The mana lasts 2:14 min: 41.8 mana per second against 22.8 regenerated.
-  1. Erneuerung (Rang 1): keep it on the target  [4.0/min, 10% of the time, 14.9 HPS]
-  2. Geringes Heilen (Rang 3): the default heal  [13.6/min, 57% of the time, 72.5 HPS]
-  3. Heilen (Rang 2): in between, when the default heal is too slow  [6.7/min, 33% of the time, 65.2 HPS]
+Heavy damage: 137.4 HPS  (One target needs 137 healing per second: 75% of the most you can heal.)
+  The mana lasts 2:07 min: 42.8 mana per second against 22.8 regenerated.
+  1. Erneuerung (Rang 1): keep it on the target  [4.0/min, 10% of the time, 11.9 HPS]
+  2. Geringes Heilen (Rang 3): the default heal  [13.0/min, 54% of the time, 62.4 HPS]
+  3. Heilen (Rang 2): in between, when the default heal is too slow  [7.2/min, 36% of the time, 63.1 HPS]
   4. Dunkles Opfer (Rang 1): 1x before the mana is gone: 565 mana for 440 health, which you heal back  [0.5/min, 0% of the time]
 
-Everything you have: 203.5 HPS  (The most you can heal on one target: 203 healing per second, whatever it costs.)
-  The mana lasts 42 s: 82.0 mana per second against 22.8 regenerated.
-  1. Erneuerung (Rang 3): keep it on the target  [4.0/min, 10% of the time, 22.3 HPS]
-  2. Blitzheilung (Rang 1): the default heal  [36.0/min, 90% of the time, 181.1 HPS]
-  3. Dunkles Opfer (Rang 1): 1x before the mana is gone: 565 mana for 440 health, which you heal back  [1.4/min, 0% of the time]
+Everything you have: 183.1 HPS  (The most you can heal on one target: 183 healing per second, whatever it costs.)
+  The mana lasts 40 s: 84.9 mana per second against 22.8 regenerated.
+  1. Machtwort: Schild (Rang 4): keep it on the target  [4.0/min, 10% of the time, 20.1 HPS]
+  2. Blitzheilung (Rang 1): the default heal  [36.0/min, 90% of the time, 163.0 HPS]
+  3. Dunkles Opfer (Rang 1): 1x before the mana is gone: 565 mana for 440 health, which you heal back  [1.5/min, 0% of the time]
 
-Group damage: 106.2 HPS  (5 targets need 106 healing per second together: 50% of the most you can heal there.)
-  The mana lasts: 17.4 mana per second against 22.8 regenerated. You cast 75% of the time.
-  1. Erneuerung (Rang 1): keep it on 5 of the 5 targets  [20.0/min, 50% of the time, 74.5 HPS]
-  2. Geringes Heilen (Rang 3): the default heal, with pauses in between  [5.9/min, 25% of the time, 31.7 HPS]
+Group damage: 95.6 HPS  (5 targets need 96 healing per second together: 50% of the most you can heal there.)
+  The mana lasts: 19.4 mana per second against 22.8 regenerated. You cast 81% of the time.
+  1. Erneuerung (Rang 1): keep it on 5 of the 5 targets  [20.0/min, 50% of the time, 59.6 HPS]
+  2. Geringes Heilen (Rang 3): the default heal, with pauses in between  [7.5/min, 31% of the time, 36.0 HPS]
 
 Heals that reach several targets at once (Prayer of Healing, Holy Nova) are not in the model yet; the group level uses heals on one target at a time.
 

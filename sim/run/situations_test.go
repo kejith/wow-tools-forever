@@ -161,9 +161,12 @@ func TestSituationSkipsWhatDoesNotPay(t *testing.T) {
 // and all of the most the priest can heal on one target, and half of the
 // most on five. The fixture priest (100 healing, 5 % crit):
 //
-//	Renew       200 per 30 mana, 13.33 hps on a target for a tenth of the time
-//	Flash Heal  143.5 per 1.5 s -> 95.67 hps while casting, the fastest
-//	most on one target: 13.33 + 0.9 * 95.67 = 99.43 hps
+// Healing that lands is counted: 20 % of a HoT and 10 % of a direct heal are
+// overhealing (engine.DefaultOverhealHoT, DefaultOverhealDirect).
+//
+//	Renew       200 less 20 % = 160 per 30 mana, 10.67 hps on a target for a tenth of the time
+//	Flash Heal  143.5 less 10 % = 129.15 per 1.5 s -> 86.1 hps while casting, the fastest
+//	most on one target: 10.67 + 0.9 * 86.1 = 88.16 hps
 func TestHealSituations(t *testing.T) {
 	in := priestInput()
 	in.Situations = true
@@ -194,11 +197,11 @@ func TestHealSituations(t *testing.T) {
 	// Light damage: Renew and now and then the heal with the most healing
 	// per mana; two fifths of the time regenerate in full, the mana lasts.
 	light := situation(t, out, "light")
-	almost(t, "light", light.Value, 99.4333/4, 1e-3)
+	almost(t, "light", light.Value, 88.15667/4, 1e-3)
 	if light.OOMSec != nil || len(light.Steps) != 2 || light.Steps[0].Kind != "hot" || light.Steps[1].SpellID != 2054 {
 		t.Errorf("light: %+v", light.Steps)
 	}
-	almost(t, "light free", light.Demand.FreePct, 39.895, 0.01)
+	almost(t, "light free", light.Demand.FreePct, 37.3145, 0.01)
 	if light.Demand.RegenPS <= light.Demand.ManaPS {
 		t.Errorf("light balance: %+v", light.Demand)
 	}
@@ -216,22 +219,22 @@ func TestHealSituations(t *testing.T) {
 
 	// Everything there is: Renew and Flash Heal, 44 mana/s against 3.1.
 	burst := situation(t, out, "burst")
-	almost(t, "burst", burst.Value, 99.4333, 1e-3)
+	almost(t, "burst", burst.Value, 88.15667, 1e-3)
 	almost(t, "burst oom", *burst.OOMSec, 2000/(44-3.1), 1e-3)
-	if f := step(burst, "heal", 2061); f == nil || f.PerCast != 143.5 || f.Rank != 1 {
+	if f := step(burst, "heal", 2061); f == nil || math.Abs(f.PerCast-129.15) > 1e-9 || f.Rank != 1 {
 		t.Errorf("burst: %+v", burst.Steps)
 	}
 	almost(t, "flash casts", step(burst, "heal", 2061).PerMin, 36, 1e-6)
 
-	// Five targets: Renew on all of them is the most there (114.5 hps with
+	// Five targets: Renew on all of them is the most there (96.4 hps with
 	// Flash Heal for the other half of the time); half of that is Renew alone.
 	group := situation(t, out, "group")
 	if group.Demand.Targets != 5 || len(group.Steps) != 1 || group.Steps[0].Kind != "hot" {
 		t.Errorf("group: %+v", group)
 	}
-	almost(t, "group max", group.Demand.MaxValue, 5*13.3333+0.5*95.6667, 1e-3)
-	almost(t, "group renews", group.Steps[0].PerMin, 17.175, 1e-3)
-	almost(t, "group targets", group.Steps[0].Targets, 17.175/4, 1e-3)
+	almost(t, "group max", group.Demand.MaxValue, 5*10.66667+0.5*86.1, 1e-3)
+	almost(t, "group renews", group.Steps[0].PerMin, 18.071875, 1e-3)
+	almost(t, "group targets", group.Steps[0].Targets, 18.071875/4, 1e-3)
 
 	// The same priest asked for damage gets the fights instead.
 	in.Metric = "dps"

@@ -221,6 +221,14 @@ type Mods struct {
 	// BaseDamagePct is percent more damage of single spells, by first rank
 	// (a rule that names a spell: Improved Mind Flay).
 	BaseDamagePct map[int]float64
+	// ThreatPct is percent more of all threat generated (aura 10 with every
+	// school) that talents give: Defiance. The class's stance or form
+	// multiplier (threat.json) comes first, this one on top of it.
+	ThreatPct float64
+	// TalentRanks is the points in every talent the character has (talent
+	// spell id -> rank), for rules that only need to know a talent is taken
+	// (Holy Shield's block). Shared by clones: never written after Decode.
+	TalentRanks map[int]int
 	// Maelstrom is the shaman's Maelstrom Weapon, nil without the talent.
 	Maelstrom       *MaelstromWeapon
 	DotCritSchools  uint32  // school mask whose DoTs may crit (e.g. Pandemic)

@@ -21,9 +21,9 @@ import (
 func runSim(args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
 		fmt.Print(`Usage:
-  wowdev sim audit    --char <Name> [--wow DIR] [--spec S] [--metric M] [--json]
-  wowdev sim explain  --char <Name> [--item ID] [--vs ID] [--wow DIR] [--spec S] [--metric M] [--json]
-  wowdev sim snapshot --char <Name> [--wow DIR] [--spec S] [--metric M] [--out FILE]
+  wowdev sim audit    --char <Name> [--wow DIR] [--spec S] [--metric M] [--pet P] [--json]
+  wowdev sim explain  --char <Name> [--item ID] [--vs ID] [--wow DIR] [--spec S] [--metric M] [--pet P] [--json]
+  wowdev sim snapshot --char <Name> [--wow DIR] [--spec S] [--metric M] [--pet P] [--out FILE]
   wowdev sim diff     <base.json> <head.json>
 `)
 		return nil
@@ -57,7 +57,7 @@ type loadedSim struct {
 	Eng       *enginebundle.Engine
 }
 
-func loadSimForChar(wowDir, charName, specOverride, metricOverride string) (*loadedSim, error) {
+func loadSimForChar(wowDir, charName, specOverride, metricOverride, pet string) (*loadedSim, error) {
 	files := game.FindChars(wowDir, charName)
 	if len(files) == 0 {
 		return nil, fmt.Errorf("no WoWToolsForever.lua found for %q under %s", charName, wowDir)
@@ -93,6 +93,13 @@ func loadSimForChar(wowDir, charName, specOverride, metricOverride string) (*loa
 		metric = run.DefaultMetric(ch.Str("classFile"), spec)
 	}
 	fight := engine.Fight{Seconds: 60, Targets: 1, KillsPerMinute: -1}
+	switch pet {
+	case "", "none":
+	case "imp", "succubus", "felhunter", "sacrifice": // sacrifice = Demonic Sacrifice
+		fight.PetKind = pet
+	default:
+		return nil, fmt.Errorf("unknown pet %q (imp, succubus, felhunter, sacrifice, none)", pet)
+	}
 	eng, err := enginebundle.Start(c, totals.Gear(), fight, metric, engine.LifeTap{}, enginebundle.Options{
 		Spec: specOverride,
 	})
@@ -184,11 +191,12 @@ func simAudit(args []string) error {
 	charName := fs.String("char", "", "Character name")
 	spec := fs.String("spec", "", "Optional spec override")
 	metric := fs.String("metric", "", "Optional metric override (dps, hps, ttoom)")
+	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice (Demonic Sacrifice), none")
 	asJSON := fs.Bool("json", false, "Emit JSON output")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	ls, err := loadSimForChar(*wowDir, *charName, *spec, *metric)
+	ls, err := loadSimForChar(*wowDir, *charName, *spec, *metric, *pet)
 	if err != nil {
 		return err
 	}
@@ -294,11 +302,12 @@ func simExplain(args []string) error {
 	vsID := fs.Int64("vs", 0, "Optional second Item ID to compare head-to-head")
 	spec := fs.String("spec", "", "Optional spec override")
 	metric := fs.String("metric", "", "Optional metric override")
+	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice (Demonic Sacrifice), none")
 	asJSON := fs.Bool("json", false, "Emit JSON output")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	ls, err := loadSimForChar(*wowDir, *charName, *spec, *metric)
+	ls, err := loadSimForChar(*wowDir, *charName, *spec, *metric, *pet)
 	if err != nil {
 		return err
 	}
@@ -474,11 +483,12 @@ func simSnapshot(args []string) error {
 	charName := fs.String("char", "", "Character name")
 	spec := fs.String("spec", "", "Optional spec override")
 	metric := fs.String("metric", "", "Optional metric override")
+	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice (Demonic Sacrifice), none")
 	outFile := fs.String("out", "", "Write snapshot JSON to file instead of stdout")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	ls, err := loadSimForChar(*wowDir, *charName, *spec, *metric)
+	ls, err := loadSimForChar(*wowDir, *charName, *spec, *metric, *pet)
 	if err != nil {
 		return err
 	}

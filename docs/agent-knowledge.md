@@ -44,7 +44,7 @@ All fan sites may contain beta-era assumptions (e.g. differing on DoT crits, sna
 1. **Prefer `wowdev` over ad-hoc Python one-liners:**
    - DB2 lookups: `wowdev db2 spell|talent|item|set <query>`
    - SavedVariables inspection: `wowdev sv <file> [--key ...] [--summary]`
-   - Engine debugging: `wowdev sim explain --char <C> --item <A> [--vs <B>]`, `wowdev sim audit --char <C>`, `wowdev sim diff <base.json> <head.json>`
+   - Engine debugging: `wowdev sim explain --char <C> --item <A> [--vs <B>]`, `wowdev sim audit --char <C> [--pet imp|succubus|felhunter|sacrifice]`, `wowdev sim diff <base.json> <head.json>`
    - Translations: `wowdev i18n check|missing|add|prune` — **never read full 1,000+ line locale files** (`de.js`, `locale_de.json`, `Locales.lua`) just to add a few keys.
 2. **Prefer `just` targets over chained shell commands:**
    - Fast loop while iterating: `just check-fast` (skips 87s `TestGolden` & `-race`, finishes in a few seconds).

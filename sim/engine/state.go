@@ -272,6 +272,35 @@ func (st *State) KillProcUptime(fight Fight) float64 {
 	return up
 }
 
+// defenseTablePerPoint is the percent of dodge, parry, block and miss (and the
+// fewer crits taken) one point of defense skill is worth: the client's
+// STAT_PER_DEFENSE (PaperDollFrameStats.lua).
+const defenseTablePerPoint = 0.04
+
+// DefenseSkill is the character's defense skill: the sheet's value, or 5 per
+// level when the snapshot has none (the addon had no export of it before it
+// read UnitDefenseSkill).
+func (s *State) DefenseSkill() float64 {
+	if s.Defense > 0 {
+		return s.Defense
+	}
+	return s.maxDefense()
+}
+
+// maxDefense is the defense skill a character of the level has without gear.
+func (s *State) maxDefense() float64 {
+	lvl := s.Level
+	if lvl <= 0 {
+		lvl = 60
+	}
+	return float64(lvl * 5)
+}
+
+// defenseAboveMax is the defense skill beyond the level's maximum.
+func (s *State) defenseAboveMax(def float64) float64 {
+	return math.Max(0, def-s.maxDefense())
+}
+
 // Target is the enemy the rotation runs against.
 type Target struct {
 	LevelDelta     int                 // levels above the character (0..3)
@@ -589,7 +618,21 @@ func (st *State) ApplyDelta(delta map[string]float64) *State {
 		case "armor":
 			s.Armor += v
 		case "defense":
-			s.Defense += v
+			// An unknown sheet value (0) is the 5 per level every character has:
+			// the delta goes on top of that, not on top of zero.
+			from := s.DefenseSkill()
+			s.Defense = from + v
+			// Dodge, parry and block rise by 0.04% per point of defense above
+			// the level's maximum (the character sheet counts them in; the
+			// delta has to add them).
+			gain := s.defenseAboveMax(s.Defense) - s.defenseAboveMax(from)
+			s.Dodge += gain * defenseTablePerPoint
+			if s.Parry > 0 {
+				s.Parry += gain * defenseTablePerPoint
+			}
+			if s.Block > 0 {
+				s.Block += gain * defenseTablePerPoint
+			}
 		case "dodge":
 			s.Dodge += v
 		case "parry":
