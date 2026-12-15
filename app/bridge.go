@@ -313,7 +313,7 @@ func (a *App) runBridge(command string, opts map[string]any) any {
 		}
 		opts = merged
 	}
-	if !a.capture && (command == "consumables" || ((command == "upgrades" || command == "bis" || command == "rotations") && truthy(opts["consumables"]))) {
+	if !a.capture && (command == "consumables" || command == "prep" || ((command == "upgrades" || command == "bis" || command == "rotations") && truthy(opts["consumables"]))) {
 		merged := map[string]any{}
 		for k, v := range opts {
 			merged[k] = v

@@ -923,6 +923,7 @@ tr:hover .exclude-btn, .exclude-btn:focus-visible { color: var(--muted); }
 .nav-spacer { flex: 1; min-height: 12px; }
 .status-line { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 0 0 14px; font-size: 12.5px; }
 .status-entry { display: inline-flex; align-items: center; gap: 6px; }
+.status-entry[data-go] { cursor: pointer; }
 .empty-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 tr.home-row { cursor: pointer; }
 tr.home-row:hover td { background: rgba(255, 209, 0, .06); }
