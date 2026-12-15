@@ -150,6 +150,9 @@ type Payload struct {
 	Names     []string
 	Chars     map[string]*Char
 	Hash      string
+	// Skipped are the folders of exports that could not be read (twice): they are not in the payload, and the
+	// app says so instead of silently showing fewer characters. Not part of the hash.
+	Skipped []string
 }
 
 // value is the payload as ingame.compute returns it, in its key order.
@@ -187,6 +190,9 @@ func (p *Payload) Obj() *pyjson.Obj {
 	}
 	return p.value().Set("chars", chars)
 }
+
+// retryAfter is the pause before an unreadable export is read once more.
+var retryAfter = 1500 * time.Millisecond
 
 // characterData is (first name, data) for one character export; "" when the export cannot be read.
 func characterData(wow, path string, prices *sv.Table, o Options) (name string, data *Char) {
@@ -351,6 +357,15 @@ func ComputeWithOptions(wow, char string, o Options) *Payload {
 	}
 	for _, path := range game.FindChars(wow, char) {
 		name, data := characterData(wow, path, prices, o)
+		if name == "" {
+			// WoW may be writing the file right now; one more try after it had a moment.
+			time.Sleep(retryAfter)
+			name, data = characterData(wow, path, prices, o)
+		}
+		if name == "" {
+			p.Skipped = append(p.Skipped, game.CharKey(path))
+			continue
+		}
 		// The newest export wins when two folders hold the same first name.
 		if _, seen := p.Chars[name]; name != "" && !seen {
 			p.Names = append(p.Names, name)
@@ -885,8 +900,12 @@ func Summary(p *Payload) *pyjson.Obj {
 	if p.ScanDate != "" {
 		scan = p.ScanDate
 	}
-	return pyjson.New("generated", p.Generated, "hash", p.Hash, "scanDate", scan, "locale", p.Locale,
+	out := pyjson.New("generated", p.Generated, "hash", p.Hash, "scanDate", scan, "locale", p.Locale,
 		"chars", chars)
+	if len(p.Skipped) > 0 {
+		out.Set("skipped", p.Skipped)
+	}
+	return out
 }
 
 // Sync is ingame.sync: computes the payload and, with write, sends it to the game. The answer is the summary

@@ -2,6 +2,7 @@
 // selection and the language; core.js holds what the pages share, pages/*.js one page each.
 import { $, api, clearTabs, content, errorBox, esc, hydrateIcons, hydrateNavIcons, isCurrentRender, loadStatus, loading, nextRenderToken, pages, resetTips, restoreView, saveView, showUnit, state, updateLiveState } from './core.js';
 import { mark, setLanguage, t } from './i18n.js';
+import { renderHome } from './pages/home.js';
 import { renderConnection, showMarketSync, showUpdate } from './pages/connection.js';
 import { renderCharacter } from './pages/character.js';
 import { renderWrits } from './pages/writs.js';
@@ -14,7 +15,8 @@ import { renderGoldPerHour } from './pages/goldperhour.js';
 import { renderPriceHistory } from './pages/pricehistory.js';
 
 Object.assign(pages, {
-  connection: { title: mark('Connection'), render: renderConnection, accountWide: true },
+  home: { title: mark('Home'), render: renderHome },
+  connection: { title: mark('Setup'), render: renderConnection, accountWide: true },
   character: { title: mark('Character'), render: renderCharacter },
   writs: { title: mark('Writs and crates'), render: renderWrits },
   upgrades: { title: mark('Upgrades'), render: renderUpgrades },
@@ -160,7 +162,7 @@ api.marketSyncState().then((sync) => {
   state.marketSync ||= sync;
   showMarketSync();
 });
-showPage(pages[state.page] ? state.page : 'connection');
+showPage(pages[state.page] ? state.page : 'home');
 // Game process and snapshot ages change without file writes; refresh the light status every 30 s.
 setInterval(async () => {
   state.game = await api.wowRunning();

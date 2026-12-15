@@ -41,6 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 WORK_ROOT = REPO_ROOT.parent
 
 DEFAULT_APP_PAGES = [
+    "home.png",
     "character.png",
     "upgrades.png",
     "upgrades-bis.png",

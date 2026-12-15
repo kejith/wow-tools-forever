@@ -5,7 +5,7 @@ import { language, locale, mark, t } from './i18n.js';
 export const api = window.wow;
 
 export const state = {
-  page: 'connection',
+  page: 'home',
   char: null,
   status: null,
   addon: null,
@@ -263,6 +263,13 @@ export function shortDay(iso) {
 export const daysOld = (n) => (n === 1 ? t('1 day old') : t('{n} days old', { n }));
 export const quality = (q) => `q${q ?? 1}`;
 export const loading = (text) => `<div class="loading"><div class="spinner"></div>${esc(text)}</div>`;
+// A page without anything to show says what is missing and where to fix it: "page" is the button's target.
+export const emptyState = (message, page, label) => `<div class="notice empty-state"><span>${esc(message)}</span>${
+  page ? ` <button type="button" class="ghost small" data-goto="${esc(page)}">${esc(label)}</button>` : ''}</div>`;
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-goto]');
+  if (go) window.__showPage?.(go.dataset.goto);
+});
 export const errorBox = (msg) => `<div class="notice error">${esc(msg)}</div>`;
 export const selectOption = (value, label, current) => `<option value="${esc(value)}"${String(value) === String(current) ? ' selected' : ''}>${esc(label)}</option>`;
 
@@ -595,6 +602,18 @@ export async function hydrateNavIcons() {
     const fdid = r.icons?.[el.dataset.iconItem];
     if (fdid) el.style.backgroundImage = iconUrl(fdid);
   }
+}
+
+// How old the data is, as a health: snapshot of the character (written on /reload or logout) and the AH scan.
+export function snapshotHealth(updated) {
+  if (!updated) return 'bad';
+  const hours = (Date.now() / 1000 - updated) / 3600;
+  return hours <= 12 ? 'ok' : hours <= 72 ? 'warn' : 'bad';
+}
+export function scanHealth(scanDate) {
+  if (!scanDate) return 'bad';
+  const days = (Date.now() - new Date(scanDate)) / 86400000;
+  return days <= 1.5 ? 'ok' : days <= 4 ? 'warn' : 'bad';
 }
 
 function connectionHealth() {

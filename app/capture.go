@@ -142,7 +142,7 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return nil, err
 	}
-	pages := []string{"connection", "character", "writs", "upgrades", "rotations", "combatlog", "recipes", "consumables", "pricehistory", "goldperhour"}
+	pages := []string{"home", "connection", "character", "writs", "upgrades", "rotations", "combatlog", "recipes", "consumables", "pricehistory", "goldperhour"}
 	exe, _ := os.Executable()
 	report := map[string]any{"language": language(), "version": a.version, "packaged": a.packaged, "bridge": exe}
 	results := map[string]pageReport{}

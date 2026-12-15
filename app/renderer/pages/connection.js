@@ -318,9 +318,10 @@ function listsCard() {
   const [cls, label, hint] = listsState(g);
   const failed = g.result && !g.result.written && !g.result.unchanged && g.addon?.ready ? errorBox(g.result.reason || '') : '';
   const unsent = !g.file || g.file.hash !== g.hash;
+  const skipped = g.skipped?.length ? `<div class="notice small"><span class="badge warn">${esc(t('skipped'))}</span> ${t('The export of {names} could not be read, so it is not in the lists. Type <code>/reload</code> in the game with that character.', { names: esc(g.skipped.join(', ')) })}</div>` : '';
   return `<div ${wide}>${title}
     <h3><span class="badge ${cls}">${esc(label)}</span>${hint ? ` <span class="small muted" style="font-weight:400">${hint}</span>` : ''}</h3>
-    ${failed}
+    ${failed}${skipped}
     <dl class="kv small">
       <dt>${esc(t('Sent'))}</dt><dd>${g.file ? `${when(g.file.generated)} (${esc(ago(g.file.generated))})` : '–'}</dd>
       <dt>${esc(t('AH scan'))}</dt><dd>${esc(g.scanDate || '–')}</dd>

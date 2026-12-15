@@ -930,3 +930,14 @@ tr:hover .exclude-btn, .exclude-btn:focus-visible { color: var(--muted); }
 .shop-action { padding: 4px 10px; font-size: 12px; }
 .shop-status { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
 .shop-item-row { background: rgba(255, 209, 0, .035); }
+
+/* Home: the status line, the ranked actions and the spacer that keeps Setup at the foot of the navigation. */
+.nav-spacer { flex: 1; min-height: 12px; }
+.status-line { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 0 0 14px; font-size: 12.5px; }
+.status-entry { display: inline-flex; align-items: center; gap: 6px; }
+.empty-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+tr.home-row { cursor: pointer; }
+tr.home-row:hover td { background: rgba(255, 209, 0, .06); }
+.tag { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+.setup-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+.setup-note span:nth-child(2) { flex: 1; }
