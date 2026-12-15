@@ -63,6 +63,9 @@ type Options struct {
 	Filter *Filter
 	// PvPClassifier optionally supplies a preloaded PvP classifier (for tests); loaded lazily when Filter excludes "pvp".
 	PvPClassifier *PvPClassifier
+	// AltGear rates only what the character's alts hold (see AltGear in altgear.go): no prices, no AH items, and
+	// Compute answers the alt gear listing instead of the upgrade lists.
+	AltGear bool
 }
 
 // FightBuffsFunc is consumables.fight_buffs for one character: the best set of consumables for a metric ("" =
@@ -123,6 +126,7 @@ type cand struct {
 	extra         []string
 	soon          bool
 	source, owner string
+	bound         bool // alt gear: cannot be sent to another character
 	remove        []int64
 	gain, points  float64
 }

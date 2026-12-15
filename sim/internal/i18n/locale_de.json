@@ -7,7 +7,8 @@
     "The snapshot has no talent tree; /reload in the game with the current WoW Tools Forever addon.": "Der Snapshot enthält keinen Talentbaum; im Spiel mit dem aktuellen WoW-Tools-Forever-Addon /reload eingeben.",
     "The talent tables do not fit this snapshot ({talent}); update the game data.": "Die Talenttabellen passen nicht zu diesem Snapshot ({talent}); die Spieldaten aktualisieren.",
     "The talent tree of this class has no spec {spec}.": "Der Talentbaum dieser Klasse hat keine Spezialisierung {spec}.",
-    "This character has not spent a talent point.": "Dieser Charakter hat noch keinen Talentpunkt ausgegeben."
+    "This character has not spent a talent point.": "Dieser Charakter hat noch keinen Talentpunkt ausgegeben.",
+    "worn by {name}": "getragen von {name}"
   },
   "combatlog.py": {
     "  level {delta:+d}": "  Stufe {delta:+d}",

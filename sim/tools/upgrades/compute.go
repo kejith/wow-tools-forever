@@ -28,6 +28,9 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	if o.Engine == "" {
 		o.Engine = "off"
 	}
+	if o.AltGear && prices == nil {
+		prices = sv.NewTable() // alt gear costs nothing: no scan needed
+	}
 	if prices == nil {
 		p, err := LoadPrices(wow)
 		if err != nil {
@@ -47,7 +50,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 			}
 		}
 	}
-	if !haveLast {
+	if !haveLast && !o.AltGear {
 		return nil, errors.New("max() iterable argument is empty")
 	}
 	files := game.FindChars(wow, char)
@@ -81,7 +84,7 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	for _, id := range itemIDs {
 		itemList = append(itemList, items[id])
 	}
-	if len(items) == 0 {
+	if len(items) == 0 && !o.AltGear {
 		return nil, errors.New(i18n.T("No item export found: type /wtf items in the game, wait for the message, then /reload."))
 	}
 	var levelOut any = o.Level
@@ -323,14 +326,22 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 	}
 
 	// What the account already has costs nothing; the auction house is not asked for the same item again.
-	owned, ownedUnknown := OwnedGear(files[0], c, items)
+	ownedFn := OwnedGear
+	if o.AltGear {
+		ownedFn = AltOwnedGear
+	}
+	owned, ownedUnknown := ownedFn(files[0], c, items)
 	have := map[int64]bool{}
 	for _, ow := range owned {
 		if consider(ow.ID, ow.It, 0, ow.Source, ow.Owner) {
 			have[ow.ID] = true
+			pool[len(pool)-1].bound = ow.Bound
 		}
 	}
 	for _, iid := range itemIDs {
+		if o.AltGear {
+			break
+		}
 		it := items[iid]
 		e, ok := isDict(prices.Get(strconv.FormatInt(iid, 10)))
 		q, _ := it.Num("quality")
@@ -526,6 +537,38 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 		if x.gain > 0.5 && !(len(x.extra) > 0 && x.gain < 5) {
 			rows = append(rows, x)
 		}
+	}
+	if o.AltGear {
+		var engineOut any
+		if eng != nil {
+			_, _, engineOut = engineSection(eng, c, classFile, o, tracker)
+		}
+		return altGearResult(files[0], levelOut, engineOut, pool, ownedUnknown, func(x *cand) *pyjson.Obj {
+			out := itemOut(x, x.gain, x.remove, tracker.Changes(x.remove, []int64{x.id}))
+			var replaced []any
+			var old *sv.Table
+			for _, s := range x.remove {
+				if e, ok := equipped[s]; ok {
+					replaced = append(replaced, e.Get("name"))
+					if old == nil {
+						old = e
+					}
+				}
+			}
+			if replaced == nil {
+				replaced = []any{}
+			}
+			var compare any
+			if old != nil {
+				label := SlotLabelFor(x.remove[0], classFile)
+				compare = Tooltip(old, &label)
+			}
+			out.Set("replaces", replaced)
+			out.Set("compareTip", compare)
+			out.Set("slot", x.slot)
+			out.Set("slotName", SlotLabelFor(x.slot, classFile))
+			return out
+		}), nil
 	}
 	// By gain per gold, what is owned comes first: it costs nothing.
 	less := func(a, b *cand) bool {

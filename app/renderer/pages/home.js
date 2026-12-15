@@ -42,11 +42,22 @@ function statusLine(char) {
 // ---------- The actions ----------
 
 // {kind, label, detail, gain, cost (copper or null when nobody knows the price), go: [page, tab?], per: gain per 100 g}
-function gearActions(d) {
+function gearActions(d, altKnown) {
   const out = [];
   for (const c of d?.package?.items || []) {
-    if (!(c.gain > 0)) continue;
+    // What an alt holds has its own, stricter rows (see altActions) once those are known.
+    if (!(c.gain > 0) || (altKnown && c.owner)) continue;
     out.push({ kind: 'gear', label: c.name, detail: c.slotName, id: c.id, quality: c.quality, gain: c.gain, cost: c.price || 0, go: ['upgrades'] });
+  }
+  return out;
+}
+
+// Pieces another character of the account can hand over: the best one per slot, free, soulbound ones left out.
+function altActions(d) {
+  const out = [];
+  for (const c of d?.rows || []) {
+    if (!c.transferable || !c.best || !(c.gain > 0)) continue;
+    out.push({ kind: 'alt', label: c.name, detail: `${c.slotName} · ${t('from {name}', { name: c.from })}`, id: c.id, quality: c.quality, gain: c.gain, cost: 0, go: ['upgrades'] });
   }
   return out;
 }
@@ -76,12 +87,14 @@ function trainerActions(d) {
   return [{ kind: 'trainer', label: t('Learn {n} new spell ranks at the trainer', { n: ranks.length }), detail: names, gain: d.total || 0, cost: null, trainer: true, go: ['character'] }];
 }
 
-const KIND = { gear: 'Gear', enchant: 'Enchant', consumable: 'Consumables', trainer: 'Trainer' };
+const KIND = { gear: 'Gear', alt: 'Alt gear', enchant: 'Enchant', consumable: 'Consumables', trainer: 'Trainer' };
 
 function rank(actions) {
   // Free gain first, then the most gain per gold; actions without a known price after those.
   const score = (a) => (a.trainer ? (a.gain > 0 ? Number.MAX_VALUE : -2) : a.cost === null ? -1 : a.cost <= 0 ? Infinity : a.gain / goldOf(a.cost));
-  return actions.map((a) => ({ ...a, per: a.cost > 0 ? (a.gain / goldOf(a.cost)) * 100 : null })).sort((a, b) => score(b) - score(a));
+  // Among the free ones (all Infinity) the bigger gain goes first.
+  const order = (a, b) => (score(a) === score(b) ? b.gain - a.gain : score(b) - score(a));
+  return actions.map((a) => ({ ...a, per: a.cost > 0 ? (a.gain / goldOf(a.cost)) * 100 : null })).sort(order);
 }
 
 function actionsTable(actions, unit) {
@@ -108,22 +121,26 @@ function potentialLine(parts, base, unit) {
 }
 
 async function loadActions(char, token) {
+  const alts = (state.status.characters || []).filter((c) => !c.error).length > 1;
   const settled = await Promise.allSettled([
     cached(`home:upgrades:${char}`, () => api.bridge('upgrades', { char })),
     cached(`home:enchants:${char}`, () => api.bridge('enchants', { char, top: 3 })),
     cached(`home:consumables:${char}`, () => api.bridge('consumables', { char })),
     cached(`home:trainer:${char}`, () => api.bridge('trainer', { char })),
+    alts ? cached(`home:altgear:${char}`, () => api.bridge('altgear', { char })) : Promise.resolve(null),
   ]);
   if (!isCurrentRender(token)) return null;
-  const [up, en, co, tr] = settled.map((r) => (r.status === 'fulfilled' && r.value && !r.value.error ? r.value : null));
-  const errors = settled.map((r, i) => (r.status === 'rejected' ? r.reason?.message : r.value?.error) && ['upgrades', 'enchants', 'consumables', 'trainer'][i]).filter(Boolean);
+  const [up, en, co, tr, alt] = settled.map((r) => (r.status === 'fulfilled' && r.value && !r.value.error ? r.value : null));
+  const errors = settled.map((r, i) => (r.status === 'rejected' ? r.reason?.message : r.value?.error) && ['upgrades', 'enchants', 'consumables', 'trainer', 'alt gear'][i]).filter(Boolean);
   const unit = (up?.engine?.metric === 'hps' ? 'HPS' : up?.engine?.metric === 'dps' ? 'DPS' : en?.unit || t('Points'));
-  const gear = gearActions(up);
+  const altGear = altActions(alt);
+  const gear = gearActions(up, !!alt);
   const ench = enchantActions(en);
   const cons = consumableActions(co);
   return {
-    unit, errors, actions: rank([...gear, ...ench, ...cons, ...trainerActions(tr)]), base: up?.engine?.value || en?.baseValue || 0,
+    unit, errors, actions: rank([...altGear, ...gear, ...ench, ...cons, ...trainerActions(tr)]), base: up?.engine?.value || en?.baseValue || 0,
     potential: [
+      { label: t('Alt gear'), total: altGear.reduce((n, a) => n + a.gain, 0) },
       { label: t('Gear'), total: up?.package?.gain || 0 },
       { label: t('Enchants'), total: en?.totalGain || 0 },
       { label: t('Consumables'), total: cons[0]?.gain || 0 },
@@ -159,7 +176,7 @@ export async function renderHome(token = nextRenderToken()) {
     return;
   }
   content.innerHTML = `${setup}${statusLine(char)}
-    <div class="section"><h2>${esc(t('Next best actions'))} ${help(esc(t('Everything the app can improve for this character, sorted by gain per gold: gear from the AH, enchants and consumables. A click opens the page with the details. The fight is the default of the pages; change it there.')))}</h2>
+    <div class="section"><h2>${esc(t('Next best actions'))} ${help(esc(t('Everything the app can improve for this character, sorted by gain per gold: gear from your other characters (free), gear from the AH, enchants and consumables. A click opens the page with the details. The fight is the default of the pages; change it there.')))}</h2>
       <div id="home-actions">${loading(t('Comparing gear, enchants and consumables …'))}</div></div>
     ${roster()}`;
   const result = await loadActions(state.char, token);

@@ -285,8 +285,11 @@ func ItemExport(wow string, char *sv.Table) *sv.Table {
 type Owned struct {
 	ID     int64
 	It     *sv.Table
-	Source string // "bags" or "bank"
+	Source string // "bags", "bank" or (alt gear only) "equipped"
 	Owner  string // another character's name, "" for the character itself
+	// Bound is set for an alt's item that cannot be sent to another character (soulbound); only the alt gear
+	// listing keeps such items, the upgrade lists leave them out.
+	Bound bool
 }
 
 var (
@@ -333,11 +336,65 @@ type ownedKey struct {
 // (items with what they do, items the snapshots only name). The same item is listed once, the character's own
 // copy first. export maps item IDs to the item export's records.
 func OwnedGear(ownFile string, char *sv.Table, export map[int64]*sv.Table) (found, unknown []Owned) {
+	return ownedGear(ownFile, char, export, false)
+}
+
+// AltOwnedGear is the alt gear variant of OwnedGear: only what the character's alts hold (bags, bank and
+// worn gear), soulbound pieces kept and marked Bound, alts of the other faction left out (they cannot mail).
+// What the character owns itself is not listed, but it shadows an alt's copy of the same item.
+func AltOwnedGear(ownFile string, char *sv.Table, export map[int64]*sv.Table) (found, unknown []Owned) {
+	return ownedGear(ownFile, char, export, true)
+}
+
+// Binding words of the tooltip that tell whether a piece can still be given away.
+var (
+	soulboundLines  = []string{"Soulbound", "Seelengebunden"}
+	pickupBindLines = []string{"Binds when picked up", "Wird beim Aufheben gebunden"}
+)
+
+// ItemBound reports whether an item record cannot be sent to another character. The client's "bound" flag
+// wins; without it the tooltip and the bind type decide. A piece in a bag is bound when its bind type is "on
+// pickup" (1); a worn piece is bound unless its bind type says it never binds (0), because equipping binds
+// "on equip" and "on use" pieces, and a worn piece without bind data counts as bound.
+func ItemBound(it *sv.Table, worn bool) bool {
+	if sv.Truthy(it.Get("bound")) {
+		return true
+	}
+	for _, line := range tipLines(it) {
+		for _, w := range soulboundLines {
+			if strings.Contains(line, w) {
+				return true
+			}
+		}
+		for _, w := range pickupBindLines {
+			if strings.Contains(line, w) {
+				return true
+			}
+		}
+	}
+	bind, known := sv.Num(it.Get("bind"))
+	if worn {
+		// Equipping binds "on equip" and "on use" pieces; only an item that never binds stays free.
+		return !known || bind != 0
+	}
+	return known && bind == 1
+}
+
+func ownedGear(ownFile string, char *sv.Table, export map[int64]*sv.Table, alt bool) (found, unknown []Owned) {
 	seen := map[ownedKey]bool{}
+	var list []*Owned // alt mode: the order of listing, with a bound copy giving way to a free one
+	index := map[ownedKey]*Owned{}
 	take := func(c *sv.Table, owner string) {
-		carried(c, func(source string, it *sv.Table) {
-			if !sv.Truthy(it.Get("id")) || (owner != "" && sv.Truthy(it.Get("bound"))) {
+		visit := func(source string, it *sv.Table) {
+			if !sv.Truthy(it.Get("id")) {
 				return
+			}
+			bound := false
+			if owner != "" {
+				bound = ItemBound(it, source == "equipped")
+				if bound && !alt {
+					return
+				}
 			}
 			idf, _ := sv.Num(it.Get("id"))
 			if s, ok := it.Get("id").(string); ok {
@@ -354,7 +411,17 @@ func OwnedGear(ownFile string, char *sv.Table, export map[int64]*sv.Table) (foun
 			}
 			loc, _ := rec.Get("equipLoc").(string)
 			key := ownedKey{iid, rec.Get("name")}
-			if _, ok := SlotOf[loc]; !ok || seen[key] {
+			if _, ok := SlotOf[loc]; !ok {
+				return
+			}
+			if prev, dup := index[key]; dup && alt && owner != "" {
+				// The same piece on two alts: keep the one that can be sent.
+				if prev.Bound && !bound {
+					prev.Owner, prev.Source, prev.Bound, prev.It = owner, source, false, rec
+				}
+				return
+			}
+			if seen[key] {
 				return
 			}
 			seen[key] = true
@@ -365,19 +432,35 @@ func OwnedGear(ownFile string, char *sv.Table, export map[int64]*sv.Table) (foun
 					}
 				}
 			}
-			entry := Owned{ID: iid, It: rec, Source: source, Owner: owner}
-			if rec.Get("classID") == nil || !(sv.Truthy(rec.Get("stats")) || sv.Truthy(rec.Get("tooltip"))) {
-				unknown = append(unknown, entry)
-			} else {
-				found = append(found, entry)
+			entry := &Owned{ID: iid, It: rec, Source: source, Owner: owner, Bound: bound}
+			if alt {
+				if owner == "" {
+					return // shadows the alt copies, is not listed
+				}
+				index[key] = entry
+				list = append(list, entry)
+				return
 			}
-		})
+			if rec.Get("classID") == nil || !(sv.Truthy(rec.Get("stats")) || sv.Truthy(rec.Get("tooltip"))) {
+				unknown = append(unknown, *entry)
+			} else {
+				found = append(found, *entry)
+			}
+		}
+		carried(c, visit)
+		if alt {
+			// What the character wears is its own and shadows copies; an alt's worn gear is a candidate.
+			for _, it := range c.Tab("equipment").Tables() {
+				visit("equipped", it)
+			}
+		}
 	}
 	take(char, "")
 	own := absPath(ownFile)
 	realm := filepath.Dir(filepath.Dir(filepath.Dir(own)))
 	others := game.Glob(realm, "*", "SavedVariables", "WoWToolsForever.lua")
 	sort.Strings(others)
+	faction := char.Tab("character").Str("faction")
 	for _, path := range others {
 		if absPath(path) == own {
 			continue
@@ -386,11 +469,21 @@ func OwnedGear(ownFile string, char *sv.Table, export map[int64]*sv.Table) (foun
 		if err != nil || other == nil {
 			other = sv.NewTable()
 		}
+		if f := other.Tab("character").Str("faction"); alt && faction != "" && f != "" && f != faction {
+			continue
+		}
 		name := other.Tab("character").Str("name")
 		if name == "" {
 			name = filepath.Base(filepath.Dir(filepath.Dir(path)))
 		}
 		take(other, name)
+	}
+	for _, e := range list {
+		if e.It.Get("classID") == nil || !(sv.Truthy(e.It.Get("stats")) || sv.Truthy(e.It.Get("tooltip"))) {
+			unknown = append(unknown, *e)
+		} else {
+			found = append(found, *e)
+		}
 	}
 	return found, unknown
 }
@@ -416,6 +509,8 @@ func WhereText(source, owner string) string {
 			return i18n.T("in {name}'s bank", "name", owner)
 		}
 		return i18n.T("in your bank")
+	case "equipped":
+		return i18n.T("worn by {name}", "name", owner)
 	}
 	return ""
 }

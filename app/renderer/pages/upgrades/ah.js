@@ -7,6 +7,7 @@ import {
   populateDynamicEngineControls, priceCell, ratingControl, ratingLead, renderExcludedPanel, renderModelDetails,
   setBadges, slotTerms,
 } from './shared.js';
+import { renderAltGear } from './alt.js';
 
 // Last loaded AH upgrades data per character, used when transitioning from auto to custom shopping list.
 const lastAHData = new Map();
@@ -254,8 +255,10 @@ export async function renderAHTab(o, token, rerender, opts = {}) {
   body.innerHTML = `<div class="card">${stats}
       ${unknownNote}${renderModelDetails(d, eng)}</div>
     ${renderExcludedPanel(filters)}
+    <div id="u-alt"></div>
     ${packageHtml}
     ${slots ? `<h2 class="section heading">${esc(t('All slots'))} ${help(slotTerms(eng, unit))}</h2>${slotPills}${slots}` : `<div class="notice section">${esc(t('No upgrades within this budget.'))}</div>`}${review}`;
   bindExcludedToggle(body);
+  renderAltGear($('#u-alt'), char, `${fight.cachePart}:${fKey}`, fight.params, token);
   if (savedScroll !== null) content.scrollTop = savedScroll;
 }

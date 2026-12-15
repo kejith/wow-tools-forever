@@ -279,7 +279,7 @@ func (a *App) runBridge(command string, opts map[string]any) any {
 	case <-parentCtx.Done():
 		return errorAnswer(t("The bridge could not be started ({reason})", "reason", parentCtx.Err().Error()))
 	}
-	if !a.capture && (command == "upgrades" || command == "bis" || command == "ingame") {
+	if !a.capture && (command == "upgrades" || command == "altgear" || command == "bis" || command == "ingame") {
 		merged := map[string]any{}
 		for k, v := range opts {
 			merged[k] = v
