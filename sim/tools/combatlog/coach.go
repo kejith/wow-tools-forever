@@ -1114,7 +1114,7 @@ func CoachCompute(wow, char, file string, gap float64, model bool) (*pyjson.Obj,
 		if len(power) > 0 {
 			power0 = pyfmt.RoundInt(pyfmt.Median(power))
 		}
-		eng, numbers, err := modelEngine(wow, me.name, power0)
+		eng, numbers, err := modelEngine(wow, me.name, power0, 0)
 		if err != nil {
 			modelError = err.Error()
 		} else {

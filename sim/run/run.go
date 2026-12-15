@@ -133,6 +133,10 @@ func Prepare(in Input) (*Session, Output) {
 		}
 	}
 
+	if in.Character.ClassFile == "WARLOCK" && engine.IsSacrifice(fight.PetKind) {
+		support[demonicSacrificeTalent] = "sacrifice" // the talent is in the numbers: no pet, the school's +15%
+	}
+
 	if in.HealTable {
 		lockouts := map[int]float64{}
 		sources, _ := classHealSources(in.Character.ClassFile, cat, known, in.Character.Level, 1)

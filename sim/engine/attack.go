@@ -483,7 +483,7 @@ func passiveSources(st *State, tgt Target, fight Fight, actions []Action) (autoA
 			pet = PetDPSForKind(st, tgt, PetKind(fight.PetKind))
 		}
 	}
-	if pet == 0 && st.ClassFile == "WARLOCK" && fight.PetKind != "" && fight.PetKind != string(PetSacrifice) {
+	if pet == 0 && st.ClassFile == "WARLOCK" && fight.PetKind != "" && !IsSacrifice(fight.PetKind) {
 		pet = PetDPSForKind(st, tgt, PetKind(fight.PetKind))
 	}
 	return autoAtk, autoShot, pet

@@ -15,7 +15,7 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	preset := strings.ToLower(strings.TrimSpace(fight.RaidPreset))
 	hasPreset := preset != "" && preset != RaidPresetNone
 	hasWB := fight.WorldBuffs
-	hasSac := st.ClassFile == "WARLOCK" && strings.ToLower(strings.TrimSpace(fight.PetKind)) == "sacrifice"
+	hasSac := st.ClassFile == "WARLOCK" && IsSacrifice(fight.PetKind)
 	hasCustom := len(fight.CustomBuffs) > 0
 	if !hasPreset && !hasWB && !hasSac && !hasCustom {
 		return st, fight
@@ -138,15 +138,18 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	}
 
 	if hasSac {
-		// Demonic Sacrifice: the pet is gone and the warlock gets one
-		// buff of +15% damage in a single school: Burning Shadow (Succubus,
-		// shadow) or Touch of Fire (Imp, fire). A Destruction warlock is
-		// taken to sacrifice the Imp, everyone else the Succubus. (A combat
-		// log of an Affliction warlock showed the shadow buff alone.)
-		if st.Spec == "destruction" {
-			schoolDmg[Fire] += 15
-		} else {
-			schoolDmg[Shadow] += 15
+		// Demonic Sacrifice: +15% damage of one school (the sacrifice buff names it), no active pet. A plain
+		// "sacrifice" without a buff takes the school the spec uses: the Imp's fire for Destruction, the
+		// Succubus' shadow for everyone else (a combat log of an Affliction warlock showed the shadow buff alone).
+		schools := SacrificeSchools(fight.PetKind)
+		if PetKind(strings.ToLower(strings.TrimSpace(fight.PetKind))) == PetSacrifice {
+			schools = []School{Shadow}
+			if st.Spec == "destruction" {
+				schools = []School{Fire}
+			}
+		}
+		for _, sc := range schools {
+			schoolDmg[sc] += 15
 		}
 	}
 

@@ -22,12 +22,9 @@ func rotationsCmd(a *Args) (*pyjson.Obj, error) {
 			AddCount: a.Adds, AddUptimePct: a.AddUptime, HasHealer: a.Healer, Targets: a.Targets})
 }
 
-func petOf(p string) string {
-	if p == "none" {
-		return ""
-	}
-	return p
-}
+// petOf is the pet option as the engine takes it: "none" stays, because it is a choice (no pet, whatever buffs
+// the snapshot shows), where "" lets an active Demonic Sacrifice buff decide (enginebundle.resolvePet).
+func petOf(p string) string { return p }
 
 // healingCmd is app_bridge's healing: every heal and shield rank with its numbers, which rank to use when,
 // the regeneration and the stat weights.

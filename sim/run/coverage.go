@@ -246,6 +246,9 @@ func buildState(ch Character, mods engine.Mods) *engine.State {
 	return st
 }
 
+// demonicSacrificeTalent is the Warlock talent (and ability) that sacrifices the demon.
+const demonicSacrificeTalent = 18788
+
 // relevant reports whether a spell could move the metric at all: damage for
 // dps, healing and shields for the healer metrics, mana for every metric.
 func relevant(sp *engine.Spell, metric string) (bool, string) {

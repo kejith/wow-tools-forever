@@ -94,11 +94,12 @@ func loadSimForChar(wowDir, charName, specOverride, metricOverride, pet string) 
 	}
 	fight := engine.Fight{Seconds: 60, Targets: 1, KillsPerMinute: -1}
 	switch pet {
-	case "", "none":
-	case "imp", "succubus", "felhunter", "sacrifice": // sacrifice = Demonic Sacrifice
-		fight.PetKind = pet
+	case "":
+		// not chosen: an active Demonic Sacrifice buff decides (enginebundle.Start)
+	case "none", "imp", "succubus", "felhunter", "sacrifice", "sacrifice-shadow", "sacrifice-fire":
+		fight.PetKind = pet // sacrifice = Demonic Sacrifice; none = no pet whatever the buffs say
 	default:
-		return nil, fmt.Errorf("unknown pet %q (imp, succubus, felhunter, sacrifice, none)", pet)
+		return nil, fmt.Errorf("unknown pet %q (imp, succubus, felhunter, sacrifice, sacrifice-shadow, sacrifice-fire, none)", pet)
 	}
 	eng, err := enginebundle.Start(c, totals.Gear(), fight, metric, engine.LifeTap{}, enginebundle.Options{
 		Spec: specOverride,
@@ -191,7 +192,7 @@ func simAudit(args []string) error {
 	charName := fs.String("char", "", "Character name")
 	spec := fs.String("spec", "", "Optional spec override")
 	metric := fs.String("metric", "", "Optional metric override (dps, hps, ttoom)")
-	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice (Demonic Sacrifice), none")
+	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice[-shadow|-fire] (Demonic Sacrifice), none; default: sacrifice if its buff is active")
 	asJSON := fs.Bool("json", false, "Emit JSON output")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -209,11 +210,17 @@ func simAudit(args []string) error {
 		"baseline":  ls.Eng.Baseline,
 		"coverage":  ls.Eng.Coverage,
 	}
+	if a := ls.Eng.PetAssumption(); a != "" {
+		out["assumptions"] = []string{a}
+	}
 	if *asJSON {
 		return printJSON(out)
 	}
 	b := ls.Eng.Baseline
 	fmt.Printf("Audit: %s (%s / %s)  metric=%s  engine=%s\n", ls.CharName, ls.ClassFile, ls.Spec, ls.Metric, ls.Eng.Version)
+	if a := ls.Eng.PetAssumption(); a != "" {
+		fmt.Printf("  Assumption: %s\n", a)
+	}
 	if b != nil {
 		fmt.Printf("  Baseline: DPS=%.2f  HPS=%.2f  TTOOM=%s\n", b.DPS, b.HPS, formatTTOOM(b.TTOOMSec))
 		fmt.Printf("  Rotation: %s\n", formatRotation(b))
@@ -302,7 +309,7 @@ func simExplain(args []string) error {
 	vsID := fs.Int64("vs", 0, "Optional second Item ID to compare head-to-head")
 	spec := fs.String("spec", "", "Optional spec override")
 	metric := fs.String("metric", "", "Optional metric override")
-	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice (Demonic Sacrifice), none")
+	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice[-shadow|-fire] (Demonic Sacrifice), none; default: sacrifice if its buff is active")
 	asJSON := fs.Bool("json", false, "Emit JSON output")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -354,6 +361,9 @@ func simExplain(args []string) error {
 		"baseline":    ls.Eng.Baseline,
 		"statWeights": weights,
 	}
+	if a := ls.Eng.PetAssumption(); a != "" {
+		result["assumptions"] = []string{a}
+	}
 
 	var itemA, itemB map[string]any
 	if *itemID > 0 {
@@ -381,6 +391,9 @@ func simExplain(args []string) error {
 	}
 	b := ls.Eng.Baseline
 	fmt.Printf("Explain: %s (%s / %s)  metric=%s\n", ls.CharName, ls.ClassFile, ls.Spec, ls.Metric)
+	if a := ls.Eng.PetAssumption(); a != "" {
+		fmt.Printf("  Assumption: %s\n", a)
+	}
 	if b != nil {
 		fmt.Printf("  Baseline: DPS=%.2f  HPS=%.2f  TTOOM=%s\n", b.DPS, b.HPS, formatTTOOM(b.TTOOMSec))
 		fmt.Printf("  Rotation: %s\n", formatRotation(b))
@@ -483,7 +496,7 @@ func simSnapshot(args []string) error {
 	charName := fs.String("char", "", "Character name")
 	spec := fs.String("spec", "", "Optional spec override")
 	metric := fs.String("metric", "", "Optional metric override")
-	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice (Demonic Sacrifice), none")
+	pet := fs.String("pet", "", "Warlock pet: imp, succubus, felhunter, sacrifice[-shadow|-fire] (Demonic Sacrifice), none; default: sacrifice if its buff is active")
 	outFile := fs.String("out", "", "Write snapshot JSON to file instead of stdout")
 	if err := fs.Parse(args); err != nil {
 		return err

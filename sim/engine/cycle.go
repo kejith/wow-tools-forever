@@ -17,7 +17,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		fight.Seconds = 60
 	}
 	if (fight.RaidPreset != "" && fight.RaidPreset != RaidPresetNone) || fight.WorldBuffs ||
-		fight.PetKind == string(PetSacrifice) || len(fight.CustomBuffs) > 0 {
+		IsSacrifice(fight.PetKind) || len(fight.CustomBuffs) > 0 {
 		st, fight = ApplyRaidPreset(st, fight)
 	}
 	// Dynamic add phases: blend (1-w) single-target boss phase with w multi-target add phase.
