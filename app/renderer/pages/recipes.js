@@ -1,6 +1,6 @@
 // Page "Professions": profit per craft for learned recipes and which missing recipes pay more, calculated by
 // scripts/recipes.py. Real tabs separate learned and unlearned recipes; search and filters run in-window.
-import { $, DASH, ago, api, cached, clearTabs, content, daysOld, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, selectOption, setTabs, shortDay, signedMoney, state, th, upTo, versionLt } from '../core.js';
+import { $, DASH, ago, api, cached, clearTabs, content, daysOld, emptyState, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, selectOption, setTabs, shortDay, signedMoney, state, statRow, th, upTo, versionLt } from '../core.js';
 import { locale, mark, t } from '../i18n.js';
 
 const DIFFICULTY = [['orange', mark('orange: certain skill point')], ['yellow', mark('yellow: usually a skill point')],
@@ -119,20 +119,17 @@ function renderRecipeBody(d) {
   const scanned = !!p.scanned;
   const activeTab = scanned && o.tab === 'missing' ? 'missing' : 'learned';
 
-  const header = `<div class="card"><div class="row" style="gap:36px;align-items:flex-start">
-      <div><h2>${esc(p.name)}</h2><div class="big">${p.rank} <span class="muted small">/ ${p.max}</span></div>
-        <div class="bar" style="width:160px;margin-top:6px"><span style="width:${Math.round((p.rank / p.max) * 100)}%"></span></div></div>
-      <div><h2>${esc(t('Learned'))}</h2><div class="big">${scanned ? p.learnedCount : '?'}</div><div class="small muted">${esc(scanned ? t('{n} with profit', { n: p.profitableCount }) : t('profession window not read yet'))}</div></div>
-      <div><h2>${esc(t('Best recipe'))}</h2><div class="big">${scanned ? signedMoney(p.bestLearned) : '–'}</div><div class="small muted">${esc(t('per craft, with at least 3 in the AH'))}</div></div>
-      <div><h2>${esc(t('Worth getting'))}</h2><div class="big">${scanned ? p.missing.filter((r) => r.better).length : '–'}</div><div class="small muted">${esc(t('more profit than your best'))}</div></div>
-      <div><h2>${esc(t('AH scan'))}</h2><div class="big">${esc(d.scanDate || '–')}</div><div class="small muted">${scanned ? esc(t('recipes read {ago}', { ago: ago(p.scanned) })) : ''}</div></div>
-      <span class="spacer"></span></div></div>`;
+  const header = statRow([
+    [p.name, `${p.rank} <span class="muted small">/ ${p.max}</span>`, `<span class="bar"><span style="width:${Math.round((p.rank / p.max) * 100)}%"></span></span>`],
+    [t('Learned'), scanned ? p.learnedCount : '?', esc(scanned ? t('{n} with profit', { n: p.profitableCount }) : t('profession window not read yet'))],
+    [t('Best recipe'), scanned ? signedMoney(p.bestLearned) : '–', esc(t('per craft, with at least 3 in the AH'))],
+    [t('Worth getting'), scanned ? p.missing.filter((r) => r.better).length : '–', esc(t('more profit than your best'))],
+    [t('AH scan'), esc(d.scanDate || '–'), scanned ? esc(t('recipes read {ago}', { ago: ago(p.scanned) })) : ''],
+  ]);
 
-  const notice = scanned ? '' : `<div class="notice"><b>${esc(t('The app does not know yet which recipes you know.'))}</b>
-      ${d.addonVersion && versionLt(d.addonVersion, '1.4') ? t('The addon in the game is {version}. On the “Connection” page choose “Update addon” first, then type <code>/reload</code> in the game.', { version: esc(d.addonVersion) }) : ''}
-      <ol class="steps"><li>${esc(t('Open the {profession} window once in the game (spellbook or the K key).', { profession: p.name }))}</li>
-      <li>${t('Type <code>/reload</code>. The app then separates learned and missing recipes.')}</li></ol>
-      ${esc(t('Until then all recipes of the profession are listed below.'))}</div>`;
+  const oldAddon = d.addonVersion && versionLt(d.addonVersion, '1.4')
+    ? ` ${t('The addon in the game is {version}. On the “Connection” page choose “Update addon” first, then type <code>/reload</code> in the game.', { version: esc(d.addonVersion) })}` : '';
+  const notice = scanned ? '' : `<div class="notice">${t('Recipes not read yet: open the {profession} window in the game, then type <code>/reload</code>.', { profession: esc(p.name) })}${oldAddon}</div>`;
 
   // The explanations of the numbers sit behind a "?" in the column they belong to.
   const columns = [
@@ -180,7 +177,7 @@ function renderRecipeBody(d) {
 export async function renderRecipes(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
   if (!isCurrentRender(token)) return;
-  if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
+  if (!state.char) { content.innerHTML = emptyState(t('No character exported.'), 'connection', t('Open setup')); return; }
   const o = state.recipes;
   content.innerHTML = loading(t('Calculating recipes against the AH scan …'));
   const d = await cached(`recipes:${state.char}`, () => api.bridge('recipes', { char: state.char }));

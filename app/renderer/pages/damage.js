@@ -2,9 +2,9 @@
 // fight, every damage spell the character knows with what one cast does and costs, the rotations of the other
 // fights and what a point of each stat adds. From the combat engine through scripts/damage.py; only asked for
 // when the combat engine has a damage metric for the class.
-import { DASH as dash, activeSpec, esc, help, hintAttr, num, percent, specLabel, specSelectControl, terms, th } from '../core.js';
+import { DASH as dash, activeSpec, esc, help, hintAttr, num, percent, specLabel, specSelectControl, statRow, terms, th } from '../core.js';
 import { t } from '../i18n.js';
-import { clock, groupRotationsCard, skippedChips, stepsTable } from './rotations.js';
+import { clock, groupRotationsCard, skippedChips, spellbookNotice, stepsTable } from './rotations.js';
 
 // The rotations the section opens with (single target and AoE); the other fights follow as a table.
 const TOP = ['max', 'endurance', 'pack', 'crowd'];
@@ -83,23 +83,23 @@ function spellTable(d) {
 
 function statTiles(d) {
   const s = d.stats;
-  const tile = (label, value, sub = '') => `<div class="heal-tile"><div class="small muted">${esc(label)}</div>
-      <div class="big">${value}</div>${sub ? `<div class="small muted">${esc(sub)}</div>` : ''}</div>`;
+  const tile = (label, value, sub = '') => [label, value, esc(sub)];
+  const crit = (pct) => t('{pct} crit on the character sheet', { pct: percent(num(pct, 1)) });
+  const manaSub = t('{casting} per 5 sec. while casting, {idle} after 5 s without a cast', { casting: num(s.castingPer5, 1), idle: num(s.idlePer5, 1) });
   if (s.physical) {
-    const apLabel = s.ranged ? t('Ranged attack power') : t('Attack power');
-    return `<div class="heal-tiles">
-        ${tile(apLabel, num(s.attackPower || 0), t('{pct} crit on the character sheet', { pct: percent(num(s.physCritPct || 0, 1)) }))}
-        ${s.weaponDps ? tile(s.ranged ? t('Ranged DPS') : t('Weapon DPS'), `${num(s.weaponDps, 1)} <span class="small muted">DPS</span>`, t('enemy {delta} levels above you', { delta: s.targetDelta })) : ''}
-        ${s.manaMax > 100 ? tile(t('Mana'), num(s.manaMax), t('{casting} per 5 sec. while casting, {idle} after 5 s without a cast', { casting: num(s.castingPer5, 1), idle: num(s.idlePer5, 1) })) : ''}
-      </div>`;
+    return statRow([
+      tile(s.ranged ? t('Ranged attack power') : t('Attack power'), num(s.attackPower || 0), crit(s.physCritPct || 0)),
+      s.weaponDps ? tile(s.ranged ? t('Ranged DPS') : t('Weapon DPS'), `${num(s.weaponDps, 1)} <span class="small muted">DPS</span>`, t('enemy {delta} levels above you', { delta: s.targetDelta })) : null,
+      s.manaMax > 100 ? tile(t('Mana'), num(s.manaMax), manaSub) : null,
+    ]);
   }
-  return `<div class="heal-tiles">
-      ${s.schools.map((x) => tile(t('Spell power: {school}', { school: x.label }), num(x.power), t('{pct} crit on the character sheet', { pct: percent(num(x.critPct, 1)) }))).join('')}
-      ${tile(t('Spells that miss'), esc(percent(num(s.missPct, 1))), t('enemy {delta} levels above you', { delta: s.targetDelta }))}
-      ${tile(t('Mana'), num(s.manaMax), t('{casting} per 5 sec. while casting, {idle} after 5 s without a cast', { casting: num(s.castingPer5, 1), idle: num(s.idlePer5, 1) }))}
-      ${s.tapMana ? tile(t('Mana for health'), num(s.tapMana), t('one cast, for {health} of your {max} health', { health: num(s.tapHealth), max: num(s.healthMax) })) : ''}
-      ${s.wandDps ? tile(t('Wand'), `${num(s.wandDps, 1)} <span class="small muted">DPS</span>`, t('costs no mana')) : ''}
-    </div>`;
+  return statRow([
+    ...s.schools.map((x) => tile(t('Spell power: {school}', { school: x.label }), num(x.power), crit(x.critPct))),
+    tile(t('Spells that miss'), esc(percent(num(s.missPct, 1))), t('enemy {delta} levels above you', { delta: s.targetDelta })),
+    tile(t('Mana'), num(s.manaMax), manaSub),
+    s.tapMana ? tile(t('Mana for health'), num(s.tapMana), t('one cast, for {health} of your {max} health', { health: num(s.tapHealth), max: num(s.healthMax) })) : null,
+    s.wandDps ? tile(t('Wand'), `${num(s.wandDps, 1)} <span class="small muted">DPS</span>`, t('costs no mana')) : null,
+  ]);
 }
 
 // One of the two rotations the section opens with, as a card like those of the page "Rotations".
@@ -163,7 +163,7 @@ export function damageSection(d) {
   return `${specCtrl ? `<div class="controls">${specCtrl}<span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span></div>` : ''}
     <h2 class="heading">${esc(t('Damage'))} ${activeBadge} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}
       ${specCtrl ? '' : `<span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span>`}</h2>
-    ${d.engine.spellbookSource === 'assumed' ? `<div class="notice small">${t('No spellbook in the export: every trainer rank up to your level is assumed. Update the WoW Tools Forever addon and type <code>/reload</code>, then the page knows your spells.')}</div>` : ''}
+    ${d.engine.spellbookSource === 'assumed' ? spellbookNotice() : ''}
     ${statTiles(d)}
     <h3 class="dmg-sub">${esc(t('Which rotation'))} ${help(rotationTerms)}</h3>
     <div class="dmg-top">${top.map((s) => topCard(s, d.unit)).join('')}</div>

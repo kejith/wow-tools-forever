@@ -1,10 +1,10 @@
 // Tab "AH upgrades": auction house & owned gear upgrades and shopping list optimizer.
-import { $, ago, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loading, money, num, percent, quality, resetTips, selectOption, shoppingConfigFor, signed, state, th, tipAttr } from '../../core.js';
+import { $, ago, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loading, money, num, percent, quality, resetTips, selectOption, shoppingConfigFor, signed, state, statRow, th, tipAttr } from '../../core.js';
 import { t } from '../../i18n.js';
 import {
   bindExcludedToggle, bindFightControls, buildFightControls, buildFightParams,
   emptyFilters, enchBadge, excludeBtn, filterKeyOf, pctOf, perGoldCell,
-  populateDynamicEngineControls, priceCell, renderExcludedPanel, renderModelDetails,
+  populateDynamicEngineControls, priceCell, ratingControl, ratingLead, renderExcludedPanel, renderModelDetails,
   setBadges, slotTerms,
 } from './shared.js';
 
@@ -45,18 +45,17 @@ function renderShoppingNotice(char) {
 export async function renderAHTab(o, token, rerender, opts = {}) {
   const filters = state.itemFilters || emptyFilters();
   const pvpExcluded = (filters.excludedCategories || []).includes('pvp');
-  const fightControls = buildFightControls(o, 'u');
-  const savedScroll = opts.preserveScroll ? content.scrollTop : null;
-  content.innerHTML = `<div class="controls">
-      <label>${esc(t('Budget (gold)'))}<input type="number" id="u-max" class="wide" min="0" step="0.5" value="${esc(o.maxPrice)}" placeholder="${esc(t('your own gold'))}"></label>
-      <label><span class="label">${esc(t('Rating'))} ${help(esc(t('The combat model simulates your rotation over the fight; when it cannot run, the weight scale answers instead. Monte-Carlo plays the rotation with real rolls: slower, adds the spread and replays the biggest gains. The weight scale rates stats with fixed weights.')))}</span>
-        <select id="u-engine">${selectOption('auto', t('Combat model'), o.engine)}${selectOption('mc', t('Combat model (Monte-Carlo)'), o.engine)}${selectOption('off', t('Weight scale'), o.engine)}</select></label>${fightControls}
-      <label>${esc(t('Sorting'))}<select id="u-sort">${selectOption('gain', t('biggest gain'), o.sort)}${selectOption('price', t('points per gold'), o.sort)}</select></label>
+  const extra = `${ratingControl('u', o)}
       <label><span class="label">${esc(t('Preview (levels)'))} ${help(esc(t('Also lists items you can only equip within this many levels. They are marked “from level …” and never part of the shopping list.')))}</span>
         <input type="number" id="u-pre" min="0" max="10" value="${o.preview}"></label>
       <label>${esc(t('Suggestions per slot'))}<input type="number" id="u-top" min="1" max="10" value="${o.top}"></label>
-      <label class="check"><input type="checkbox" id="u-no-pvp" ${pvpExcluded ? 'checked' : ''}> <span class="label">${esc(t('Exclude PvP / Honor'))} ${help(esc(t('Hides PvP rank, honor, and battleground reputation items from upgrade suggestions and in-game lists.')))}</span></label>
-    </div><div id="u-body">${loading(t('Comparing AH items with your gear …'))}</div>`;
+      <label class="check"><input type="checkbox" id="u-no-pvp" ${pvpExcluded ? 'checked' : ''}> <span class="label">${esc(t('Exclude PvP / Honor'))} ${help(esc(t('Hides PvP rank, honor, and battleground reputation items from upgrade suggestions and in-game lists.')))}</span></label>`;
+  const fightUi = buildFightControls(o, 'u', { extra, lead: ratingLead(o) });
+  const savedScroll = opts.preserveScroll ? content.scrollTop : null;
+  content.innerHTML = `<div class="controls">
+      <label>${esc(t('Budget (gold)'))}<input type="number" id="u-max" class="wide" min="0" step="0.5" value="${esc(o.maxPrice)}" placeholder="${esc(t('your own gold'))}"></label>${fightUi.main}
+      <label>${esc(t('Sorting'))}<select id="u-sort">${selectOption('gain', t('biggest gain'), o.sort)}${selectOption('price', t('points per gold'), o.sort)}</select></label>
+    </div>${fightUi.strip}<div id="u-body">${loading(t('Comparing AH items with your gear …'))}</div>`;
 
   const bind = bindFightControls(o, 'u', rerender);
   bind('#u-max', 'maxPrice', (v) => v);
@@ -242,17 +241,17 @@ export async function renderAHTab(o, token, rerender, opts = {}) {
         <td class="act-col">${excludeBtn(r)}</td></tr>`).join('')}</tbody></table></div></div>` : '';
   const unknown = d.owned?.unknown || [];
   const unknownNote = unknown.length ? `<div class="notice" style="margin-top:10px"${hintAttr(unknown.map((u) => `${u.name} (${u.where})`).join(', '))}>${esc(t('{n} items you own are only known by name and cannot be rated: open the bank once with WoW Tools Forever 1.12 or newer, then /reload.', { n: unknown.length }))}</div>` : '';
-  body.innerHTML = `<div class="card"><div class="row" style="gap:36px;align-items:flex-start">
-      <div><h2>${esc(t('Budget'))}</h2><div class="big">${money(d.budget)}</div></div>
-      <div><h2>${esc(eng ? (eng.metric === 'ttoom' ? t('Mana lasts (s)') : t('{unit} now', { unit })) : t('Gear value'))} ${help(esc(eng
+  const valueHelp = esc(eng
     ? t('The metric of the simulated fight with the gear you wear now. Every gain below is the change of this number.')
-    : t('Everything you wear, rated as one set in points of the scale. Hit counts only up to the cap, so the value of an item depends on the rest of the gear.')))}</h2>
-        <div class="big">${num(d.setValue)}</div>${eng?.mc
-    ? `<div class="small muted">${esc(t('spread ±{sd}, worst tenth {p10}', { sd: num(eng.mc.stdDev, 1), p10: num(eng.mc.p10, 1) }))}</div>` : ''}</div>
-      <div><h2>${esc(t('AH scan'))}</h2><div class="big">${esc(d.scanDate)}</div></div>
-      <div><h2>${esc(t('Item export'))} ${help(esc(t('Items of the last AH scans whose stats the WoW Tools Forever addon has read in the game. Only these can be compared.')))}</h2>
-        <div class="big">${num(d.exportCount)}</div><div class="small muted">${esc(ago(d.exportUpdated))}</div></div>
-      <span class="spacer"></span></div>
+    : t('Everything you wear, rated as one set in points of the scale. Hit counts only up to the cap, so the value of an item depends on the rest of the gear.'));
+  const stats = statRow([
+    [t('Budget'), money(d.budget)],
+    [eng ? (eng.metric === 'ttoom' ? t('Mana lasts (s)') : t('{unit} now', { unit })) : t('Gear value'), num(d.setValue),
+      eng?.mc ? esc(t('spread ±{sd}, worst tenth {p10}', { sd: num(eng.mc.stdDev, 1), p10: num(eng.mc.p10, 1) })) : '', '', '', valueHelp],
+    [t('AH scan'), esc(d.scanDate)],
+    [t('Item export'), num(d.exportCount), esc(ago(d.exportUpdated)), '', '', esc(t('Items of the last AH scans whose stats the WoW Tools Forever addon has read in the game. Only these can be compared.'))],
+  ], 'flat');
+  body.innerHTML = `<div class="card">${stats}
       ${unknownNote}${renderModelDetails(d, eng)}</div>
     ${renderExcludedPanel(filters)}
     ${packageHtml}

@@ -27,13 +27,13 @@ export const state = {
     tab: 'ah',
     maxPrice: '', preview: 4, top: 3, profile: '', sort: 'gain', engine: 'auto',
     fight: 60, target: '', targets: '1', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none',
-    bossProfile: 'standard', adds: '0', bloodlust: false, pi: false,
+    bossProfile: 'standard', adds: '0', bloodlust: false, pi: false, scenarioOpen: false,
     healer: false, metric: '', kills: '', consumables: false, slot: '',
     bisLevel: 'current', bisTop: 10, bisSources: 'quest,dungeon,raid,crafted', bisSlot: '',
   },
   recipes: { skillLine: null, minListed: 3, onlyProfit: true, onlyLearnable: false, query: '', tab: 'learned' },
   consumables: { top: 5, onlyAvailable: false, allBuffs: false, fight: 60, target: '', set: 'best', budget: '', tab: 'fight' },
-  rotations: { fight: 60, target: '', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none', adds: '0', bloodlust: false, pi: false, healer: false, consumables: false },
+  rotations: { fight: 60, target: '', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none', adds: '0', bloodlust: false, pi: false, healer: false, consumables: false, scenarioOpen: false },
   prices: { query: '', item: null, cls: -1, sub: -1, inv: -1, sort: 'offers', recent: false, range: 0, picks: [], view: 'item', scale: 'price' },
   character: { tab: 'gear' },
   specByChar: {},
@@ -639,3 +639,11 @@ export function updateLiveState() {
   ].join('') + `<div class="live-row muted"><span class="dot ${watching ? 'ok' : 'bad'}"></span><span>${esc(watching ? t('Live sync on · {time}', { time }) : t('Not watching: game folder missing'))}</span> ${help(
     t('The app watches the SavedVariables of the game and reloads as soon as WoW writes them: on <code>/reload</code> or logout. The time is the last load.'))}</div>`;
 }
+
+// ---------- Compact page parts ----------
+
+// A single row of label + value pairs instead of a tile per number. Each item is [label, valueHtml,
+// subHtml, class, color, helpHtml]: the label is escaped here, the other parts are HTML the caller has escaped.
+export const statRow = (items, cls = '') => `<div class="stat-row${cls ? ` ${cls}` : ''}">${items.filter(Boolean).map(([label, value, sub = '', valueCls = '', color = '', info = '']) =>
+  `<span class="stat"><span class="stat-label">${esc(label)}</span>${info ? help(info) : ''}<b class="stat-value${valueCls ? ` ${valueCls}` : ''}"${color ? ` style="color:${color}"` : ''}>${value}</b>${sub ? `<span class="stat-sub">${sub}</span>` : ''}</span>`).join('')}</div>`;
+

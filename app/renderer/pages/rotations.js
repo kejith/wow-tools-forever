@@ -1,8 +1,9 @@
 // Page "Rotations": what the selected character casts in which situation, from the combat engine through
 // scripts/rotations.py. A damage dealer gets the best rotation for several kinds of fights, a healer the
 // cheapest spells for several levels of incoming damage.
-import { $, DASH as dash, activeSpec, api, cached, consumablePrefsKey, content, currentCharacter, ensureConsumablePrefs, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, setActiveSpec, specSelectControl, state, terms } from '../core.js';
+import { $, DASH as dash, activeSpec, api, cached, consumablePrefsKey, content, currentCharacter, emptyState, ensureConsumablePrefs, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, setActiveSpec, specSelectControl, state, terms } from '../core.js';
 import { t } from '../i18n.js';
+import { bindScenario, scenarioParts, scenarioStrip } from './scenario.js';
 
 // A time in a fight: "45 s" or "2:24 min".
 export const clock = (seconds) => (seconds < 60 ? t('{n} s', { n: Math.round(seconds) })
@@ -26,6 +27,9 @@ const guideTerms = (g) => (g.metric === 'hps' ? terms([
   [t('Left out'), t('A spell you know that the best rotation does not cast, with the DPS you would lose by casting it anyway.')],
   [t('Cast by cast'), t('The start of the played fight: every action with your mana and health right before it.')],
 ], g.about));
+
+// The model plays every trainer rank when the export has no spellbook: the numbers can be too high.
+export const spellbookNotice = () => `<div class="notice small">${t('Spellbook not exported: every trainer rank is assumed. Update the addon and type <code>/reload</code>.')}</div>`;
 
 export function stepsTable(s, healer) {
   const rows = s.steps.map((st, i) => `<tr>
@@ -113,16 +117,11 @@ export function groupRotationsCard(groups, unit, id = '') {
 export async function renderRotations(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
   if (!isCurrentRender(token)) return;
-  if (!state.char) { content.innerHTML = `<div class="notice">${esc(t('No character exported.'))}</div>`; return; }
+  if (!state.char) { content.innerHTML = emptyState(t('No character exported.'), 'connection', t('Open setup')); return; }
   const o = state.rotations;
   const isWarlock = currentCharacter()?.classFile === 'WARLOCK';
   const spec = activeSpec();
-  content.innerHTML = `<div class="controls">
-      ${specSelectControl('r-spec')}
-      <label><span class="label">${esc(t('Normal fight (s)'))} ${help(esc(t('Length of the fight called “Normal fight”: the same fight your gear is rated for on the upgrades page. The other fights have fixed lengths.')))}</span>
-        <input type="number" id="r-fight" min="10" max="600" step="10" value="${o.fight}"></label>
-      <label>${esc(t('Enemy level'))}<select id="r-target">${selectOption('', t('automatic'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
-      <label><span class="label">${esc(t('Buffs & debuffs'))} ${help(esc(t('Applies standard party (Dungeon) or 40-man (Raid) buffs and target armor/school debuffs on top of your snapshot.')))}</span>
+  const scenario = `<label><span class="label">${esc(t('Buffs & debuffs'))} ${help(esc(t('Applies standard party (Dungeon) or 40-man (Raid) buffs and target armor/school debuffs on top of your snapshot.')))}</span>
         <select id="r-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs)}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs)}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs)}</select></label>
       <label>${esc(t('Movement'))}<select id="r-mov">${selectOption('0', '0%', o.movement || '0')}${selectOption('10', '10%', o.movement || '0')}${selectOption('20', '20%', o.movement || '0')}${selectOption('30', '30%', o.movement || '0')}</select></label>
       <label>${esc(t('Add phase'))}<select id="r-adds">${selectOption('0', t('None'), o.adds || '0')}${selectOption('2', t('+2 adds (30%)'), o.adds || '0')}${selectOption('4', t('+4 adds (30%)'), o.adds || '0')}</select></label>
@@ -131,9 +130,16 @@ export async function renderRotations(token = nextRenderToken()) {
       <label class="check"><input type="checkbox" id="r-bl" ${o.bloodlust ? 'checked' : ''}> <span class="label">${esc(t('Bloodlust'))}</span></label>
       <label class="check"><input type="checkbox" id="r-pi" ${o.pi ? 'checked' : ''}> <span class="label">${esc(t('Power Infusion'))}</span></label>
       <label class="check"><input type="checkbox" id="r-healer" ${o.healer ? 'checked' : ''}> <span class="label">${esc(t('Group healer'))} ${help(esc(t('Assumes a healer keeps your health topped during AoE burns (Hellfire) and Life Tap.')))}</span></label>
-      <label class="check"><input type="checkbox" id="r-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Plays every fight with the best set of consumables for the normal fight active (the page “Consumables” shows it). What a potion gives per second is that of the normal fight in every fight.')))}</span></label>
+      <label class="check"><input type="checkbox" id="r-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Plays every fight with the best set of consumables for the normal fight active (the page “Consumables” shows it). What a potion gives per second is that of the normal fight in every fight.')))}</span></label>`;
+  content.innerHTML = `<div class="controls">
+      ${specSelectControl('r-spec')}
+      <label><span class="label">${esc(t('Normal fight (s)'))} ${help(esc(t('Length of the fight called “Normal fight”: the same fight your gear is rated for on the upgrades page. The other fights have fixed lengths.')))}</span>
+        <input type="number" id="r-fight" min="10" max="600" step="10" value="${o.fight}"></label>
+      <label>${esc(t('Enemy level'))}<select id="r-target">${selectOption('', t('automatic'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
       <span class="spacer"></span><div class="page-meta"><span id="r-meta"></span></div>
-    </div><div id="r-body">${loading(t('Playing the fights with every rotation you could cast …'))}</div>`;
+    </div>${scenarioStrip('r-scenario', o, scenarioParts(o, { pet: isWarlock }), scenario)}
+<div id="r-body">${loading(t('Playing the fights with every rotation you could cast …'))}</div>`;
+  bindScenario('r-scenario', o);
   $('#r-spec')?.addEventListener('change', (e) => { setActiveSpec(e.target.value); renderRotations(); });
   $('#r-fight').addEventListener('change', (e) => { o.fight = Math.min(600, Math.max(10, Number(e.target.value) || 60)); renderRotations(); });
   $('#r-target').addEventListener('change', (e) => { o.target = e.target.value; renderRotations(); });
@@ -165,7 +171,7 @@ export async function renderRotations(token = nextRenderToken()) {
   if (!body) return;
   if (d.error) { body.innerHTML = errorBox(d.error); return; }
   $('#r-meta').textContent = [t('Level {level}', { level: d.level }), t('combat model {version}', { version: d.engine.version })].join(' · ');
-  body.innerHTML = `${d.engine.spellbookSource === 'assumed' ? `<div class="notice small">${t('No spellbook in the export: every trainer rank up to your level is assumed. Update the WoW Tools Forever addon and type <code>/reload</code>, then the page knows your spells.')}</div>` : ''}
+  body.innerHTML = `${d.engine.spellbookSource === 'assumed' ? spellbookNotice() : ''}
     ${d.guides.map((g, i) => `<div class="section rot-guide" id="r-${esc(g.metric)}"${i ? '' : ' style="margin-top:0"'}>
       <h2 class="heading">${esc(g.title)} ${help(guideTerms(g))}</h2>
       ${g.consumables ? `<div class="notice small">${esc(g.consumables.text)}</div>` : ''}

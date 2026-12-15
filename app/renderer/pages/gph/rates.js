@@ -1,6 +1,6 @@
 // Per Hour tab for GoldPerHour: Gold, XP, Honor & Reputation per hour with individual graphs
 // across Global (always-on), Session, and Daily history (7d, 30d, All time).
-import { DASH, esc, money, num, selectOption, state, th, upTo, when } from '../../core.js';
+import { DASH, esc, help, money, num, selectOption, state, statRow, th, upTo, when } from '../../core.js';
 import { mark, t } from '../../i18n.js';
 import { ACTIONS, duration, fmtGoldAxis, gphChart, gphRequestState, rate, sessionCatLabel, sessionKey, shareBar } from './shared.js';
 
@@ -206,28 +206,12 @@ export function renderRatesTab(d, a) {
       ? `${esc(topFac.name)}${topFac.etaSeconds ? ` · ${esc(fmtEta(topFac.etaSeconds))}` : ''}`
       : esc(t('{n} factions', { n: (src.repFactions || []).length }));
 
-    kpiHtml = `<div class="gph-kpi-strip">
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.gold}">
-        <span class="muted small">${esc(t('Gold / hour'))}</span>
-        <div class="big">${rate(src.perHour)}</div>
-        <div class="small muted">${money(src.total || 0)} · ${esc(duration(elapsed))}</div>
-      </div>
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.xp}">
-        <span class="muted small">${esc(t('XP / hour'))}</span>
-        <div class="big" style="color:${METRIC_COLORS.xp}">${fmtMetricRate(src.xpPerHour)}</div>
-        <div class="small muted">${esc(fmtCompact(src.xp || 0))} · ${xpSub}</div>
-      </div>
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.honor}">
-        <span class="muted small">${esc(t('Honor / hour'))}</span>
-        <div class="big" style="color:${METRIC_COLORS.honor}">${fmtMetricRate(src.honorPerHour)}</div>
-        <div class="small muted">${esc(fmtCompact(src.honor || 0))} · ${honorSub}</div>
-      </div>
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.rep}">
-        <span class="muted small">${esc(t('Reputation / hour'))}</span>
-        <div class="big" style="color:${METRIC_COLORS.rep}">${fmtMetricRate(src.repPerHour)}</div>
-        <div class="small muted">${esc(fmtCompact(src.rep || 0))} · ${repSub}</div>
-      </div>
-    </div>`;
+    kpiHtml = statRow([
+      [t('Gold / hour'), rate(src.perHour), `${money(src.total || 0)} · ${esc(duration(elapsed))}`],
+      [t('XP / hour'), fmtMetricRate(src.xpPerHour), `${esc(fmtCompact(src.xp || 0))} · ${xpSub}`, '', METRIC_COLORS.xp],
+      [t('Honor / hour'), fmtMetricRate(src.honorPerHour), `${esc(fmtCompact(src.honor || 0))} · ${honorSub}`, '', METRIC_COLORS.honor],
+      [t('Reputation / hour'), fmtMetricRate(src.repPerHour), `${esc(fmtCompact(src.rep || 0))} · ${repSub}`, '', METRIC_COLORS.rep],
+    ]);
 
     const samps = src.samples || [];
     graphsHtml = `<div class="section gph-two-even">
@@ -260,28 +244,12 @@ export function renderRatesTab(d, a) {
     const days = filterDailyForScope(d.daily, scope);
     const activeTime = period.activeTime || 0;
 
-    kpiHtml = `<div class="gph-kpi-strip">
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.gold}">
-        <span class="muted small">${esc(t('Gold / hour'))}</span>
-        <div class="big">${rate(period.lootPerHour)}</div>
-        <div class="small muted">${money(period.lootTotal || 0)} · ${esc(duration(activeTime))}</div>
-      </div>
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.xp}">
-        <span class="muted small">${esc(t('XP / hour'))}</span>
-        <div class="big" style="color:${METRIC_COLORS.xp}">${fmtMetricRate(period.xpPerHour)}</div>
-        <div class="small muted">${esc(fmtCompact(period.xp || 0))}</div>
-      </div>
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.honor}">
-        <span class="muted small">${esc(t('Honor / hour'))}</span>
-        <div class="big" style="color:${METRIC_COLORS.honor}">${fmtMetricRate(period.honorPerHour)}</div>
-        <div class="small muted">${esc(fmtCompact(period.honor || 0))} · ${esc(t('{n} HK', { n: num(period.hk || 0) }))}</div>
-      </div>
-      <div class="card gph-kpi" style="border-top:2px solid ${METRIC_COLORS.rep}">
-        <span class="muted small">${esc(t('Reputation / hour'))}</span>
-        <div class="big" style="color:${METRIC_COLORS.rep}">${fmtMetricRate(period.repPerHour)}</div>
-        <div class="small muted">${esc(fmtCompact(period.rep || 0))} · ${esc(t('{n} factions', { n: (period.repFactions || []).length }))}</div>
-      </div>
-    </div>`;
+    kpiHtml = statRow([
+      [t('Gold / hour'), rate(period.lootPerHour), `${money(period.lootTotal || 0)} · ${esc(duration(activeTime))}`],
+      [t('XP / hour'), fmtMetricRate(period.xpPerHour), esc(fmtCompact(period.xp || 0)), '', METRIC_COLORS.xp],
+      [t('Honor / hour'), fmtMetricRate(period.honorPerHour), `${esc(fmtCompact(period.honor || 0))} · ${esc(t('{n} HK', { n: num(period.hk || 0) }))}`, '', METRIC_COLORS.honor],
+      [t('Reputation / hour'), fmtMetricRate(period.repPerHour), `${esc(fmtCompact(period.rep || 0))} · ${esc(t('{n} factions', { n: (period.repFactions || []).length }))}`, '', METRIC_COLORS.rep],
+    ]);
 
     const daySeries = (field, rateField) => days.map((row, idx) => ({
       x: idx,
@@ -323,8 +291,7 @@ export function renderRatesTab(d, a) {
   }
 
   return `<div class="gph-bar-head" style="margin-bottom:14px">
-      <div><h2 style="margin:0">${esc(t('Per hour metrics (Gold · XP · Honor · Reputation)'))}</h2>
-        <div class="small muted" style="margin-top:4px">${esc(t('Global tracking runs continuously in the background even while a session is active.'))}</div></div>
+      <h2 style="margin:0">${esc(t('Per hour metrics (Gold · XP · Honor · Reputation)'))} ${help(esc(t('Global tracking runs continuously in the background even while a session is active.')))}</h2>
       <div class="gph-controls">${charSelect}${sessionSelect}${scopePills}${resetGlobalBtn}</div>
     </div>
     ${scope === 'global' ? gphRequestState(d) : ''}

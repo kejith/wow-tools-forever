@@ -6,7 +6,7 @@
 // ItemSubClass in the client's language), then the slot where the items of the choice have several. Items can
 // be picked into a comparison (the box in front of a row, or Ctrl/Shift-click): one chart with a line per item,
 // in prices or as the change since each item's first day, and a table that is also the legend.
-import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loading, money, nextRenderToken, num, percent, quality, saveView, selectOption, shortDay, state, terms, th } from '../core.js';
+import { $, DASH, api, cached, content, errorBox, esc, help, helpAttr, hintAttr, isCurrentRender, itemIcon, loading, money, nextRenderToken, num, percent, quality, saveView, selectOption, shortDay, state, statRow, terms, th } from '../core.js';
 import { locale, mark, t } from '../i18n.js';
 
 const MAX_ROWS = 100;
@@ -245,21 +245,20 @@ function itemHtml(d, it) {
   const gone = it.lastDay < d.lastScanDay;
   const picked = pickOf(it.id);
   const full = !picked && state.prices.picks.length >= MAX_PICKS;
-  const stat = (label, value, sub = '') => `<div><h2>${esc(label)}</h2><div class="big">${value}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div>`;
   const rows = [...days].reverse().map(([day, low, high, offers]) => `<tr><td>${esc(dateText(isoOf(d, day)))}</td>
       <td class="num">${money(low)}</td><td class="num">${high > low ? money(high) : DASH}</td><td class="num">${offers !== null ? num(offers) : DASH}</td></tr>`).join('');
   return `<div class="card">
       <div class="ph-head">${itemIcon(it.id, it.q)}<div><h3 class="${quality(it.q)}">${esc(nameOf(it))}</h3>
         <div class="small muted">${esc(t('Item ID {id}', { id: it.id }))}${gone ? ` · <span class="warn-text">${esc(t('not in the last scan'))}</span>` : ''}</div></div>
         <span class="spacer"></span><button type="button" class="ghost" data-ph-pick="${it.id}"${full ? ' disabled' : ''}>${esc(picked ? t('Remove from the comparison') : t('Add to the comparison'))}</button></div>
-      <div class="ph-stats">
-        ${stat(t('Last price'), money(it.m), esc(t('seen on {date}', { date: dateText(isoOf(d, it.lastDay)) })))}
-        ${stat(t('Lowest'), money(s.low))}
-        ${stat(t('Highest'), money(s.high))}
-        ${stat(t('Average'), money(s.average))}
-        ${stat(t('Change'), changeText(s.change), esc(t('{n} days with prices', { n: days.length })))}
-        ${stat(t('Offers'), s.offers !== null ? num(s.offers) : DASH, esc(t('on the last day')))}
-      </div>
+      ${statRow([
+    [t('Last price'), money(it.m), esc(t('seen on {date}', { date: dateText(isoOf(d, it.lastDay)) }))],
+    [t('Lowest'), money(s.low)],
+    [t('Highest'), money(s.high)],
+    [t('Average'), money(s.average)],
+    [t('Change'), changeText(s.change), esc(t('{n} days with prices', { n: days.length }))],
+    [t('Offers'), s.offers !== null ? num(s.offers) : DASH, esc(t('on the last day'))],
+  ], 'flat')}
       ${chart(d, it, days)}</div>
     <div class="section"><h2>${esc(t('Days'))}</h2><div class="card"><table class="compact"><thead><tr>${th([t('Day')], [t('Lowest price'), 'num'],
       [t('Highest minimum price'), 'num', esc(t('Auctionator notes the lowest and the highest minimum price of a day when it sees the item more than once that day.'))],
@@ -344,9 +343,8 @@ function compareHtml(d, p) {
       <td class="act-col"><button type="button" class="exclude-btn" data-ph-pick="${s.it.id}" aria-label="${esc(t('Remove from the comparison'))}"${hintAttr(t('Remove from the comparison'))}>×</button></td></tr>`;
   }).join('');
   return `<div class="card">
-      <div class="ph-compare-head"><h3>${esc(t('Comparison'))}</h3><span class="gph-pills">${pills}</span>
+      <div class="ph-compare-head"><h3>${esc(t('Comparison'))}</h3><span class="gph-pills">${pills}</span>${!pct && spread >= 10 ? help(esc(t('The prices are far apart: “Change since the first day” shows how each one moved.'))) : ''}
         <span class="spacer"></span><button type="button" class="ghost" data-ph-clear>${esc(t('Clear the comparison'))}</button></div>
-      ${!pct && spread >= 10 ? `<p class="small muted">${esc(t('The prices are far apart: “Change since the first day” shows how each one moved.'))}</p>` : ''}
       ${compareChart(d, series, pct)}
       <div class="ph-compare-wrap"><table class="compact ph-compare"><thead><tr>${th([t('Item')], [t('Last price'), 'num'],
         [t('Average'), 'num', esc(t('Over the lowest price of each day shown.'))],
