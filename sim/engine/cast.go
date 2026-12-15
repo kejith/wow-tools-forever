@@ -102,6 +102,7 @@ type CastShape struct {
 	// says whether ticks crit (weighed in per tick, not rolled).
 	TickValue   float64
 	TickBase    float64 // the tick before the crit expectation: what a tooltip shows
+	RampBase    float64 // the part of TickValue that follows the spell's Ramp (0: flat)
 	Ticks       float64
 	PeriodSec   float64
 	DurationSec float64
@@ -115,6 +116,24 @@ type CastShape struct {
 	ChainFalloff float64
 	// SelfTick is the health each tick of the channel costs the caster.
 	SelfTick float64
+}
+
+// RampFactor is how much of the base-points part of a tick is dealt, minus
+// one, when the tick lands the given time after the DoT was applied: -0.5,
+// 0 and +0.5 in the three thirds of its duration. A DoT without Ramp (or
+// without a duration) is flat.
+func (s *CastShape) RampFactor(sinceApplied float64) float64 {
+	if s.RampBase <= 0 || s.DurationSec <= 0 {
+		return 0
+	}
+	phase := int((sinceApplied - 1e-9) / (s.DurationSec / 3))
+	switch {
+	case phase <= 0:
+		return -0.5
+	case phase == 1:
+		return 0
+	}
+	return 0.5
 }
 
 // AreaHits returns how many enemies one cast of this spell hits in a fight with
@@ -486,8 +505,13 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 		s.TickLeech = sp.Periodic.Leech
 		// DoTs crit only when a talent says so; the crit is weighed into the
 		// tick value (per-tick rolls would barely move the variance).
+		critFactor := 1.0
 		if !sp.IsHeal && (sp.Periodic.Crits || st.Mods.dotMayCrit(sc)) {
-			s.TickValue *= 1 + s.CritPct/100*s.CritBonus
+			critFactor = 1 + s.CritPct/100*s.CritBonus
+			s.TickValue *= critFactor
+		}
+		if sp.Ramp {
+			s.RampBase = base * tickPct * resistMult * critFactor
 		}
 	}
 	if sp.SelfTick != nil {

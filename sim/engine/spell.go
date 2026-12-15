@@ -44,6 +44,11 @@ type Spell struct {
 	// SelfTick is the damage a channel deals to its own caster per tick
 	// (Hellfire): spell power raises it like the damage on the enemies.
 	SelfTick *Effect
+	// Ramp: the damage over time starts weak and grows (Bane of Agony). The
+	// base-points part of a tick is 50% in the first third of the duration,
+	// 100% in the second and 150% in the last; the part from spell power is
+	// flat. Over the whole duration that averages to the tooltip's value.
+	Ramp bool
 	// Physical melee/ranged combat properties decoded from DB2 or class Prepare.
 	IsPhysical bool    // uses melee/ranged hit, crit (2x), and target armor mitigation
 	IsRanged   bool    // uses ranged weapon, RAP, ranged hit/crit (Hunter shots)

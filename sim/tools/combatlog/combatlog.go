@@ -89,6 +89,24 @@ type buffRow struct {
 	cover []span
 }
 
+// Demonic Sacrifice's buffs by the school they raise (Burning Shadow and Touch of Fire in Forever): the pet
+// is traded for +15% damage of that school. The spell power in the log does not contain it.
+var sacrificeBuffs = map[int64]int64{18789: 32, 18791: 4}
+
+// sacrificeSchool is the school a Demonic Sacrifice buff raised for more than half of the time in fights,
+// or 0.
+func sacrificeSchool(rows *omap[int64, *buffRow], active float64) int64 {
+	for _, b := range rows.values() {
+		if school, ok := sacrificeBuffs[b.on.spell]; ok && active > 0 && covered(b.cover) > active/2 {
+			return school
+		}
+	}
+	return 0
+}
+
+// sacrificeBonus is the factor the model's numbers of a school get for the sacrificed pet.
+const sacrificeBonus = 1.15
+
 type auraKey struct {
 	spell int64
 	dst   string
@@ -394,6 +412,7 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 			numbers = n
 		}
 	}
+	sacSchool := sacrificeSchool(buffRows, active)
 	merge(rows)
 	ends := channels(events, spans, log.deaths, numbers)
 	total := pyfmt.Sum(fightDamage...)
@@ -432,6 +451,11 @@ func Compute(wow, char, file string, gap float64, model bool) (*pyjson.Obj, erro
 		var m *run.SpellNumbers
 		if r.pet == "" {
 			if n, ok := numbers[r.spellID]; ok {
+				if sacSchool != 0 && r.school == sacSchool { // the model's numbers are those of the sheet
+					n.DirectMin *= sacrificeBonus
+					n.DirectMax *= sacrificeBonus
+					n.Periodic *= sacrificeBonus
+				}
 				m = &n
 			}
 		}

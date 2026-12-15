@@ -292,7 +292,11 @@ func (p *player) playWith(rng *rand.Rand, rec *record, sc *playScratch) (perSec,
 						}
 					} else {
 						mult := liveMult(dots[d].act.Spell, sh.School, k, tickT, true) * snap
-						gain(dots[d].act.Spell, sh.TickValue*dotOn[idx]*mult, sh.TickLeech)
+						tick := sh.TickValue
+						if sh.RampBase > 0 {
+							tick += sh.RampBase * sh.RampFactor(tickT-(dotEnd[idx]-sh.DurationSec))
+						}
+						gain(dots[d].act.Spell, tick*dotOn[idx]*mult, sh.TickLeech)
 					}
 					if procs != nil {
 						if bonus := procs.onEvent(TriggerPeriodicTick, sh.School, tickT, dotOn[idx], rng); bonus > 0 {

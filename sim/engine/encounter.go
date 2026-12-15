@@ -138,9 +138,16 @@ func ApplyRaidPreset(st *State, fight Fight) (*State, Fight) {
 	}
 
 	if hasSac {
-		// Demonic Sacrifice: +15% Shadow (Succubus) or +15% Fire (Imp) damage, no active pet.
-		schoolDmg[Shadow] += 15
-		schoolDmg[Fire] += 15
+		// Demonic Sacrifice: the pet is gone and the warlock gets one
+		// buff of +15% damage in a single school: Burning Shadow (Succubus,
+		// shadow) or Touch of Fire (Imp, fire). A Destruction warlock is
+		// taken to sacrifice the Imp, everyone else the Succubus. (A combat
+		// log of an Affliction warlock showed the shadow buff alone.)
+		if st.Spec == "destruction" {
+			schoolDmg[Fire] += 15
+		} else {
+			schoolDmg[Shadow] += 15
+		}
 	}
 
 	// Individual granular buff/debuff toggles (can be combined freely with presets).

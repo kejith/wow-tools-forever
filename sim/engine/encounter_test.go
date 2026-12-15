@@ -116,3 +116,21 @@ func TestHasHealerLiftsHellfireBurnFloor(t *testing.T) {
 		t.Fatalf("HasHealer should allow fuller Hellfire channeling: solo=%.1f healed=%.1f", solo.PerSec, healed.PerSec)
 	}
 }
+
+// Demonic Sacrifice gives +15% damage in one school: shadow for the Succubus
+// (Affliction), fire for the Imp (Destruction), not both.
+func TestDemonicSacrificeBoostsOneSchool(t *testing.T) {
+	for spec, want := range map[string]School{"affliction": Shadow, "destruction": Fire} {
+		st := &State{Level: 60, ClassFile: "WARLOCK", Spec: spec, HealthMax: 4000, ManaMax: 10000}
+		eff, f := ApplyRaidPreset(st, Fight{Seconds: 60, PetKind: "sacrifice"})
+		if f.PetKind != "" {
+			t.Fatalf("the sacrificed pet is gone, got %q", f.PetKind)
+		}
+		for _, sc := range []School{Shadow, Fire} {
+			got := eff.Mods.SchoolDamagePct[sc] - st.Mods.SchoolDamagePct[sc]
+			if sc == want && got != 15 || sc != want && got != 0 {
+				t.Errorf("%s: school %d got +%.0f%%, want +%.0f%%", spec, sc, got, map[bool]float64{true: 15}[sc == want])
+			}
+		}
+	}
+}

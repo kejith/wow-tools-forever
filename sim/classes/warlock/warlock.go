@@ -58,6 +58,13 @@ func Prepare(cat *catalog.Catalog) {
 func prepare(cat *catalog.Catalog) {
 	cat.LinkPeriodicTrigger(Hellfire, true, false, true)
 	cat.LinkAreaDummyPulse(RainOfFire, false, false, true)
+	// Bane of Agony: the ticks grow over the duration (checked against real
+	// combat logs; see docs/combat-engine.md).
+	for _, id := range cat.Chains[CurseOfAgony] {
+		if sp := cat.Spells[id]; sp != nil && sp.Periodic != nil {
+			sp.Ramp = true
+		}
+	}
 }
 
 // AreaSpells are the best known ranks of the spells that are only offered
