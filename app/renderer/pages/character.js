@@ -6,6 +6,7 @@ import { consumablesSection, loadConsumables } from './consumables.js';
 import { damageSection } from './damage.js';
 import { enchantsSection, loadEnchants } from './enchants.js';
 import { healingSection } from './healing.js';
+import { loadTalents, talentsSection } from './talents.js';
 
 // Slot IDs and order of the in-game character window (Classic layout).
 const PAPERDOLL = {
@@ -198,7 +199,8 @@ export async function renderCharacter(token = nextRenderToken()) {
     ...(d.metric === 'dps' ? [[d.deals, 'dmg', t('Damage')], [d.heals, 'heal', t('Healing')]]
       : [[d.heals, 'heal', t('Healing')], [d.deals, 'dmg', t('Damage')]]).filter(([on]) => on).map(([, key, label]) => ({ key, label })),
     { key: 'ench', label: t('Enchants') },
-    { key: 'cons', label: t('Consumables') }];
+    { key: 'cons', label: t('Consumables') },
+    { key: 'tal', label: t('Talents') }];
   const activeTab = tabDefs.some((x) => x.key === state.character.tab) ? state.character.tab : 'gear';
   state.character.tab = activeTab;
   if (state.page === 'character') setTabs(tabDefs, activeTab, activateCharTab);
@@ -226,7 +228,8 @@ export async function renderCharacter(token = nextRenderToken()) {
     </div>
     ${(d.metric === 'dps' ? [dmg, heal] : [heal, dmg]).join('')}
     <div class="tab-panel" data-char-panel="ench" id="c-ench"${activeTab === 'ench' ? '' : ' hidden'}>${loading(t('Rating permanent enchants per slot …'))}</div>
-    <div class="tab-panel" data-char-panel="cons" id="c-cons"${activeTab === 'cons' ? '' : ' hidden'}>${loading(t('Rating the consumables for a fight …'))}</div>`;
+    <div class="tab-panel" data-char-panel="cons" id="c-cons"${activeTab === 'cons' ? '' : ' hidden'}>${loading(t('Rating the consumables for a fight …'))}</div>
+    <div class="tab-panel" data-char-panel="tal" id="c-tal"${activeTab === 'tal' ? '' : ' hidden'}>${loading(t('Rating every talent point and searching the best moves …'))}</div>`;
   // The heal table, the damage analysis, the enchants and the consumables take a few engine runs each: the page stands,
   // the sections follow.
   const char = state.char;
@@ -241,6 +244,7 @@ export async function renderCharacter(token = nextRenderToken()) {
     d.deals ? fill('#c-dmg', () => cached(`damage:${char}:${spec}`, () => api.bridge('damage', { char, spec })), damageSection) : null,
     fill('#c-ench', () => loadEnchants(char), enchantsSection),
     fill('#c-cons', () => loadConsumables(char), consumablesSection),
+    fill('#c-tal', () => loadTalents(char), talentsSection),
   ]);
 }
 

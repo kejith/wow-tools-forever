@@ -64,6 +64,16 @@ Every DPS spec was compared with a published Monte-Carlo simulator and its numbe
 
 Known gaps (reported as "not modeled" by the coverage, or assumptions marked `unverified` in `overrides.json`): Overpower, Deep Wounds, Recklessness and Reckless Swings (warrior); pet talents, Bestial Wrath and Summon Hawk (hunter); Unsealed Wrath and Sanctified Judgement (paladin); Missile Barrage, Pyroblast with Heating Up, Combustion, Arcane Wrath's mana share and weaving Arcane Blast with Arcane Missiles (mage); the Destruction and Demonology kits beyond Shadow Bolt and Immolate (warlock); Shifting Power, Rend and Tear and Eclipse's cast time (druid); Mutilate, Ambush and Adrenaline Rush's energy (rogue); Windfury Totem (shaman). The level-based partial resist and crit suppression against higher-level targets that other simulators assume are not applied: nothing in the client confirms them for Forever.
 
+## Talent Point Optimizer (`sim/tools/talents`, bridge command `talents`)
+
+Rates every talent point of a character on its gear and searches the re-specs that gain the most of the default metric (`run.DefaultMetric`: DPS, HPS for healers).
+
+- **Tree**: the legal space comes from the trait tables (`LoadTree`: TraitNode, TraitNodeEntry, TraitEdge, TraitNodeGroupXTraitNode, TraitNodeGroupXTraitCond, TraitCond; downloaded into the cache like the other tables), not from the old Talent/TalentTab tables. A node is available when the points spent in the rows above reach the row's condition (the node's own points do not count) and when its prerequisite nodes are at maximum rank; edges are oriented by their Y position because the tables list some twice or reversed. Choice nodes cannot be moved. The snapshot lists only talents with points, so the exported groups give the three spec trees and `TraitDefinition.SpellID` maps talents to nodes.
+- **Value of a point** (`Searcher.Points`): the metric one point less and one more, from `run.Prepare` on the real input with the candidate's talent ranks. Talents that are part of the character sheet (hit, crit, attributes, spell power from intellect, ...) are applied as a stat delta (`talents.SheetChange`), as the snapshot's sheet already contains them. Talents whose sheet effect has no delta are `unknown`.
+- **Kinds** (from the coverage): `exact`, `partial` (some effects modeled: a lower bound), `unknown` ("not modeled, value unknown") and `none` (cannot change the metric: range, threat, a spell the rotation never casts). Points are only taken from `exact` or `none` talents and only go into `exact` or `partial` ones; `none` talents are flagged "no effect" in the plan because they may matter outside the model.
+- **Search** (`Searcher.Search`): a hill climb over single-point and whole-transfer moves (and unspent points), at most five moves, within a time budget of a few seconds on all cores; the character's spec stays the biggest tree. Candidates per round are ordered by the single-point values and then rated by the engine.
+- **Not given**: the gold cost of a re-spec (no table has it). A move is a modeled gain, not a guarantee: values come from the engine's fight, not from the game.
+
 ## Testing & Verification
 
 ```bash

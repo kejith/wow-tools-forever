@@ -20,7 +20,7 @@ Zero-dependency ES modules using native DOM APIs and CSS custom properties:
 - **`i18n.js` & `locales/de.js`:** Gettext-style translations (`t`, `mark`, `data-i18n*`).
 - **`wails.js`:** Thin wrapper around `window.go.main.App.*` bindings.
 - **`pages/`:**
-  - `connection.js`, `character.js`, `writs.js`, `recipes.js`, `enchants.js`, `consumables.js`, `rotations.js`, `damage.js`, `healing.js`, `combatlog.js`, `pricehistory.js`.
+  - `connection.js`, `character.js`, `writs.js`, `recipes.js`, `enchants.js`, `consumables.js`, `talents.js` (the "Talents" tab of the Character page: bridge command `talents`, value of every talent point and the best re-spec), `rotations.js`, `damage.js`, `healing.js`, `combatlog.js`, `pricehistory.js`.
   - `goldperhour.js` + `pages/gph/{shared.js,tabs.js,settings.js}`.
   - `upgrades.js` + `pages/upgrades/{shared.js,ah.js,bis.js}`.
 

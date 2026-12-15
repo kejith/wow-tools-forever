@@ -97,9 +97,16 @@ type Info struct {
 	Exact      bool   // every value came from the trait tables
 	Mods       []engine.SpellMod
 	Bases      map[int]bool // base ids of the spells a rule changes
+	// Unmodeled is the reason of an effect the model has no number for. The
+	// talent may still be used (Status), then it is only partly modeled:
+	// what the model gives it is a lower bound.
+	Unmodeled string
 }
 
 func (i *Info) set(status, reason string) {
+	if status == StatusUnmodeled {
+		i.Unmodeled = reason
+	}
 	if Better(status, i.Status) {
 		i.Status, i.Reason = status, reason
 	}
