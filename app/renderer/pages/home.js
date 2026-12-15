@@ -80,7 +80,7 @@ const KIND = { gear: 'Gear', enchant: 'Enchant', consumable: 'Consumables', trai
 
 function rank(actions) {
   // Free gain first, then the most gain per gold; actions without a known price after those.
-  const score = (a) => (a.trainer ? Number.MAX_VALUE : a.cost === null ? -1 : a.cost <= 0 ? Infinity : a.gain / goldOf(a.cost));
+  const score = (a) => (a.trainer ? (a.gain > 0 ? Number.MAX_VALUE : -2) : a.cost === null ? -1 : a.cost <= 0 ? Infinity : a.gain / goldOf(a.cost));
   return actions.map((a) => ({ ...a, per: a.cost > 0 ? (a.gain / goldOf(a.cost)) * 100 : null })).sort((a, b) => score(b) - score(a));
 }
 

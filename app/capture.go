@@ -207,6 +207,9 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 				shot("character-consumables")
 				a.captureScrolled(shot, "#c-cons .cons-grid", "character-consumables-kinds")
 			}
+			if a.clickTab(`#page-tabs [data-tab="tal"]`) {
+				shot("character-talents")
+			}
 			a.clickTab(`#page-tabs [data-tab="gear"]`)
 		case "upgrades":
 			a.captureUpgradeDetails(shot)
