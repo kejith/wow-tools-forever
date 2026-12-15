@@ -14,7 +14,8 @@ import (
 // number is simengine.NUMBER (Python's \d: every Unicode decimal digit).
 var number = regexp.MustCompile(`\p{Nd}+(?:[.,]\p{Nd}+)?`)
 
-// GCDSec is the engine's global cooldown: no cast occupies less time.
+// GCDSec is the engine's global cooldown without haste: no cast occupies less time. A spell's own
+// (hasted) value is run.SpellNumbers.GCDSec.
 const GCDSec = 1.5
 
 // Off is one spell rank the tooltip check found off.
@@ -159,7 +160,11 @@ func TooltipCheck(spells []run.SpellNumbers, book *sv.Table, coverage *run.Cover
 				c.Off = append(c.Off, o)
 			}
 		}
-		if cast != 0 && math.Abs(math.Max(cast, GCDSec)-n.CastSec) > 0.02 {
+		gcd := GCDSec
+		if n.GCDSec > 0 {
+			gcd = n.GCDSec
+		}
+		if cast != 0 && math.Abs(math.Max(cast, gcd)-n.CastSec) > 0.02 {
 			o := who
 			o.Kind, o.Model, o.Game = "cast", []float64{pyfmt.Round(n.CastSec, 2)}, pyfmt.Round(cast, 2)
 			c.Off = append(c.Off, o)

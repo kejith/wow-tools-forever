@@ -21,6 +21,27 @@ type CastResult struct {
 
 const defaultGCDMs = 1500
 
+// minHastedGCDSec is the shortest global cooldown spell haste can bring a
+// spell down to (the usual client floor; the logs only show 15% haste, which
+// stays above it).
+const minHastedGCDSec = 1.0
+
+// GCDOf is the global cooldown of a spell in seconds. Spell haste shortens it
+// like the cast time: a Forever combat log shows 1.5 s without haste and 1.3 s
+// (1.5 / 1.15) with 15% haste, and the same cast times (Immolate 2.0 s to 1.74 s).
+// Physical abilities are not scaled by spell haste, and no GCD is lowered under
+// minHastedGCDSec (a base GCD that is already shorter stays as it is).
+func GCDOf(baseMs int, hastePct float64, physical bool) float64 {
+	if baseMs <= 0 {
+		baseMs = defaultGCDMs
+	}
+	gcd := float64(baseMs) / 1000
+	if physical || hastePct <= 0 {
+		return gcd
+	}
+	return math.Max(math.Min(gcd, minHastedGCDSec), gcd/(1+hastePct/100))
+}
+
 // ExpectedSpellResist returns the expected damage fraction resisted by a target
 // with magic resistance `res` against a caster of `casterLevel` with `spellPen`.
 // Formula from Forever's Camelot/PaperDollFrameStats.lua:234:
@@ -260,19 +281,15 @@ func ShapeIn(sp *Spell, st *State, tgt Target, ctx *Context) CastShape {
 	s := CastShape{School: sc, IsHeal: sp.IsHeal, CritBonus: critBonus,
 		Area: sp.Area, AreaMax: sp.AreaMax, ChainFalloff: sp.ChainFalloff}
 
-	// Time: talents may shorten the cast; haste shortens it further. The GCD
-	// is not haste-scaled (Classic rule, unverified for Forever).
+	// Time: talents may shorten the cast; haste shortens it further, and the
+	// GCD as well (GCDOf). Channels and periodic ticks are not hasted.
 	castMs := float64(sp.CastMs) + st.Mods.flat(OpCastTime, sp)
 	castMs *= st.Mods.pct(OpCastTime, sp)
 	if castMs < 0 {
 		castMs = 0
 	}
 	castSec := castMs / 1000 / (1 + st.HastePct/100)
-	gcdMs := sp.GCDMs
-	if gcdMs <= 0 {
-		gcdMs = defaultGCDMs
-	}
-	s.GCDSec = float64(gcdMs) / 1000
+	s.GCDSec = GCDOf(sp.GCDMs, st.HastePct, sp.IsPhysical)
 	s.ExecuteSec = castSec
 	if s.GCDSec > s.ExecuteSec {
 		s.ExecuteSec = s.GCDSec

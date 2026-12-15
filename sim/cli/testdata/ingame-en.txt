@@ -189,30 +189,30 @@
 
 == Brakk (Level 53) ==
 
-[AH-Upgrades] Budget 221g 65s 8c · Kampfmodell: 326,4 DPS jetzt
-  Bestes Paket fürs Budget  +31,9 DPS für 94g 31s 94c
-    Schnallengürtel des Kuriers  Hals +5,6 · in deinen Taschen  
-   *Kleiner ewiger Zauberstab  Zauberstab +3,1  1g 32s 99c
-   *Kultistenmanschetten  Handgelenk +3,6  4g 99s 98c
-   *Geisterzwirnhose  Beine +3,2  5g 99s 98c
-   *Robe der Winternacht  Brust +13,1  53g 99s 99c
-   *Spitze des Steinformers  Waffenhand +3,4  27g 99s
+[AH-Upgrades] Budget 221g 65s 8c · Kampfmodell: 334,2 DPS jetzt
+  Bestes Paket fürs Budget  +33,2 DPS für 94g 31s 94c
+    Schnallengürtel des Kuriers  Hals +5,8 · in deinen Taschen  
+   *Kleiner ewiger Zauberstab  Zauberstab +3,2  1g 32s 99c
+   *Kultistenmanschetten  Handgelenk +3,1  4g 99s 98c
+   *Geisterzwirnhose  Beine +3,3  5g 99s 98c
+   *Robe der Winternacht  Brust +13,9  53g 99s 99c
+   *Spitze des Steinformers  Waffenhand +3,9  27g 99s
   Hals  jetzt: Halsschmuck des Hochschamanen
-    Schnallengürtel des Kuriers  +5,6 · in deinen Taschen  
+    Schnallengürtel des Kuriers  +5,8 · in deinen Taschen  
   Schulter  jetzt: Schattenzwirnschultern
-    Teufelsstoffschultern  +5,7 · ab Stufe 57  6g 45s
+    Teufelsstoffschultern  +5,9 · ab Stufe 57  6g 45s
   Brust  jetzt: Elementargewandung
-    Robe der Winternacht  +13,8  53g 99s 99c
+    Robe der Winternacht  +14,5  53g 99s 99c
   Beine  jetzt: Schattenzwirnhose
-    Geisterzwirnhose  +3,2  5g 99s 98c
+    Geisterzwirnhose  +3,3  5g 99s 98c
   Handgelenk  jetzt: Blutbandarmschienen
-    Kultistenmanschetten  +3,5  4g 99s 98c
-    Gepeinigte Stulpen  +1,5  19g
+    Kultistenmanschetten  +3,0  4g 99s 98c
+    Gepeinigte Stulpen  +1,1  19g
   Waffenhand  jetzt: Hypnoseklinge
-    Spitze des Steinformers  +3,5  27g 99s
+    Spitze des Steinformers  +3,4  27g 99s
   Zauberstab  jetzt: Zauberstab des Gezeitenlieds
-    Kleiner ewiger Zauberstab  +3,4  1g 32s 99c
-    Verwirbelter Netherzauberstab  +2,1 · in deinen Taschen  
+    Kleiner ewiger Zauberstab  +3,2  1g 32s 99c
+    Verwirbelter Netherzauberstab  +1,9 · in deinen Taschen  
   Mit Spezialeffekt  die Skala kann sie nicht bewerten
     Lapidis Tidesippe-Humpen  Schildhand  3g 5s 67c
     Sandbedeckte Seidenschärpe  Taille  4g 90s
@@ -347,7 +347,7 @@
     Rezept: Murlocflossensuppe  Gewinn 2s 36c · bezahlt nach 38.1x herstellen  89s 92c
 
 [Verbrauchsgüter] Stufe 53
-  Kampf-Set  +174,7 DPS
+  Kampf-Set  +179,8 DPS
    *Fläschchen mit oberster Macht  +150 Zaubermacht (2 Std.)  19g 75s 99c
    *Elixier der Schattenmacht  +40 Schattenzaubermacht (30 Min.)  1g 34s
    *Großes Arkanelixier  +35 Zaubermacht (1 Std.)  89s 19c

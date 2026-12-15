@@ -7,102 +7,106 @@ Mana per 5 sec.: 10.0 while casting, 118.8 outside the five-second rule | Life T
   The rotations cast the highest rank of each spell; a lower rank is in the table for its damage per mana.
 
 Which rotation when
-  Maximum damage: 309.3 DPS, your mana pays for 48 s of it
+  Maximum damage: 316.5 DPS, your mana pays for 48 s of it
     The normal fight as if your mana never ran out: the most damage you can do in 60 seconds, whatever it costs. Your mana pays for 48 s of it. A fight that lasts longer needs the rotation of the normal fight.
     1. Fluch der Elemente (Rang 4): cast it first and keep it on the enemy: your spells deal 10% more under it
-    2. Omen der Pein (Rang 5) (82.8 DPS): keep it on the enemy
+    2. Omen der Pein (Rang 5) (81.2 DPS): keep it on the enemy
     3. Verderbnis (Rang 5) (58.6 DPS): keep it on the enemy
-    4. Lebensentzug (Rang 3) (29.9 DPS): keep it on the enemy
-    5. Todesmantel (Rang 2) (8.9 DPS): whenever it is ready
-    6. Zermürben (Rang 1) (129.1 DPS): fills the rest of the time
-    Left out: Feuerbrand (Rang 6) (-0.4), Seelenfeuer (Rang 1) (-9.9), Schattenblitz (Rang 8) (-42.5), Blutsauger (Rang 5) (-92.5), Sengender Schmerz (Rang 3) (-107.1), Seelendieb (Rang 3) (-148.0)
-  Sustained damage: 278.1 DPS
-    10 minutes of fighting without a break. From 4:03 min on the health is too low for Aderlass (Rang 5): Blutsauger (Rang 5) brings it back. At the end 9% mana and 85% health are left.
+    4. Lebensentzug (Rang 3) (29.0 DPS): keep it on the enemy
+    5. Feuerbrand (Rang 6) (22.2 DPS): keep it on the enemy
+    6. Zermürben (Rang 1) (125.5 DPS): fills the rest of the time
+    Left out: Todesmantel (Rang 2) (-0.7), Seelenfeuer (Rang 1) (-11.4), Schattenblitz (Rang 8) (-40.1), Blutsauger (Rang 5) (-89.1), Sengender Schmerz (Rang 3) (-102.2), Seelendieb (Rang 3) (-152.8)
+  Sustained damage: 287.7 DPS
+    10 minutes of fighting without a break. From 4:02 min on the health is too low for Aderlass (Rang 5): Blutsauger (Rang 5) brings it back. At the end 10% mana and 88% health are left.
     1. Fluch der Elemente (Rang 4): cast it first and keep it on the enemy: your spells deal 10% more under it
-    2. Omen der Pein (Rang 5) (72.2 DPS): keep it on the enemy
-    3. Verderbnis (Rang 5) (62.9 DPS): keep it on the enemy
-    4. Lebensentzug (Rang 3) (26.4 DPS): keep it on the enemy
-    5. Zermürben (Rang 1) (108.6 DPS): fills the rest of the time
-    6. Aderlass (Rang 5): as soon as the health allows it and the mana has room for it, and when the mana is gone
-    7. Blutsauger (Rang 5) (8.0 DPS): when the health is too low to trade for mana and the mana is running out (first after 4:03 min)
-    Left out: Todesmantel (Rang 2) (-4.2), Seelenfeuer (Rang 1) (-18.3), Feuerbrand (Rang 6) (-26.5), Schattenblitz (Rang 8) (-73.1), Sengender Schmerz (Rang 3) (-117.8), Seelendieb (Rang 3) (-117.9)
-  Normal fight: 304.1 DPS
+    2. Omen der Pein (Rang 5) (75.4 DPS): keep it on the enemy
+    3. Verderbnis (Rang 5) (60.7 DPS): keep it on the enemy
+    4. Lebensentzug (Rang 3) (26.6 DPS): keep it on the enemy
+    5. Todesmantel (Rang 2) (4.4 DPS): whenever it is ready
+    6. Zermürben (Rang 1) (110.5 DPS): fills the rest of the time
+    7. Aderlass (Rang 5): as soon as the health allows it and the mana has room for it, and when the mana is gone
+    8. Blutsauger (Rang 5) (10.2 DPS): when the health is too low to trade for mana and the mana is running out (first after 4:02 min)
+    Left out: Seelenfeuer (Rang 1) (-17.6), Feuerbrand (Rang 6) (-23.7), Schattenblitz (Rang 8) (-72.9), Sengender Schmerz (Rang 3) (-116.3), Seelendieb (Rang 3) (-122.6)
+  Normal fight: 315.2 DPS
     60 seconds against an enemy 2 levels above you: the fight your gear is rated for. The mana lasts with Aderlass (Rang 5). At the end 13% mana and 100% health are left.
     1. Fluch der Elemente (Rang 4): cast it first and keep it on the enemy: your spells deal 10% more under it
     2. Omen der Pein (Rang 5) (76.2 DPS): keep it on the enemy
-    3. Verderbnis (Rang 5) (65.4 DPS): keep it on the enemy
-    4. Lebensentzug (Rang 3) (25.2 DPS): keep it on the enemy
+    3. Verderbnis (Rang 5) (63.1 DPS): keep it on the enemy
+    4. Lebensentzug (Rang 3) (29.0 DPS): keep it on the enemy
     5. Feuerbrand (Rang 6) (25.6 DPS): keep it on the enemy
-    6. Zermürben (Rang 1) (111.6 DPS): fills the rest of the time
-    7. Aderlass (Rang 5): as soon as the health bar is full and the mana has room for it, and when the mana is gone
-    Left out: Todesmantel (Rang 2) (-14.5), Seelenfeuer (Rang 1) (-22.1), Schattenblitz (Rang 8) (-85.2), Blutsauger (Rang 5) (-89.2), Sengender Schmerz (Rang 3) (-107.3), Seelendieb (Rang 3) (-143.8)
-  Quick kill: 263.6 DPS
-    An enemy that dies in 15 seconds. The mana lasts for the whole fight. At the end 59% mana and 100% health are left.
-    1. Omen der Pein (Rang 5) (66.2 DPS): keep it on the enemy
-    2. Verderbnis (Rang 5) (57.4 DPS): keep it on the enemy
-    3. Lebensentzug (Rang 3) (20.4 DPS): keep it on the enemy
-    4. Todesmantel (Rang 2) (32.3 DPS): whenever it is ready
-    5. Zermürben (Rang 1) (87.3 DPS): fills the rest of the time
-    Left out: Feuerbrand (Rang 6) (-0.5), Fluch der Elemente (Rang 4) (-5.0), Schattenblitz (Rang 8) (-29.3), Seelenfeuer (Rang 1) (-33.2), Blutsauger (Rang 5) (-68.1), Sengender Schmerz (Rang 3) (-77.1), Seelendieb (Rang 3) (-85.2)
-  Boss: 267.6 DPS
-    3 minutes against an enemy 3 levels above you. The mana lasts with Aderlass (Rang 5). At the end 18% mana and 79% health are left.
+    6. Todesmantel (Rang 2) (8.9 DPS): whenever it is ready
+    7. Zermürben (Rang 1) (112.4 DPS): fills the rest of the time
+    8. Aderlass (Rang 5): as soon as the health bar is full and the mana has room for it, and when the mana is gone
+    Left out: Seelenfeuer (Rang 1) (-26.9), Schattenblitz (Rang 8) (-85.4), Blutsauger (Rang 5) (-99.5), Sengender Schmerz (Rang 3) (-111.0), Seelendieb (Rang 3) (-155.6)
+  Quick kill: 287.7 DPS
+    An enemy that dies in 15 seconds. The mana lasts for the whole fight. At the end 74% mana and 100% health are left.
+    1. Omen der Pein (Rang 5) (78.3 DPS): keep it on the enemy
+    2. Verderbnis (Rang 5) (65.6 DPS): keep it on the enemy
+    3. Lebensentzug (Rang 3) (23.8 DPS): keep it on the enemy
+    4. Zermürben (Rang 1) (120.0 DPS): fills the rest of the time
+    Left out: Feuerbrand (Rang 6) (-1.4), Todesmantel (Rang 2) (-1.4), Fluch der Elemente (Rang 4) (-6.8), Schattenblitz (Rang 8) (-46.5), Seelenfeuer (Rang 1) (-47.4), Blutsauger (Rang 5) (-76.1), Sengender Schmerz (Rang 3) (-87.6), Seelendieb (Rang 3) (-94.7)
+  Boss: 279.2 DPS
+    3 minutes against an enemy 3 levels above you. The mana lasts with Aderlass (Rang 5). At the end 19% mana and 81% health are left.
     1. Fluch der Elemente (Rang 4): cast it first and keep it on the enemy: your spells deal 10% more under it
-    2. Omen der Pein (Rang 5) (72.3 DPS): keep it on the enemy
-    3. Verderbnis (Rang 5) (66.1 DPS): keep it on the enemy
-    4. Lebensentzug (Rang 3) (25.6 DPS): keep it on the enemy
-    5. Zermürben (Rang 1) (103.5 DPS): fills the rest of the time
-    6. Aderlass (Rang 5): as soon as the health bar is full and the mana has room for it, and when the mana is gone
-    Left out: Todesmantel (Rang 2) (-1.8), Seelenfeuer (Rang 1) (-14.2), Feuerbrand (Rang 6) (-29.3), Schattenblitz (Rang 8) (-79.0), Sengender Schmerz (Rang 3) (-98.0), Seelendieb (Rang 3) (-109.6)
-  Several enemies: 401.7 DPS
-    3 enemies at once that live for 30 seconds; the number is the damage on all of them together. The mana lasts for the whole fight. At the end 5% mana and 46% health are left.
-    1. Omen der Pein (Rang 5) (111.4 DPS): keep it on every enemy
+    2. Omen der Pein (Rang 5) (77.8 DPS): keep it on the enemy
+    3. Verderbnis (Rang 5) (59.4 DPS): keep it on the enemy
+    4. Lebensentzug (Rang 3) (28.7 DPS): keep it on the enemy
+    5. Todesmantel (Rang 2) (5.3 DPS): whenever it is ready
+    6. Zermürben (Rang 1) (108.1 DPS): fills the rest of the time
+    7. Aderlass (Rang 5): as soon as the health bar is full and the mana has room for it, and when the mana is gone
+    Left out: Seelenfeuer (Rang 1) (-14.4), Feuerbrand (Rang 6) (-36.8), Schattenblitz (Rang 8) (-77.0), Sengender Schmerz (Rang 3) (-104.2), Seelendieb (Rang 3) (-122.5)
+  Several enemies: 411.2 DPS
+    3 enemies at once that live for 30 seconds; the number is the damage on all of them together. The mana lasts for the whole fight. At the end 10% mana and 46% health are left.
+    1. Omen der Pein (Rang 5) (108.4 DPS): keep it on every enemy
     2. Verderbnis (Rang 5) (73.8 DPS): keep it on every enemy
     3. Höllenfeuer (Rang 2) (148.5 DPS): once the spells above are up, while your health is above 40%: it hits every enemy and costs you 146 health per second
     4. Feuerregen (Rang 3) (67.9 DPS): fills the rest of the time and hits every enemy at once
-    Left out: Seelendieb (Rang 3) (-7.5), Schattenblitz (Rang 8) (-7.5), Feuerbrand (Rang 6) (-7.5), Blutsauger (Rang 5) (-7.5), Zermürben (Rang 1) (-7.5), Fluch der Elemente (Rang 4) (-7.7), Sengender Schmerz (Rang 3) (-8.7), Lebensentzug (Rang 3) (-24.0)
-  Many enemies: 700.3 DPS
-    6 enemies at once that live for 20 seconds; the number is the damage on all of them together. The mana lasts for the whole fight. At the end 45% mana and 46% health are left.
-    1. Höllenfeuer (Rang 2) (445.5 DPS): once the spells above are up, while your health is above 40%: it hits every enemy and costs you 146 health per second
-    2. Feuerregen (Rang 3) (254.8 DPS): fills the rest of the time and hits every enemy at once
-    Left out: Omen der Pein (Rang 5) (-44.9), Seelendieb (Rang 3) (-47.0), Schattenblitz (Rang 8) (-47.0), Blutsauger (Rang 5) (-47.0), Sengender Schmerz (Rang 3) (-47.0), Zermürben (Rang 1) (-47.0), Verderbnis (Rang 5) (-70.3), Lebensentzug (Rang 3) (-176.2), Feuerbrand (Rang 6) (-176.7), Fluch der Elemente (Rang 4) (-208.1)
-  Your gear is rated by a faster estimate of the normal fight: 326.4 DPS over 60 s.
+    5. Blutsauger (Rang 5) (12.5 DPS): when the health is too low to trade for mana and the mana is running out (first after 26 s)
+    Left out: Fluch der Elemente (Rang 4) (-4.5), Zermürben (Rang 1) (-4.5), Feuerbrand (Rang 6) (-12.2), Sengender Schmerz (Rang 3) (-12.2), Schattenblitz (Rang 8) (-13.1), Lebensentzug (Rang 3) (-13.8), Seelendieb (Rang 3) (-14.6)
+  Many enemies: 713.3 DPS
+    6 enemies at once that live for 20 seconds; the number is the damage on all of them together. The mana lasts for the whole fight. At the end 41% mana and 45% health are left.
+    1. Omen der Pein (Rang 5) (216.8 DPS): keep it on every enemy
+    2. Höllenfeuer (Rang 2) (445.5 DPS): once the spells above are up, while your health is above 40%: it hits every enemy and costs you 146 health per second
+    3. Feuerregen (Rang 3) (51.0 DPS): fills the rest of the time and hits every enemy at once
+    Left out: Verderbnis (Rang 5) (-32.3), Zermürben (Rang 1) (-33.0), Blutsauger (Rang 5) (-40.5), Sengender Schmerz (Rang 3) (-44.4), Seelendieb (Rang 3) (-51.0), Schattenblitz (Rang 8) (-51.0), Fluch der Elemente (Rang 4) (-167.2), Lebensentzug (Rang 3) (-175.2), Feuerbrand (Rang 6) (-189.7)
+  Your gear is rated by a faster estimate of the normal fight: 334.2 DPS over 60 s.
 
 Rotations by group size (1-8, 9+)
 Group size  DPS    Per enemy  Rotation
-1 enemy     286.0  286.0      Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Lebensentzug (Rang 3) -> Feuerbrand (Rang 6) -> Todesmantel (Rang 2) -> Zermürben (Rang 1)
-2 enemies   312.5  156.2      Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Feuerbrand (Rang 6) -> Höllenfeuer (Rang 2) -> Zermürben (Rang 1)
-3 enemies   401.7  133.9      Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3)
-4 enemies   472.5  118.1      Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Schattenblitz (Rang 8) -> Blutsauger (Rang 5)
-5 enemies   556.5  111.3      Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Blutsauger (Rang 5)
-6 enemies   646.7  107.8      Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3)
-7 enemies   745.9  106.6      Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3)
-8 enemies   799.9  100.0      Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3)
+1 enemy     300.9  300.9      Fluch der Elemente (Rang 4) -> Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Lebensentzug (Rang 3) -> Zermürben (Rang 1)
+2 enemies   329.5  164.8      Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Lebensentzug (Rang 3) -> Feuerbrand (Rang 6) -> Höllenfeuer (Rang 2) -> Zermürben (Rang 1) -> Wand
+3 enemies   411.2  137.1      Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Blutsauger (Rang 5)
+4 enemies   483.8  120.9      Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Schattenblitz (Rang 8) -> Wand
+5 enemies   576.2  115.2      Omen der Pein (Rang 5) -> Verderbnis (Rang 5) -> Höllenfeuer (Rang 2) -> Zermürben (Rang 1)
+6 enemies   659.7  110.0      Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Blutsauger (Rang 5)
+7 enemies   758.2  108.3      Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Blutsauger (Rang 5)
+8 enemies   856.8  107.1      Omen der Pein (Rang 5) -> Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Wand
 9+ enemies  859.4  95.5       Höllenfeuer (Rang 2) -> Feuerregen (Rang 3) -> Wand
 
 Your spells in their highest rank (--all-ranks lists every rank)
 Spell                       One cast                Average  Mana  Cast     DPS               Per cast second  Per mana  Coefficient  Nothing else  Cast in
-Feuerbrand (Rang 6)         150 + 5 x 63 over 15 s  462      295   1.7 s    30.8 kept up      270.7            1.56      85%          -             Normal fight
+Feuerbrand (Rang 6)         150 + 5 x 63 over 15 s  462      295   1.7 s    30.8 kept up      270.7            1.56      85%          -             Maximum damage, Normal fight
 Schattenblitz (Rang 8)      446-470                 477      315   2.6 s    186.3*            186.3            1.51      98%          28 s          -
-Verderbnis (Rang 5)         6 x 112 over 18 s       731      225   instant  40.6 kept up      487.1            3.25      158%         -             Maximum damage, Sustained damage, Normal fight, Quick kill, Boss, Several enemies
-Omen der Pein (Rang 1)      12 x 49 over 24 s       645      25    instant  26.9 kept up      430.2            25.81*    211%         -             -
-Omen der Pein (Rang 5)      12 x 82 over 24 s       1073     170   instant  44.7 kept up      715.5            6.31      211%         -             Maximum damage, Sustained damage, Normal fight, Quick kill, Boss, Several enemies
+Verderbnis (Rang 5)         6 x 112 over 18 s       731      225   instant  40.6 kept up      571.4            3.25      158%         -             Maximum damage, Sustained damage, Normal fight, Quick kill, Boss, Several enemies
+Omen der Pein (Rang 1)      12 x 49 over 24 s       645      25    instant  26.9 kept up      504.6            25.81*    211%         -             -
+Omen der Pein (Rang 5)      12 x 82 over 24 s       1073     170   instant  44.7 kept up      839.2            6.31      211%         -             Maximum damage, Sustained damage, Normal fight, Quick kill, Boss, Several enemies, Many enemies
 Seelendieb (Rang 3)         5 x 106 over 15 s       577      210   15.0 s   38.5              38.5             2.75      72%          4:38 min      -
-Blutsauger (Rang 5)         5 x 86 over 5 s         469      240   5.0 s    93.8              93.8             1.95      72%          1:12 min      Sustained damage
-Sengender Schmerz (Rang 3)  125-135                 132      91    1.3 s    88.0              88.0             1.45      44%          57 s          -
+Blutsauger (Rang 5)         5 x 86 over 5 s         469      240   5.0 s    93.8              93.8             1.95      72%          1:12 min      Sustained damage, Several enemies
+Sengender Schmerz (Rang 3)  125-135                 132      91    1.3 s    103.2             103.2            1.45      44%          48 s          -
 Feuerregen (Rang 3)         4 x 167 over 8 s        680      885   8.0 s    84.9              84.9             0.77      34%          31 s          Several enemies, Many enemies
 Höllenfeuer (Rang 2)        15 x 146 over 15 s      2228     975   15.0 s   148.5             148.5            2.28      34%          53 s          Several enemies, Many enemies
-Lebensentzug (Rang 3)       10 x 46 over 30 s       505      285   instant  16.8 kept up      336.6            1.77      60%          -             Maximum damage, Sustained damage, Normal fight, Quick kill, Boss
+Lebensentzug (Rang 3)       10 x 46 over 30 s       505      285   instant  16.8 kept up      394.8            1.77      60%          -             Maximum damage, Sustained damage, Normal fight, Quick kill, Boss
 Zermürben (Rang 1)          6 x 110 over 6 s        722      200   6.0 s    120.3             120.3            3.61      144%         1:46 min      Maximum damage, Sustained damage, Normal fight, Quick kill, Boss
-Todesmantel (Rang 2)        465                     484      525   instant  4.0 per cooldown  322.6            0.92      24%          -             Maximum damage, Quick kill
+Todesmantel (Rang 2)        465                     484      525   instant  4.0 per cooldown  378.4            0.92      24%          -             Sustained damage, Normal fight, Boss
 Seelenfeuer (Rang 1)        531-618                 584      305   5.1 s    9.7 per cooldown  114.1            1.91      102%         -             -
 Wand                                                         0              46.4              46.4                                    lasts
 * the most damage per mana, and the most per second among the spells you can cast back to back
 
 What a point adds (DPS; in brackets: the points of spell power that do the same)
-  Spell power: 0.637 (1.00) in a fight of 60 s, 0.586 (1.00) in one of 300 s
-  Intellect: 0.057 (0.09) in a fight of 60 s, 0.089 (0.15) in one of 300 s
-  Spirit: 0.000 (0.00) in a fight of 60 s, 0.063 (0.11) in one of 300 s
+  Spell power: 0.652 (1.00) in a fight of 60 s, 0.607 (1.00) in one of 300 s
+  Intellect: 0.058 (0.09) in a fight of 60 s, 0.086 (0.14) in one of 300 s
+  Spirit: 0.000 (0.00) in a fight of 60 s, 0.056 (0.09) in one of 300 s
   Stamina: 0.000 (0.00) in a fight of 60 s, 0.000 (0.00) in one of 300 s
-  Mana per 5 sec.: 0.000 (0.00) in a fight of 60 s, 0.149 (0.25) in one of 300 s
-  Spell hit, per 1%: 3.297 (5.18) in a fight of 60 s, 3.039 (5.18) in one of 300 s
-  Spell crit, per 1%: 2.960 (4.65) in a fight of 60 s, 2.729 (4.65) in one of 300 s
+  Mana per 5 sec.: 0.000 (0.00) in a fight of 60 s, 0.128 (0.21) in one of 300 s
+  Spell hit, per 1%: 3.376 (5.18) in a fight of 60 s, 3.147 (5.18) in one of 300 s
+  Spell crit, per 1%: 3.031 (4.65) in a fight of 60 s, 2.826 (4.65) in one of 300 s
