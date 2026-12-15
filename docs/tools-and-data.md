@@ -11,6 +11,7 @@ All desktop app calculations are exposed as both JSON bridge commands (`wowtools
 | `sim/tools/recipes` | Crafting profit for known and missing profession recipes, with vendor/drop sources and AH material costs. |
 | `sim/tools/enchants` | Combat-engine-backed enchant recommendations per equipped slot, comparing cost per DPS/HPS gain. |
 | `sim/tools/consumables` | Optimal fight consumable loadout (flasks, elixirs, food, oils, scrolls, potions, runes) plus level-appropriate recovery items. |
+| `sim/tools/trainer` | Trainer check: the class spells and ranks the character could learn at their level (`catalog.MissingTrainerSpells`), each rated by the combat engine against the current spellbook (bridge command `trainer`, shown on Home). |
 | `sim/tools/rotations` | Situation-based rotation guides (quick, standard, max/free-mana, boss, endurance, multi-target, healer demand ladder). |
 | `sim/tools/damage` & `sim/tools/healing` | Per-rank spell tables (DPS/DPM, HPS/HPM, effective coefficients, outgrown bonus loss) and stat weights. |
 | `sim/tools/combatlog` | Parses `WoWCombatLog*.txt` (`parse.go`), aggregates casts/uptimes/DPS (`aggregate.go`), and compares actual fights against the combat engine. |

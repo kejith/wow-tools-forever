@@ -68,11 +68,19 @@ function consumableActions(d) {
   return [{ kind: 'consumable', label: t('Consumables for the fight'), detail: names, gain: plan.gain, cost: plan.cost || 0, perUse: true, go: ['consumables'] }];
 }
 
-const KIND = { gear: 'Gear', enchant: 'Enchant', consumable: 'Consumables' };
+// Higher ranks the trainer teaches that the spellbook lacks: one row; the price is not in the game data.
+function trainerActions(d) {
+  const ranks = d?.ranks || [];
+  if (!ranks.length) return [];
+  const names = ranks.slice(0, 4).map((r) => `${r.name} ${t('rank {n}', { n: r.rank })}`).join(', ');
+  return [{ kind: 'trainer', label: t('Learn {n} new spell ranks at the trainer', { n: ranks.length }), detail: names, gain: d.total || 0, cost: null, trainer: true, go: ['character'] }];
+}
+
+const KIND = { gear: 'Gear', enchant: 'Enchant', consumable: 'Consumables', trainer: 'Trainer' };
 
 function rank(actions) {
   // Free gain first, then the most gain per gold; actions without a known price after those.
-  const score = (a) => (a.cost === null ? -1 : a.cost <= 0 ? Infinity : a.gain / goldOf(a.cost));
+  const score = (a) => (a.trainer ? Number.MAX_VALUE : a.cost === null ? -1 : a.cost <= 0 ? Infinity : a.gain / goldOf(a.cost));
   return actions.map((a) => ({ ...a, per: a.cost > 0 ? (a.gain / goldOf(a.cost)) * 100 : null })).sort((a, b) => score(b) - score(a));
 }
 
@@ -104,20 +112,22 @@ async function loadActions(char, token) {
     cached(`home:upgrades:${char}`, () => api.bridge('upgrades', { char })),
     cached(`home:enchants:${char}`, () => api.bridge('enchants', { char, top: 3 })),
     cached(`home:consumables:${char}`, () => api.bridge('consumables', { char })),
+    cached(`home:trainer:${char}`, () => api.bridge('trainer', { char })),
   ]);
   if (!isCurrentRender(token)) return null;
-  const [up, en, co] = settled.map((r) => (r.status === 'fulfilled' && r.value && !r.value.error ? r.value : null));
-  const errors = settled.map((r, i) => (r.status === 'rejected' ? r.reason?.message : r.value?.error) && ['upgrades', 'enchants', 'consumables'][i]).filter(Boolean);
+  const [up, en, co, tr] = settled.map((r) => (r.status === 'fulfilled' && r.value && !r.value.error ? r.value : null));
+  const errors = settled.map((r, i) => (r.status === 'rejected' ? r.reason?.message : r.value?.error) && ['upgrades', 'enchants', 'consumables', 'trainer'][i]).filter(Boolean);
   const unit = (up?.engine?.metric === 'hps' ? 'HPS' : up?.engine?.metric === 'dps' ? 'DPS' : en?.unit || t('Points'));
   const gear = gearActions(up);
   const ench = enchantActions(en);
   const cons = consumableActions(co);
   return {
-    unit, errors, actions: rank([...gear, ...ench, ...cons]), base: up?.engine?.value || en?.baseValue || 0,
+    unit, errors, actions: rank([...gear, ...ench, ...cons, ...trainerActions(tr)]), base: up?.engine?.value || en?.baseValue || 0,
     potential: [
       { label: t('Gear'), total: up?.package?.gain || 0 },
       { label: t('Enchants'), total: en?.totalGain || 0 },
       { label: t('Consumables'), total: cons[0]?.gain || 0 },
+      { label: t('Trainer'), total: tr?.total || 0 },
     ],
   };
 }

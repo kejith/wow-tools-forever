@@ -1383,4 +1383,7 @@ export default {
   'sent': 'gesendet',
   'Not watching: game folder missing': 'Keine Überwachung: Spielordner fehlt',
   'keep the installed addons up to date while the game is closed': 'installierte Addons aktualisieren, solange das Spiel geschlossen ist',
+  'rank {n}': 'Rang {n}',
+  'Learn {n} new spell ranks at the trainer': '{n} neue Zauberränge beim Lehrer lernen',
+  'Trainer': 'Lehrer',
 };

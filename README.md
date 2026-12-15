@@ -28,7 +28,7 @@ The app brings everything it needs; nothing else is installed. Its window is Mic
 
 ### Pages
 
-- **Home:** the ranked list of what to do next with the selected character (AH gear, enchants and consumables by gain per gold), how fresh the data is, setup problems and all characters of the account.
+- **Home:** the ranked list of what to do next with the selected character (AH gear, enchants and consumables by gain per gold, plus spell ranks still to learn at the trainer), how fresh the data is, setup problems and all characters of the account.
 - **Setup:** Is WoW Forever running? Are WoWToolsForever and GoldPerHour installed and current (install and update with one click)? How old are the auction house scan, the item export and the character snapshots? Which lists did the app send into the game, and has the game loaded them? Requests to the addon (item export, read all items again, character snapshot), community price history sync (`ah.sane.run`, on by default, can be turned off), and automatic app updates.
 - **Character:** the character window as in the game: stats, equipment with points, professions, talents. For a healer every heal rank with its healing per second and per mana (`sim/tools/healing`); for a damage dealer the rotation for the most damage and the one for a long fight, every damage spell and rank with its DPS and damage per mana, and what a point of each stat adds (`sim/tools/damage`).
 - **Rotations:** situation-based rotation guides from the combat engine (quick, standard, maximum/free-mana, boss, endurance, multi-target packs, and healer demand ladders) with step rules and cast timelines (`sim/tools/rotations`).
