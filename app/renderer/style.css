@@ -274,6 +274,14 @@ button.link:hover { color: var(--gold); text-decoration: underline; }
 }
 .section > h2 { display: flex; align-items: center; gap: 8px; }
 h2.section { margin-top: 28px; }
+/* Fight coach of the Combat log page: the scope select sits at the right end of the heading line, the tables
+   behind "Details" flow into two columns where the window is wide enough. */
+.coach-scope { order: 2; margin-left: 6px; max-width: 60%; padding: 3px 24px 3px 8px; font: 12px/1.4 var(--body); }
+.coach-more { margin-top: 8px; }
+.coach-details { columns: 430px 2; column-gap: 24px; margin-top: 6px; }
+.coach-details > table { break-inside: avoid; margin-bottom: 12px; }
+.coach-details > .stat-row, .coach-details > table.wide { column-span: all; }
+
 .section > h2:not(:has(.spacer))::after { content: ""; flex: 1; height: 1px; margin-left: 6px; background: linear-gradient(90deg, #6e5532, transparent 80%); }
 .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 16px; }
 .kv dt { color: var(--muted); }

@@ -91,3 +91,20 @@ func TestCastPower(t *testing.T) {
 		t.Errorf("castPower = %v, want [200 220]", got)
 	}
 }
+
+// The app names a character by its key, "Name-Realm"; the log has the name without the realm.
+func TestOpenLogTakesCharacterKey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "WoWCombatLog-112926_120000.txt")
+	b := corruptionFight()
+	if err := os.WriteFile(path, []byte(b.text()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, char := range []string{"Brakk", "Brakk-Testrealm", "brakk-other"} {
+		if _, _, me, _, err := openLog("", char, path); err != nil || me.name != "Brakk" {
+			t.Errorf("char %q: %v", char, err)
+		}
+	}
+	if _, _, _, _, err := openLog("", "Ilse-Testrealm", path); err == nil {
+		t.Error("another character must not match")
+	}
+}

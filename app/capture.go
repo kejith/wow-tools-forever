@@ -144,6 +144,20 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 		return nil, err
 	}
 	pages := []string{"home", "connection", "character", "writs", "upgrades", "rotations", "combatlog", "recipes", "consumables", "pricehistory", "goldperhour"}
+	// --pages=a,b limits the run to those pages (a quick look at one page).
+	if only := argValue("pages"); only != "" {
+		keep := map[string]bool{}
+		for _, p := range strings.Split(only, ",") {
+			keep[strings.TrimSpace(p)] = true
+		}
+		var picked []string
+		for _, p := range pages {
+			if keep[p] {
+				picked = append(picked, p)
+			}
+		}
+		pages = picked
+	}
 	exe, _ := os.Executable()
 	report := map[string]any{"language": language(), "version": a.version, "packaged": a.packaged, "bridge": exe}
 	results := map[string]pageReport{}
@@ -228,6 +242,8 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 				shot("character-prep")
 			}
 			a.clickTab(`#page-tabs [data-tab="gear"]`)
+		case "combatlog":
+			a.captureCoachDetails(shot)
 		case "upgrades":
 			a.captureUpgradeDetails(shot)
 		case "rotations":
@@ -400,6 +416,52 @@ func (a *App) captureRotationDetails(shot func(string)) {
 	}
 	a.captureScrolled(shot, `.rot-card[data-key="pack"]`, "rotations-enemies")
 	a.captureScrolled(shot, ".rot-guide + .rot-guide", "rotations-second")
+}
+
+// captureCoachDetails shows the Fight coach of the combat log page: its card, then the tables behind "Details",
+// and the coach of the third fight (the one with the dry mana bar and the cut channels).
+func (a *App) captureCoachDetails(shot func(string)) {
+	// The coach card loads after the page; the page counts as idle once it is in, but be sure.
+	for i := 0; i < 240 && a.evalBool(`!document.querySelector("#cl-coach-body")`); i++ {
+		wait(250)
+	}
+	if !a.evalBool(`(() => { const el = document.querySelector("#cl-coach-card"); if (el) el.scrollIntoView(); return !!el; })()`) {
+		return
+	}
+	wait(300)
+	shot("combatlog-coach")
+	if a.evalBool(`(() => { const el = document.querySelector("#cl-coach-card details"); if (!el) return false; el.open = true; el.scrollIntoView(); return true; })()`) {
+		wait(300)
+		shot("combatlog-coach-details")
+	}
+	pick := func(index string) bool {
+		return a.evalBool(`(() => { const s = document.querySelector("#cl-scope"); if (!s || s.options.length < 3) return false;
+      s.value = s.options[` + index + `].value; s.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`)
+	}
+	// The coach of the first fight, the clean one: dots of every colour, the good ones too.
+	if pick("1") {
+		wait(300)
+		a.runJS(`(() => { const d = document.querySelector("#cl-coach-card details"); if (d) d.open = false; document.querySelector("#cl-coach-card").scrollIntoView(); })()`)
+		wait(300)
+		shot("combatlog-coach-clean")
+	}
+	// The coach of the last fight: the select is the fight picker.
+	if a.evalBool(`(() => { const s = document.querySelector("#cl-scope"); if (!s || s.options.length < 2) return false;
+      s.value = s.options[s.options.length - 1].value; s.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`) {
+		wait(300)
+		a.runJS(`(() => { const el = document.querySelector("#cl-coach-card details"); if (el) el.open = true; })()`)
+		a.runJS(`document.querySelector("#cl-coach-card").scrollIntoView()`)
+		wait(300)
+		shot("combatlog-coach-fight")
+	}
+	a.runJS(`(() => { const el = document.querySelector("#cl-coach-card details"); if (el) el.open = false; document.querySelector(".content").scrollTop = 0; })()`)
+	// The rest of the page: the spells against the model, the miss rates, the recorded fights (closed by default).
+	a.captureScrolled(shot, "#cl-spells", "combatlog-spells")
+	if a.evalBool(`(() => { const el = document.querySelector("#cl-fights"); if (!el) return false; el.open = true; el.scrollIntoView(); return true; })()`) {
+		wait(300)
+		shot("combatlog-fights")
+		a.runJS(`document.querySelector("#cl-fights").open = false; document.querySelector(".content").scrollTop = 0`)
+	}
 }
 
 func (a *App) captureUpgradeDetails(shot func(string)) {

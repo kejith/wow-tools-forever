@@ -75,11 +75,11 @@ const coachDetails = (c, whole) => {
       c.casts.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${num(r.casts)}</td><td class="num">${num(r.perMin, 1)}</td><td class="num">${r.planPerMin === null || r.planPerMin === undefined ? dash : num(r.planPerMin, 1)}</td></tr>`).join('')}</tbody></table>`);
   }
   if ((c.uptimes || []).length) {
-    parts.push(`<table class="compact"><thead><tr>${th([t('Debuff on the main target')], [t('Uptime'), 'num'], [t('Applied'), 'num'], [t('Early refreshes'), 'num', t('A refresh while ticks were still to come loses them.')], [t('Ticks lost'), 'num'])}</tr></thead><tbody>${
+    parts.push(`<table class="compact wide"><thead><tr>${th([t('Debuff on the main target')], [t('Uptime'), 'num'], [t('Applied'), 'num'], [t('Early refreshes'), 'num', t('A refresh while ticks were still to come loses them.')], [t('Ticks lost'), 'num'])}</tr></thead><tbody>${
       c.uptimes.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${percent(num(r.uptimePct, 0))}</td><td class="num">${num(r.applies)}</td><td class="num">${r.early ? num(r.early) : dash}</td><td class="num">${r.lostTicks ? num(r.lostTicks) : dash}</td></tr>`).join('')}</tbody></table>`);
   }
   if ((c.channels || []).length) {
-    parts.push(`<table class="compact"><thead><tr>${th([t('Channel')], [t('Casts'), 'num'], [t('Ticks'), 'num'], [t('Cut by a cast'), 'num'], [t('Stopped early'), 'num'], [t('Target died'), 'num'])}</tr></thead><tbody>${
+    parts.push(`<table class="compact wide"><thead><tr>${th([t('Channel')], [t('Casts'), 'num'], [t('Ticks'), 'num'], [t('Cut by a cast'), 'num'], [t('Stopped early'), 'num'], [t('Target died'), 'num'])}</tr></thead><tbody>${
       c.channels.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${num(r.casts)}</td><td class="num">${num(r.ticks)} / ${num(r.fullTicks)}</td><td class="num">${r.lostCut ? num(r.lostCut) : dash}</td><td class="num">${r.lostShort ? num(r.lostShort) : dash}</td><td class="num">${r.lostDied ? num(r.lostDied) : dash}</td></tr>`).join('')}</tbody></table>`);
   }
   if (c.mana) {
@@ -88,7 +88,7 @@ const coachDetails = (c, whole) => {
       [t('Mana'), `${percent(num(m.startPct, 0))} → ${percent(num(m.endPct, 0))}`, esc(t('lowest {pct}', { pct: percent(num(m.lowPct, 0)) }))],
       m.spent !== undefined ? [t('Spent'), num(m.spent), esc(t('regained {n}', { n: num(m.regained) }))] : null,
       m.fromSpells ? [t('From spells'), num(m.fromSpells)] : null,
-      m.dryFights ? [t('Ran dry'), `<span class="dot bad"></span> ${num(m.dryFights)}`, esc((m.dry || []).map((d) => when(d.at, d.fight, whole)).join(' · '))] : null,
+      m.dryFights ? [t('Ran dry'), `<span class="dot bad"></span> ${esc(when(m.dry[0].at, m.dry[0].fight, whole))}`, esc(m.dry.slice(1).map((d) => when(d.at, d.fight, whole)).join(' · '))] : null,
     ], 'flat'));
   }
   if (c.heal) {
@@ -125,7 +125,7 @@ export const renderCoachBody = (d, scope) => {
   const lines = coachFindings(c, whole);
   const details = coachDetails(c, whole);
   return `${lines || emptyState(t('Nothing to coach in this fight: too short, or no casts recorded.'))}${
-    details ? `<details style="margin-top:8px"><summary>${esc(t('Details'))}</summary><div class="coach-details">${details}</div></details>` : ''}`;
+    details ? `<details class="coach-more"><summary>${esc(t('Details'))}</summary><div class="coach-details">${details}</div></details>` : ''}`;
 };
 
 const renderCoach = (el, d) => {
@@ -137,7 +137,7 @@ const renderCoach = (el, d) => {
     `${f.n}. ${f.start} · ${clock(f.seconds || 0)}${f.encounter ? ` · ${f.encounter}` : ''}`, 'all')));
   el.innerHTML = `<div class="card section" id="cl-coach-card">
       <h2 class="heading">${esc(t('Fight coach'))} ${help(coachHelp())}
-        <select id="cl-scope" style="float:right">${options.join('')}</select></h2>
+        <select id="cl-scope" class="coach-scope">${options.join('')}</select></h2>
       ${d.modelError ? `<div class="notice small">${esc(d.modelError)}</div>` : ''}
       <div id="cl-coach-body">${renderCoachBody(d, 'all')}</div></div>`;
   $('#cl-scope')?.addEventListener('change', (e) => {
@@ -181,13 +181,20 @@ export async function renderCombatlog(token = nextRenderToken()) {
   $('#cl-meta').textContent = metaParts.filter(Boolean).join(' · ');
 
   const tot = d.total || {};
+  // One or two level differences fit the summary row as stats; more come as the table below.
+  const fewHits = (d.hit || []).length > 0 && (d.hit || []).length <= 2;
+  const missItems = fewHits ? d.hit.map((h) => [t('Miss rate at level {delta}', { delta: h.levelDelta >= 0 ? `+${h.levelDelta}` : String(h.levelDelta) }),
+    percent(num(h.missPct || 0, 1)),
+    h.modelMissPct === null || h.modelMissPct === undefined ? '' : esc(t('Model {val}', { val: percent(num(h.modelMissPct, 1)) })),
+    '', '', t('Share of your casts that missed a target of this level compared with the miss chance the combat model expects.')]) : [];
   const summaryHtml = statRow([
     [t('Fights'), num(tot.fights || 0), esc(clock(tot.seconds || 0))],
     [t('Measured DPS'), num(tot.dps || 0, 1), esc(t('{dmg} damage', { dmg: num(tot.damage || 0) }))],
     tot.healing ? [t('Healing'), num(tot.healing)] : null,
     [t('Kills'), num(tot.kills || 0)],
     d.modelSpellPower ? [t('Model spell power'), num(d.modelSpellPower),
-      d.spellPower ? esc(t('Log range {lo}–{hi}', { lo: num(d.spellPower.low), hi: num(d.spellPower.high) })) : ''] : null,
+      d.spellPower && d.spellPower.low !== d.spellPower.high ? esc(t('Log range {lo}–{hi}', { lo: num(d.spellPower.low), hi: num(d.spellPower.high) })) : ''] : null,
+    ...missItems,
   ]);
 
   const spellHelp = terms([
@@ -204,7 +211,7 @@ export async function renderCombatlog(token = nextRenderToken()) {
     const missResist = [
       s.missPct ? t('{pct} miss', { pct: percent(num(s.missPct, 1)) }) : '',
       s.resistedPct ? t('{pct} res', { pct: percent(num(s.resistedPct, 1)) }) : '',
-    ].filter(Boolean).join(' · ') || dash;
+    ].filter(Boolean).join(' · ');
     return `<tr>
       <td><b>${esc(s.label || s.name)}</b>${s.pet ? ` <span class="badge">${esc(s.pet)}</span>` : ''}</td>
       <td class="num">${num(s.casts || 0)}<div class="small muted">${s.castsPerMin ? `${num(s.castsPerMin, 1)}/m` : ''}</div></td>
@@ -212,12 +219,12 @@ export async function renderCombatlog(token = nextRenderToken()) {
       <td class="num">${modelCompareCell(s.avgHit, s.model?.hit, s.model?.hitDiffPct)}</td>
       <td class="num">${modelCompareCell(s.avgTick, s.model?.tick, s.model?.tickDiffPct)}</td>
       <td class="num">${critCell}</td>
-      <td class="num small muted">${esc(missResist)}</td>
+      <td class="num small muted">${missResist ? esc(missResist) : dash}</td>
       <td class="num">${s.uptimePct !== null && s.uptimePct !== undefined ? percent(num(s.uptimePct, 1)) : dash}</td>
     </tr>`;
   }).join('');
 
-  const spellsHtml = `<div class="card section">
+  const spellsHtml = `<div class="card section" id="cl-spells">
       <h2 class="heading">${esc(t('Spells: measured vs. combat model'))} ${help(spellHelp)}</h2>
       ${d.modelError ? `<div class="notice small">${esc(d.modelError)}</div>` : ''}
       <table><thead><tr>${th([t('Spell')], [t('Casts'), 'num'], ['DPS', 'num'], [t('Avg hit'), 'num'],
@@ -225,14 +232,15 @@ export async function renderCombatlog(token = nextRenderToken()) {
         <tbody>${spellRows || `<tr><td colspan="8" class="muted">${esc(t('No spell events recorded.'))}</td></tr>`}</tbody></table></div>`;
 
   const hitRows = (d.hit || []).map((h) => `<tr>
-      <td>${h.delta >= 0 ? `+${h.delta}` : String(h.delta)}</td>
+      <td>${h.levelDelta >= 0 ? `+${h.levelDelta}` : String(h.levelDelta)}</td>
       <td class="num">${num(h.casts || 0)}</td>
       <td class="num">${num(h.misses || 0)}</td>
       <td class="num"><b>${percent(num(h.missPct || 0, 1))}</b></td>
+      <td class="num">${h.modelMissPct === null || h.modelMissPct === undefined ? dash : percent(num(h.modelMissPct, 1))}</td>
     </tr>`).join('');
-  const hitHtml = hitRows ? `<div class="card section">
+  const hitHtml = hitRows && !fewHits ? `<div class="card section">
       <h2 class="heading">${esc(t('Measured miss rate by target level'))}</h2>
-      <table class="compact"><thead><tr>${th([t('Level diff')], [t('Casts'), 'num'], [t('Misses'), 'num'], [t('Miss %'), 'num'])}</tr></thead>
+      <table class="compact"><thead><tr>${th([t('Level diff')], [t('Casts'), 'num'], [t('Misses'), 'num'], [t('Miss %'), 'num'], [t('Model'), 'num', t('The miss chance the combat model expects at that level difference.')])}</tr></thead>
         <tbody>${hitRows}</tbody></table></div>` : '';
 
   const buffRows = (d.buffs || []).slice(0, 30).map((b) => `<tr>
@@ -244,13 +252,13 @@ export async function renderCombatlog(token = nextRenderToken()) {
 
   const fightRows = (d.fights || []).slice(0, 40).map((f, i) => `<tr>
       <td class="num muted">${i + 1}</td>
-      <td class="muted">${esc(f.started || '')}</td>
+      <td class="muted">${esc(f.start || '')}</td>
       <td class="num">${esc(clock(f.seconds || 0))}</td>
-      <td>${esc((f.enemies || []).slice(0, 3).join(', ')) || dash}</td>
+      <td>${esc((f.targets || []).slice(0, 3).join(', ')) || dash}</td>
       <td class="num"><b>${num(f.dps || 0, 1)}</b></td>
       <td class="num">${num(f.damage || 0)}</td>
       <td class="num">${f.kills ? num(f.kills) : dash}</td></tr>`).join('');
-  const fightsHtml = fightRows ? `<details class="card section"><summary>${esc(t('Recorded fights ({n})', { n: d.fights.length }))}</summary>
+  const fightsHtml = fightRows ? `<details class="card section" id="cl-fights"><summary>${esc(t('Recorded fights ({n})', { n: d.fights.length }))}</summary>
       <table class="compact" style="margin-top:8px"><thead><tr>${th(['#', 'num'], [t('Start')], [t('Length'), 'num'],
         [t('Enemies')], ['DPS', 'num'], [t('Damage'), 'num'], [t('Kills'), 'num'])}</tr></thead>
         <tbody>${fightRows}</tbody></table></details>` : '';
@@ -261,7 +269,8 @@ export async function renderCombatlog(token = nextRenderToken()) {
     const td = s.model?.tickDiffPct;
     const maxDiff = Math.max(Math.abs(hd || 0), Math.abs(td || 0));
     if (maxDiff > 5 && (s.casts || 0) >= 3) {
-      let hint = t('Check temporary buffs, raid debuffs, or unmodeled Forever talent multipliers.');
+      // A cause only where the log names one; the general reasons are behind the heading's "?".
+      let hint = '';
       if ((s.resistedPct || 0) >= 8) {
         hint = t('High partial resist loss ({pct}) explains lower measured hits.', { pct: percent(num(s.resistedPct, 1)) });
       } else if (Math.abs(s.takenPct || 0) >= 5) {
@@ -270,11 +279,16 @@ export async function renderCombatlog(token = nextRenderToken()) {
       diagnostics.push({ label: s.label || s.name, diff: Math.abs(hd || 0) >= Math.abs(td || 0) ? hd : td, hint });
     }
   }
-  const diagHtml = diagnostics.length ? `<div class="card section">
-      <h2 class="heading">${esc(t('Calibration findings'))}</h2>
-      <table class="compact"><thead><tr>${th([t('Spell')], [t('Deviation'), 'num'], [t('Likely cause')])}</tr></thead>
+  const causes = diagnostics.some((g) => g.hint);
+  // Without a named cause the deviations are a short row of numbers, not a table with an empty column.
+  const diagBody = causes
+    ? `<table class="compact"><thead><tr>${th([t('Spell')], [t('Deviation'), 'num'], [t('Likely cause')])}</tr></thead>
         <tbody>${diagnostics.map((g) => `<tr><td><b>${esc(g.label)}</b></td>
-          <td class="num">${diffBadge(g.diff)}</td><td class="small muted">${esc(g.hint)}</td></tr>`).join('')}</tbody></table></div>` : '';
+          <td class="num">${diffBadge(g.diff)}</td><td class="small muted">${esc(g.hint)}</td></tr>`).join('')}</tbody></table>`
+    : statRow(diagnostics.map((g) => [g.label, diffBadge(g.diff).trim()]), 'flat');
+  const diagHtml = diagnostics.length ? `<div class="card section">
+      <h2 class="heading">${esc(t('Calibration findings'))} ${help(esc(t('Check temporary buffs, raid debuffs, or unmodeled Forever talent multipliers.')))}</h2>
+      ${diagBody}</div>` : '';
 
   body.innerHTML = `${summaryHtml}<div id="cl-coach">${loading(t('Coaching the fights …'))}</div>${diagHtml}${spellsHtml}${hitHtml}${buffsHtml}${fightsHtml}`;
   await loadCoach(token); // the page counts as loaded (screenshots) once the coach is in

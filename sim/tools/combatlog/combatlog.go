@@ -157,9 +157,11 @@ func openLog(wow, char, file string) (path string, log *logData, me *logChar, ot
 	chars := log.chars.values()
 	sort.SliceStable(chars, func(i, j int) bool { return len(chars[i].events) > len(chars[j].events) })
 	if char != "" {
+		// The app names a character by its key, "Name-Realm"; the log's name is cut at the dash (see collect).
+		want, _, _ := strings.Cut(strings.ToLower(char), "-")
 		var keep []*logChar
 		for _, c := range chars {
-			if strings.HasPrefix(strings.ToLower(c.name), strings.ToLower(char)) {
+			if strings.HasPrefix(strings.ToLower(c.name), want) {
 				keep = append(keep, c)
 			}
 		}

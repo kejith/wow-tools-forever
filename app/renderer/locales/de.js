@@ -1549,4 +1549,7 @@ export default {
   '{spell} stays up: {pct} uptime': '{spell} bleibt oben: {pct} Uptime',
   '{time} in fight {n}': '{time} in Kampf {n}',
   'Points to move: {n}': 'Punkte zu verschieben: {n}',
+  'The miss chance the combat model expects at that level difference.': 'Die Fehlschlagchance, die das Kampfmodell bei diesem Stufenunterschied erwartet.',
+  'Miss rate at level {delta}': 'Fehlschlagrate bei Stufe {delta}',
+  'Share of your casts that missed a target of this level compared with the miss chance the combat model expects.': 'Anteil der Zauber, die ein Ziel dieser Stufe verfehlt haben, im Vergleich zur Fehlschlagchance, die das Kampfmodell erwartet.',
 };

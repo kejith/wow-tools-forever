@@ -40,3 +40,4 @@ cd app && find renderer -name '*.js' -print0 | xargs -0 -n1 node --check && node
 ```
 
 For headless visual regression checks on Windows, launch the built `.exe` with `--capture=<dir> --wow=<fixture> --lang=en` to render pages to PNG screenshots.
+`--pages=combatlog,home` limits a capture run to those pages. `scripts/screenshots.py app` copies `scripts/fixtures/forever` and lays `scripts/fixtures/forever-coach` (a longer, invented combat log of three fights for the Combat log page and its Fight coach) over it; the golden tests read only the first folder.

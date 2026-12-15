@@ -18,6 +18,7 @@ Options:
     --no-crop          Save full-screen screenshots without cropping to the addon frame
     --lang CODE        Desktop app capture language: en or de (default: en)
     --size WxH         Desktop app window size, e.g. 980x640 for the minimum (default: the app's own)
+    --pages A,B        Capture only these pages of the desktop app, e.g. combatlog (a quick look)
     --all-pages        Copy every PNG emitted by --capture for the desktop app (default: curated set)
     --build            Rebuild the Windows desktop .exe before capturing
     --dry-run          Print what would be matched/copied without writing files
@@ -474,7 +475,7 @@ def windows_temp_dir() -> Path:
 
 
 def capture_desktop_app(
-    out_dir: Path, lang: str, all_pages: bool, rebuild: bool, dry_run: bool, size: str = ""
+    out_dir: Path, lang: str, all_pages: bool, rebuild: bool, dry_run: bool, size: str = "", pages: str = ""
 ) -> int:
     exe = REPO_ROOT / "app" / "build" / "bin" / "WoW Tools Forever.exe"
     fixture = REPO_ROOT / "scripts" / "fixtures" / "forever"
@@ -490,7 +491,7 @@ def capture_desktop_app(
     # Place isolated APPDATA on native Windows temp storage so WebView2 starts cleanly and never reads
     # the user's real %APPDATA%\wowmcp-app\settings.json (which would override WOW_FOREVER_DIR).
     win_base_tmp = windows_temp_dir()
-    with tempfile.TemporaryDirectory(prefix="wtf-app-capture-", dir=win_base_tmp) as tmp:
+    with tempfile.TemporaryDirectory(prefix="wtf-app-capture-", dir=win_base_tmp, ignore_cleanup_errors=True) as tmp:
         tmp_path = Path(tmp)
         shots_tmp = tmp_path / "shots"
         appdata_tmp = tmp_path / "appdata"
@@ -498,6 +499,14 @@ def capture_desktop_app(
         shots_tmp.mkdir()
         appdata_tmp.mkdir()
         shutil.copytree(fixture, fixture_tmp)
+        # The test folder's combat log is a stub for the parser tests. The screenshots get a longer one
+        # (three invented fights) so that the Combat log page and its Fight coach have something to show.
+        # It lives apart from the test folder: golden tests read every file there.
+        coach_extra = REPO_ROOT / "scripts" / "fixtures" / "forever-coach"
+        if coach_extra.is_dir():
+            shutil.copytree(coach_extra, fixture_tmp, dirs_exist_ok=True)
+            for log in (coach_extra / "Logs").glob("WoWCombatLog*.txt"):
+                os.utime(fixture_tmp / "Logs" / log.name)  # the newest log is the one the page reads
 
         # Ensure GoldPerHour appears installed (so no local Target path leaks into screenshots) and has
         # up-to-date rich wealth/session fixture data when the companion fixture exists.
@@ -535,6 +544,8 @@ def capture_desktop_app(
         cmd = [str(exe), f"--capture={win_out}", f"--lang={lang}"]
         if size:
             cmd.append(f"--size={size}")
+        if pages:
+            cmd.append(f"--pages={pages}")
         print(f"[Desktop App] Running capture (--lang={lang}, anonymous fixture)...")
         if dry_run:
             print("  DRY RUN:", " ".join(cmd))
@@ -575,6 +586,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--padding", type=int, default=24, help="Crop padding around addon frames in pixels")
     parser.add_argument("--no-crop", action="store_true", help="Keep full-screen addon screenshots")
     parser.add_argument("--size", default="", help="Desktop app window size WxH (default: the app's own)")
+    parser.add_argument("--pages", default="", help="Desktop app: capture only these pages (comma separated)")
     parser.add_argument("--lang", choices=["en", "de"], default="en", help="Desktop app capture language")
     parser.add_argument("--all-pages", action="store_true", help="Copy every page captured by the desktop app")
     parser.add_argument("--build", action="store_true", help="Rebuild desktop app .exe before capturing")
@@ -590,7 +602,7 @@ def main(argv: list[str] | None = None) -> int:
     for target in targets:
         if target == "app":
             out_dir = args.out or (REPO_ROOT / "docs" / "screenshots")
-            rc |= capture_desktop_app(out_dir, args.lang, args.all_pages, args.build, args.dry_run, args.size)
+            rc |= capture_desktop_app(out_dir, args.lang, args.all_pages, args.build, args.dry_run, args.size, args.pages)
         else:
             out_dir = args.out or ADDON_SPECS[target]["default_out"]
             res = collect_addon(target, wow_dir, args.account, out_dir, args.padding, args.no_crop, args.dry_run)
