@@ -219,7 +219,7 @@
 
 [Verfügungen] Versorgung und Logistik Durotar: Wohlwollend 9125/21000
   Geselle (75 Ruf)  
-    Handwerksverfügung: Spinnenseidenslipper  hast du · Gewinn 7s 12c · -9c pro Ruf  
+    Handwerksverfügung: Spinnenseidenslipper  hast du · Gewinn 7s 12c  
    *  Spinnenseidenslipper  Schneiderei  25s 88c
     Handwerksverfügung: Verschnörkeltes Handfernrohr  netto 22s · 29c pro Ruf  30s
       Verschnörkeltes Handfernrohr  Ingenieurskunst  25s

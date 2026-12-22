@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -115,6 +116,8 @@ var (
 	procGetWindowThreadPID  = user32.NewProc("GetWindowThreadProcessId")
 	procIsWindowVisible     = user32.NewProc("IsWindowVisible")
 	procGetClassName        = user32.NewProc("GetClassNameW")
+	procIsIconic            = user32.NewProc("IsIconic")
+	procShowWindow          = user32.NewProc("ShowWindow")
 	procGetClientRect       = user32.NewProc("GetClientRect")
 	procGetDC               = user32.NewProc("GetDC")
 	procReleaseDC           = user32.NewProc("ReleaseDC")
@@ -171,6 +174,18 @@ func mainWindow() uintptr {
 	return enumFound
 }
 
+// restoreWindow brings the window back without taking the focus. Started while a game has the screen, Windows
+// may leave it minimized: it then has no size and there is nothing to take a picture of.
+func restoreWindow() {
+	hwnd := mainWindow()
+	if iconic, _, _ := procIsIconic.Call(hwnd); hwnd == 0 || iconic == 0 {
+		return
+	}
+	const swShowNoActivate = 4
+	procShowWindow.Call(hwnd, swShowNoActivate)
+	time.Sleep(700 * time.Millisecond) // WebView2 draws again
+}
+
 // captureWindow is a picture of the window's content. PrintWindow with PW_RENDERFULLCONTENT also gets what
 // WebView2 draws through DirectComposition, whether or not other windows cover it.
 func captureWindow() (image.Image, error) {
@@ -178,6 +193,7 @@ func captureWindow() (image.Image, error) {
 	if hwnd == 0 {
 		return nil, errors.New("window not found")
 	}
+	restoreWindow()
 	var r rect
 	procGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
 	w, h := r.right-r.left, r.bottom-r.top

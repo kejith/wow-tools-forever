@@ -19,26 +19,30 @@ export const state = {
   consumablePrefs: null, // persisted consumable exclusions & custom selections (api.getConsumablePrefs())
   excludedConsumablesPanelOpen: false,
   shoppingLists: null, // persisted & addon-synced shopping lists (api.getShoppingLists())
-  shoppingNotice: {}, // transient send-to-addon status messages keyed by "char:listKey"
+  shoppingNotice: {}, // what became of the last "Send to the game", per character
   cache: new Map(),
   lastLoad: null,
   writs: { top: 3, ownedAtAhPrice: false, tab: 'writs' },
+  // The fight every combat page is rated for (pages/fight.js).
+  fight: {
+    fight: 60, target: '', targets: '1', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none',
+    bossProfile: 'standard', adds: '0', bloodlust: false, pi: false, healer: false, consumables: false, open: false,
+  },
+  cart: { open: true }, // the shopping list at the right edge (pages/cart.js)
   upgrades: {
     tab: 'ah',
     maxPrice: '', preview: 4, top: 3, profile: '', sort: 'gain', engine: 'auto',
-    fight: 60, target: '', targets: '1', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none',
-    bossProfile: 'standard', adds: '0', bloodlust: false, pi: false, scenarioOpen: false,
-    healer: false, metric: '', kills: '', consumables: false, slot: '',
+    metric: '', kills: '', slot: '', all: false,
     bisLevel: 'current', bisTop: 10, bisSources: 'quest,dungeon,raid,crafted', bisSlot: '',
   },
   recipes: { skillLine: null, minListed: 3, onlyProfit: true, onlyLearnable: false, query: '', tab: 'learned' },
-  consumables: { top: 5, onlyAvailable: false, allBuffs: false, fight: 60, target: '', set: 'best', budget: '', tab: 'fight' },
-  rotations: { fight: 60, target: '', raidBuffs: 'none', worldBuffs: false, movement: '0', pet: 'none', adds: '0', bloodlust: false, pi: false, healer: false, consumables: false, scenarioOpen: false },
+  consumables: { top: 5, onlyAvailable: false, allBuffs: false, set: 'best', budget: '', tab: 'set', group: '' },
+  rotations: { tab: 'fights' },
   prices: { query: '', item: null, cls: -1, sub: -1, inv: -1, sort: 'offers', recent: false, range: 0, picks: [], view: 'item', scale: 'price' },
   character: { tab: 'gear' },
   specByChar: {},
   gph: {
-    tab: 'session', open: null, notice: null, more: {},
+    view: '', open: null, notice: null, more: {}, // view: '' is the overview, else one of its detail pages
     range: 'days30', wealthChar: 'account', wealthRange: 30, ahRange: 'days30', ahQuery: '', cashflowRange: 'days30',
     ratesScope: 'global', ratesChar: '', ratesSession: 'current', historyCat: 'all', historyQuery: '',
   },
@@ -46,8 +50,8 @@ export const state = {
 
 // What the user chose survives a restart: the open page, the character and the options of the pages.
 const VIEW_KEY = 'wow-tools-forever:view';
-const VIEW = ['writs', 'upgrades', 'recipes', 'consumables', 'rotations', 'prices', 'character', 'gph'];
-const VIEW_SKIP = { gph: new Set(['open', 'notice', 'more', 'ahQuery', 'historyQuery']) };
+const VIEW = ['fight', 'cart', 'writs', 'upgrades', 'recipes', 'consumables', 'rotations', 'prices', 'character', 'gph'];
+const VIEW_SKIP = { gph: new Set(['view', 'open', 'notice', 'more', 'ahQuery', 'historyQuery']) };
 
 export function saveView() {
   try {
@@ -81,6 +85,8 @@ export function restoreView() {
       if (typeof v === 'string' && v) state.specByChar[k] = v;
     }
   }
+  // Up to 3.25 every page had a fight of its own: the one of the Upgrades page becomes the shared one.
+  if (!view.fight && view.upgrades) view.fight = view.upgrades;
   for (const key of VIEW) {
     const skip = VIEW_SKIP[key];
     for (const [option, initial] of Object.entries(state[key])) {
@@ -350,6 +356,19 @@ window.__showHelp = async (selector) => {
   return true;
 };
 
+// ---------- The menu of a row ----------
+// Rare actions of a row (exclude, set on or off) sit behind "⋮"; `items` are its buttons.
+
+export const rowMenu = (items) => (items ? `<details class="row-menu"><summary aria-label="${esc(t('More actions'))}">⋮</summary><div class="row-menu-pop">${items}</div></details>` : '');
+document.addEventListener('click', (e) => {
+  for (const menu of document.querySelectorAll('details.row-menu[open]')) {
+    if (!menu.contains(e.target) || e.target.closest('.row-menu-pop')) menu.removeAttribute('open');
+  }
+});
+
+// The unit of a rating: the metric the combat model reports, or points of the weight scale.
+export const unitOf = (metric) => (metric ? ({ dps: 'DPS', hps: 'HPS', ttoom: 's', ehp: 'EHP', tps: 'TPS' })[metric] || 'DPS' : t('points'));
+
 // ---------- Item tooltips ----------
 // Elements carry data-tip="<n>"; the tooltip data lives in a registry that is reset on every page render.
 
@@ -445,10 +464,12 @@ export function itemIcon(id, q, size = '') {
   return `<span class="icon ${quality(q)} ${size}" data-icon="${Number(id)}"${known ? ` style="background-image:${iconUrl(known)}"` : ''}></span>`;
 }
 
+const cart = $('#cart');
+const iconEls = () => document.querySelectorAll('#content [data-icon], #cart [data-icon]');
 let hydrating = Promise.resolve();
 export function hydrateIcons() {
   const run = async () => {
-    const els = [...content.querySelectorAll('[data-icon]')];
+    const els = [...iconEls()];
     const ids = [...new Set(els.map((el) => Number(el.dataset.icon)))].filter((id) => !iconOf.has(id));
     if (ids.length) {
       const r = await api.icons(ids);
@@ -457,7 +478,7 @@ export function hydrateIcons() {
         if (r.fallback) iconFallback = r.fallback;
       }
     }
-    for (const el of content.querySelectorAll('[data-icon]')) {
+    for (const el of iconEls()) {
       const fdid = iconOf.has(Number(el.dataset.icon)) ? (iconOf.get(Number(el.dataset.icon)) ?? iconFallback) : null;
       if (fdid && !el.style.backgroundImage) el.style.backgroundImage = iconUrl(fdid);
     }
@@ -468,11 +489,12 @@ export function hydrateIcons() {
 
 // Pages that re-render themselves (options on the writs and upgrades pages) get their icons the same way.
 let hydrateTimer;
-new MutationObserver(() => {
+const redrawn = new MutationObserver(() => {
   if (popAnchor && !popAnchor.isConnected) hidePop(); // the page was redrawn under the explanation
   clearTimeout(hydrateTimer);
   hydrateTimer = setTimeout(hydrateIcons, 30);
-}).observe(content, { childList: true, subtree: true });
+});
+for (const el of [content, cart]) redrawn.observe(el, { childList: true, subtree: true });
 
 // ---------- Data ----------
 
@@ -527,7 +549,7 @@ export function formatShoppingSendNotice(gameData) {
   if (!gameData) return { cls: 'warn', text: t('Could not send shopping list.') };
   if (gameData.error) return { cls: 'bad', text: gameData.error };
   if (!gameData.addon?.installed) return { cls: 'bad', text: t('The WoW Tools Forever addon is not installed.') };
-  if (!gameData.addon?.ready) return { cls: 'warn', text: t('Update the WoW Tools Forever addon on the Connection page first.') };
+  if (!gameData.addon?.ready) return { cls: 'warn', text: t('Update the WoW Tools Forever addon on the page “Setup” first.') };
   const res = gameData.result;
   if (res && !res.written && !res.unchanged && res.reason) return { cls: 'bad', text: res.reason };
   if (res?.unchanged) return { cls: 'ok', text: t('Addon already has this shopping list. Type /reload in the game if it is open.') };
@@ -615,6 +637,17 @@ export function scanHealth(scanDate) {
   if (!scanDate) return 'bad';
   const days = (Date.now() - new Date(scanDate)) / 86400000;
   return days <= 1.5 ? 'ok' : days <= 4 ? 'warn' : 'bad';
+}
+
+const scanAge = () => {
+  const date = state.status?.auctionator?.scanDate;
+  return date ? Math.floor((Date.now() - new Date(date)) / 86400000) : null;
+};
+// Shown where the page tells you what to buy: the prices are too old to trust.
+export function staleNote() {
+  const days = scanAge();
+  return days !== null && days > 4
+    ? `<div class="notice stale-note">${esc(t('The prices are {n} days old. Scan the auction house before you buy.', { n: days }))}</div>` : '';
 }
 
 function connectionHealth() {

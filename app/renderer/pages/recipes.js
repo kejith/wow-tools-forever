@@ -128,7 +128,7 @@ function renderRecipeBody(d) {
   ]);
 
   const oldAddon = d.addonVersion && versionLt(d.addonVersion, '1.4')
-    ? ` ${t('The addon in the game is {version}. On the “Connection” page choose “Update addon” first, then type <code>/reload</code> in the game.', { version: esc(d.addonVersion) })}` : '';
+    ? ` ${t('The addon in the game is {version}. On the page “Setup” choose “Update addon” first, then type <code>/reload</code> in the game.', { version: esc(d.addonVersion) })}` : '';
   const notice = scanned ? '' : `<div class="notice">${t('Recipes not read yet: open the {profession} window in the game, then type <code>/reload</code>.', { profession: esc(p.name) })}${oldAddon}</div>`;
 
   // The explanations of the numbers sit behind a "?" in the column they belong to.

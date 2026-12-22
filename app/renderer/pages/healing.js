@@ -1,6 +1,6 @@
-// The section "Healing" of the Character page: every heal and shield rank the character knows with what one
+// The section "Healing" of the tab "Spell values": every heal and shield rank the character knows with what one
 // cast gives and costs, which rank the rotation guide casts when, the regeneration and what a point of each
-// stat adds. From the combat engine through scripts/healing.py; only asked for when the class heals.
+// stat adds. Only asked for when the class heals.
 import { DASH as dash, esc, help, hintAttr, num, percent, statRow, terms, th } from '../core.js';
 import { t } from '../i18n.js';
 import { clock, spellbookNotice } from './rotations.js';
@@ -41,7 +41,7 @@ function rankRow(r, first) {
 function rankTable(d) {
   const head = th(
     [t('Spell'), '', `${esc(t('Every heal and shield rank you know, with your talents and your healing bonus in the numbers. “outgrown”: your level is far above the rank, so it gets less of the healing bonus.'))}
-      <p>${esc(t('The labels below a rank are the situations in which the rotation guide casts it (see “Which rank when” below). “Sustained” is the fight your gear is rated for.'))}</p>`],
+      <p>${esc(t('The labels below a rank are the situations in which the rotation guide casts it (tab “Rotation”). “Sustained” is the fight your gear is rated for.'))}</p>`],
     [t('One cast'), '', esc(t('What one cast does without a crit, as the tooltip shows it: the range of a direct heal, the ticks of a heal over time, what a shield absorbs.'))],
     [t('Average'), 'num', esc(t('Healing of one cast on average: crits weighed in, all ticks counted.'))],
     [t('Mana'), 'num', esc(t('Mana cost with your talents.'))],
@@ -73,24 +73,6 @@ function statTiles(d) {
   ]);
 }
 
-function whenTable(d) {
-  const lasts = (seconds) => (seconds === null ? `<span class="badge ok">${esc(t('Mana lasts'))}</span>`
-    : `<span class="badge warn">${esc(t('Mana lasts {time}', { time: clock(seconds) }))}</span>`);
-  const rows = d.recommended.map((s) => `<tr>
-      <td><b>${esc(s.title)}</b><div class="small muted">${esc(s.about)}</div></td>
-      <td class="num">${num(s.value, 1)}</td>
-      <td>${lasts(s.oomSeconds)}</td>
-      <td>${s.steps.map((st) => `<div class="heal-step">${esc(st.label)}<div class="small muted">${esc(st.rule)}</div></div>`).join('')}</td></tr>`).join('');
-  const sus = d.sustained;
-  const sustained = `<tr>
-      <td><b>${esc(t('Sustained'))}</b><div class="small muted">${esc(t('As much as your mana pays for over {seconds} seconds: the number your gear is rated by.', { seconds: num(sus.seconds) }))}</div></td>
-      <td class="num">${num(sus.value, 1)}</td>
-      <td><span class="badge">${esc(t('{value} HPS over {seconds} s', { value: num(sus.longValue, 1), seconds: num(sus.longSeconds) }))}</span></td>
-      <td>${sus.steps.map((st) => `<div class="heal-step">${esc(st.label)}<div class="small muted">${esc(t('{value} HPS', { value: num(st.value, 1) }))}</div></div>`).join('')}</td></tr>`;
-  return `<table class="compact heal-when"><thead><tr><th>${esc(t('Situation'))}</th><th class="num">HPS</th><th></th><th>${esc(t('What to cast'))}</th></tr></thead>
-      <tbody>${rows}${sustained}</tbody></table>`;
-}
-
 function weightTable(d) {
   const w = d.weights;
   const cell = (row, name, sep = '') => `<td class="num${sep}">${num(row[name], 2)}</td>
@@ -109,13 +91,9 @@ export function healingSection(d) {
     ['HPS', t('Healing per second a point of the stat adds to the sustained healing: as much as your mana pays for over the fight.')],
     [t('= healing bonus'), t('How many points of healing bonus add the same.')],
   ], t('A short fight is limited by the mana bar, so intellect counts; a long one by the regeneration, so spirit and mana per 5 sec. count.'));
-  return `<h2 class="heading">${esc(t('Healing'))} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}
-      <span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span></h2>
+  return `<h2 class="heading">${esc(t('Healing'))} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}</h2>
     ${d.engine.spellbookSource === 'assumed' ? spellbookNotice() : ''}
     ${statTiles(d)}
     <div class="card heal-card">${rankTable(d)}</div>
-    <div class="heal-grid">
-      <div class="card"><h2 class="heading">${esc(t('Which rank when'))} ${help(esc(t('For each level of incoming damage the spells that supply that much healing per second for the least mana, and how long your mana lasts. The page “Rotations” shows the same plans with their numbers.')))}</h2>${whenTable(d)}</div>
-      <div class="card"><h2 class="heading">${esc(t('What a point adds'))} ${help(weightTerms)}</h2>${weightTable(d)}</div>
-    </div>`;
+    <div class="card section"><h2 class="heading">${esc(t('What a point adds'))} ${help(weightTerms)}</h2>${weightTable(d)}</div>`;
 }

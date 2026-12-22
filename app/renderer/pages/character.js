@@ -1,11 +1,9 @@
 // Page "Character": the character window as in the game (gear left and right, weapons below, stats in the
-// middle), with tabs for Damage, Healing and Consumables so each view stays focused.
-import { $, DASH, activeSpec, ago, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, setActiveSpec, setTabs, state, tipAttr } from '../core.js';
+// middle), with tabs for enchants, talents and the prep check so each view stays focused.
+import { $, DASH, ago, api, cached, content, errorBox, esc, help, hintAttr, isCurrentRender, itemIcon, loadStatus, loading, money, nextRenderToken, num, percent, quality, saveView, setActiveSpec, setTabs, state, tipAttr } from '../core.js';
 import { mark, t } from '../i18n.js';
-import { consumablesSection, loadConsumables } from './consumables.js';
-import { damageSection } from './damage.js';
+import { renderCart } from './cart.js';
 import { enchantsSection, loadEnchants } from './enchants.js';
-import { healingSection } from './healing.js';
 import { loadPrep, prepSection } from './prep.js';
 import { loadTalents, talentsSection } from './talents.js';
 
@@ -197,17 +195,12 @@ export async function renderCharacter(token = nextRenderToken()) {
 
   // Real panel tabs docked above the scroll area.
   const tabDefs = [{ key: 'gear', label: t('Gear') },
-    ...(d.metric === 'dps' ? [[d.deals, 'dmg', t('Damage')], [d.heals, 'heal', t('Healing')]]
-      : [[d.heals, 'heal', t('Healing')], [d.deals, 'dmg', t('Damage')]]).filter(([on]) => on).map(([, key, label]) => ({ key, label })),
     { key: 'ench', label: t('Enchants') },
-    { key: 'cons', label: t('Consumables') },
     { key: 'tal', label: t('Talents') },
     { key: 'prep', label: t('Prep') }];
   const activeTab = tabDefs.some((x) => x.key === state.character.tab) ? state.character.tab : 'gear';
   state.character.tab = activeTab;
   if (state.page === 'character') setTabs(tabDefs, activeTab, activateCharTab);
-  const heal = d.heals ? `<div class="tab-panel" data-char-panel="heal" id="c-heal"${activeTab === 'heal' ? '' : ' hidden'}>${loading(t('Computing every heal rank …'))}</div>` : '';
-  const dmg = d.deals ? `<div class="tab-panel" data-char-panel="dmg" id="c-dmg"${activeTab === 'dmg' ? '' : ' hidden'}>${loading(t('Playing the fights and computing every damage spell …'))}</div>` : '';
   content.innerHTML = `<div class="tab-panel" data-char-panel="gear" id="c-gear"${activeTab === 'gear' ? '' : ' hidden'}>
       <div class="paperdoll">
         <div class="pd-head">
@@ -228,25 +221,19 @@ export async function renderCharacter(token = nextRenderToken()) {
       <div class="grid section" id="c-prof"><div class="card"><h2>${esc(t('Professions'))}</h2>${profs || DASH}</div>
         <div class="card"><h2>${esc(t('Talents'))}</h2>${talents || DASH}</div></div>
     </div>
-    ${(d.metric === 'dps' ? [dmg, heal] : [heal, dmg]).join('')}
     <div class="tab-panel" data-char-panel="ench" id="c-ench"${activeTab === 'ench' ? '' : ' hidden'}>${loading(t('Rating permanent enchants per slot …'))}</div>
-    <div class="tab-panel" data-char-panel="cons" id="c-cons"${activeTab === 'cons' ? '' : ' hidden'}>${loading(t('Rating the consumables for a fight …'))}</div>
     <div class="tab-panel" data-char-panel="tal" id="c-tal"${activeTab === 'tal' ? '' : ' hidden'}>${loading(t('Rating every talent point and searching the best moves …'))}</div>
     <div class="tab-panel" data-char-panel="prep" id="c-prep"${activeTab === 'prep' ? '' : ' hidden'}>${loading(t('Checking the character for the next evening …'))}</div>`;
-  // The heal table, the damage analysis, the enchants and the consumables take a few engine runs each: the page stands,
-  // the sections follow.
+  renderCart(token);
+  // Enchants, talents and the prep check take a few engine runs each: the page stands, the sections follow.
   const char = state.char;
-  const spec = activeSpec(char, c.classFile);
   const fill = async (selector, load, html) => {
     const r = await load();
     const box = $(selector);
     if (box && state.char === char && state.page === 'character') box.innerHTML = r.error ? errorBox(r.error) : html(r);
   };
   await Promise.all([
-    d.heals ? fill('#c-heal', () => cached(`healing:${char}`, () => api.bridge('healing', { char })), healingSection) : null,
-    d.deals ? fill('#c-dmg', () => cached(`damage:${char}:${spec}`, () => api.bridge('damage', { char, spec })), damageSection) : null,
     fill('#c-ench', () => loadEnchants(char), enchantsSection),
-    fill('#c-cons', () => loadConsumables(char), consumablesSection),
     fill('#c-tal', () => loadTalents(char), talentsSection),
     fill('#c-prep', () => loadPrep(char), prepSection),
   ]);
@@ -254,10 +241,9 @@ export async function renderCharacter(token = nextRenderToken()) {
 
 content.addEventListener('change', async (e) => {
   if (state.page !== 'character') return;
-  if (e.target.id !== 'dmg-spec' && e.target.id !== 'ench-spec') return;
+  if (e.target.id !== 'ench-spec') return;
   const char = state.char;
-  const spec = e.target.value;
-  setActiveSpec(spec, char);
+  setActiveSpec(e.target.value, char);
   const reload = async (selector, msg, load, html) => {
     const box = $(selector);
     if (!box) return;
@@ -268,9 +254,7 @@ content.addEventListener('change', async (e) => {
     }
   };
   await Promise.all([
-    reload('#c-dmg', t('Playing the fights and computing every damage spell …'), () => cached(`damage:${char}:${spec}`, () => api.bridge('damage', { char, spec })), damageSection),
     reload('#c-ench', t('Rating permanent enchants per slot …'), () => loadEnchants(char), enchantsSection),
-    reload('#c-cons', t('Rating the consumables for a fight …'), () => loadConsumables(char), consumablesSection),
     reload('#c-prep', t('Checking the character for the next evening …'), () => loadPrep(char), prepSection),
   ]);
 });

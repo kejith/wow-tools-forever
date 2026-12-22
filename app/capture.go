@@ -161,7 +161,7 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 	exe, _ := os.Executable()
 	report := map[string]any{"language": language(), "version": a.version, "packaged": a.packaged, "bridge": exe}
 	results := map[string]pageReport{}
-	// The Connection page shows the lists for the game. They arrive after the page; wait for them like for any
+	// The Setup page shows the lists for the game. They arrive after the page; wait for them like for any
 	// other page's data (the window hears the finished sync through "game-data").
 	a.gameData()
 	wait(300)
@@ -173,6 +173,7 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 	}
 	var width, height int
 	if n, _ := fmt.Sscanf(argValue("size"), "%dx%d", &width, &height); n == 2 {
+		restoreWindow() // a minimized window keeps its old size
 		wails.WindowSetSize(a.ctx, width, height)
 		wait(600)
 	}
@@ -217,23 +218,8 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 			a.captureScrolled(shot, "#lists", "connection-lists")
 			a.captureUpdate(shot)
 		case "character":
-			// A class that heals has the heal tab.
-			if a.clickTab(`#page-tabs [data-tab="heal"]`) {
-				shot("character-healing")
-				a.captureScrolled(shot, "#c-heal .heal-grid", "character-healing-ranks")
-			}
-			// A class that deals damage with spells has the damage tab.
-			if a.clickTab(`#page-tabs [data-tab="dmg"]`) {
-				shot("character-damage")
-				a.captureScrolled(shot, "#c-dmg .dmg-spells", "character-damage-spells")
-				a.captureScrolled(shot, "#c-dmg .dmg-grid", "character-damage-fights")
-			}
 			if a.clickTab(`#page-tabs [data-tab="ench"]`) {
 				shot("character-enchants")
-			}
-			if a.clickTab(`#page-tabs [data-tab="cons"]`) {
-				shot("character-consumables")
-				a.captureScrolled(shot, "#c-cons .cons-grid", "character-consumables-kinds")
 			}
 			if a.clickTab(`#page-tabs [data-tab="tal"]`) {
 				shot("character-talents")
@@ -277,25 +263,23 @@ func (a *App) capturePages(out string, required []string) ([]string, error) {
 			shot("pricehistory-category")
 			pick("#ph-cls", "-1")
 		case "consumables":
-			if a.clickTab(`#page-tabs [data-tab="kinds"]`) {
-				shot("consumables-kinds")
+			if a.clickTab(`#page-tabs [data-tab="all"]`) {
+				shot("consumables-all")
+				a.clickTab(`#page-tabs [data-tab="set"]`)
 			}
-			if a.clickTab(`#page-tabs [data-tab="buffs"]`) {
-				shot("consumables-buffs")
-			}
-			a.clickTab(`#page-tabs [data-tab="fight"]`)
 			a.captureConsumablesByValue(shot)
 		case "goldperhour":
-			// Open the first finished session, then capture the new wealth, history, AH, cashflow and settings tabs.
-			a.runJS(`document.querySelector("[data-gph-open]")?.click()`)
-			wait(500)
-			shot("goldperhour-session")
-			for _, tab := range []string{"wealth", "history", "ah", "cashflow", "settings"} {
-				if a.clickTab(`#page-tabs [data-tab="` + tab + `"]`) {
-					shot("goldperhour-" + tab)
+			// The detail pages behind the boxes of the overview; the first finished session is opened.
+			for _, view := range []string{"session", "rates", "wealth", "history", "ah", "cashflow", "settings"} {
+				if !a.clickTab(`#content [data-gph-view="` + view + `"]`) {
+					continue
 				}
+				if view == "session" {
+					a.clickTab("[data-gph-open]")
+				}
+				shot("goldperhour-" + view)
+				a.clickTab(`.gph-detail-head [data-gph-view=""]`)
 			}
-			a.clickTab(`#page-tabs [data-tab="session"]`)
 		}
 	}
 	report["pages"] = results
@@ -358,7 +342,7 @@ func (a *App) captureHelp(shot func(string), selector, name string) {
 	a.runJS(`document.body.click(); document.querySelector(".content").scrollTop = 0`)
 }
 
-// captureUpdate is the Connection page with an update of the app that waits to be installed. Screenshots never
+// captureUpdate is the Setup page with an update of the app that waits to be installed. Screenshots never
 // ask GitHub, so the state is made up: the next patch version, downloaded.
 func (a *App) captureUpdate(shot func(string)) {
 	real := a.updater.state()
@@ -378,21 +362,21 @@ func (a *App) captureUpdate(shot func(string)) {
 }
 
 // captureConsumablesByValue is the consumables page with the set by value: the buying order. It switches back
-// to the strongest set, which the pages after it (and the Character page of a second run) expect.
+// to the strongest set, which the pages after it expect.
 func (a *App) captureConsumablesByValue(shot func(string)) {
 	choose := func(value string) bool {
 		return a.evalBool(fmt.Sprintf(`(() => {
-      const el = document.querySelector('#c-set');
+      const el = document.querySelector('#content [data-cons-set]');
       if (!el) return false;
       el.value = %s;
       el.dispatchEvent(new Event('change', { bubbles: true }));
       return true;
     })()`, jsQuote(value)))
 	}
-	// The select renders the page again by itself, so __idle does not say when it is done; the spinner does.
+	// The select renders the page again by itself, so __idle does not say when it is done; the dimmed page does.
 	idle := func() {
 		wait(300)
-		for i := 0; i < 600 && a.evalBool(`!!document.querySelector("#content .loading")`); i++ {
+		for i := 0; i < 600 && a.evalBool(`!!document.querySelector("#content .loading, #content .busy")`); i++ {
 			wait(500)
 		}
 		wait(400)
@@ -406,16 +390,26 @@ func (a *App) captureConsumablesByValue(shot func(string)) {
 	idle()
 }
 
-// captureRotationDetails: the played fight of the first card that has one, opened, the fights against several
-// enemies, and the second guide of a class with two (a priest heals and deals damage).
+// captureRotationDetails: the open panel of the fight bar, the played fight of the first card that has one, the
+// other fights, the second guide of a class with two (a priest heals and deals damage) and the spell values.
 func (a *App) captureRotationDetails(shot func(string)) {
+	if a.clickTab("#f-more") {
+		shot("rotations-fight")
+		a.clickTab("#f-more")
+	}
 	if a.evalBool(`(() => { const el = document.querySelector("details.rot-timeline"); if (!el) return false; el.open = true; el.scrollIntoView(); return true; })()`) {
 		wait(300)
 		shot("rotations-timeline")
 		a.runJS(`document.querySelector("details.rot-timeline").open = false; document.querySelector(".content").scrollTop = 0`)
 	}
-	a.captureScrolled(shot, `.rot-card[data-key="pack"]`, "rotations-enemies")
+	if a.evalBool(`(() => { const el = document.querySelector("details.rot-others"); if (el) el.open = true; return !!el; })()`) {
+		a.captureScrolled(shot, "details.rot-others", "rotations-others")
+	}
 	a.captureScrolled(shot, ".rot-guide + .rot-guide", "rotations-second")
+	if a.clickTab(`#page-tabs [data-tab="values"]`) {
+		shot("rotations-values")
+		a.clickTab(`#page-tabs [data-tab="fights"]`)
+	}
 }
 
 // captureCoachDetails shows the Fight coach of the combat log page: its card, then the tables behind "Details",
@@ -465,19 +459,25 @@ func (a *App) captureCoachDetails(shot func(string)) {
 }
 
 func (a *App) captureUpgradeDetails(shot func(string)) {
-	// What the combat model does with the spells and talents: the list is closed by default.
-	if a.evalBool(`(() => { const el = document.querySelector("details.coverage"); if (!el) return false; el.open = true; el.scrollIntoView(); return true; })()`) {
+	// How the numbers come about: the details at the foot of the page, closed by default.
+	if a.evalBool(`(() => { const el = document.querySelector("details.model-details"); if (!el) return false; el.open = true; el.scrollIntoView(); return true; })()`) {
 		wait(300)
-		shot("upgrades-coverage")
-		a.runJS(`document.querySelector("details.coverage").open = false; document.querySelector(".content").scrollTop = 0`)
+		shot("upgrades-model")
+		a.runJS(`document.querySelector("details.model-details").open = false; document.querySelector(".content").scrollTop = 0`)
 	}
-	// The upgrades page is longer than the window: a second shot of the cards per slot below the shopping list.
-	if a.evalBool(`(() => { const el = document.querySelector(".slot-card"); if (el) el.scrollIntoView(); return !!el; })()`) {
-		wait(300)
-		shot("upgrades-slots")
-		a.runJS(`document.querySelector(".content").scrollTop = 0`)
+	// The comparison of the second row, and the same page with the shopping list the other way round.
+	if a.clickTab("tr[data-pick] ~ tr[data-pick]") {
+		shot("upgrades-compare")
 	}
-	// One tooltip with comparison: the second line of the shopping list against the equipped item.
+	if a.clickTab(`#content [data-u-all="1"]`) {
+		shot("upgrades-all")
+		a.clickTab(`#content [data-u-all="0"]`)
+	}
+	if a.clickTab("#cart-toggle") {
+		shot("upgrades-cart")
+		a.clickTab("#cart-toggle")
+	}
+	// One tooltip with comparison: the second one of the page against the equipped item.
 	if a.evalBool("window.__showTip(1)") {
 		wait(300)
 		shot("tooltip")

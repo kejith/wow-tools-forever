@@ -3,12 +3,12 @@
 // from the AH and vendor prices.
 import { activeSpec, api, cached, currentCharacter, esc, help, hintAttr, itemIcon, money, moneyText, num, quality, signed, specSelectControl, statRow, terms, th, tipAttr } from '../core.js';
 import { t } from '../i18n.js';
+import { fightOptions } from './fight.js';
 
 export function loadEnchants(char) {
-  const spec = activeSpec(char);
-  return cached(`enchants:${char}:${spec}`, () => api.bridge('enchants', { char, spec, top: 5 }));
+  const fight = fightOptions({ basic: true, char });
+  return cached(`enchants:${char}:${fight.key}`, () => api.bridge('enchants', { char, top: 5, ...fight.params }));
 }
-
 
 const enchantTerms = (unit) => terms([
   [t('Gain'), t('Net {unit} change over the enchant currently on this item, evaluated by the combat model.', { unit })],

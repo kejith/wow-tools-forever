@@ -1,4 +1,4 @@
-// Tab renderers for the Gold per hour page: Session, Wealth, History & spots, Auction House, Cashflow.
+// The detail pages of the Gold per hour page: sessions, wealth, farm spots, auction house, income and expenses.
 import { CLASS_COLORS, DASH, ago, esc, help, itemIcon, money, num, percent, quality, selectOption, state, statRow, th, when } from '../../core.js';
 import { mark, t } from '../../i18n.js';
 import {
@@ -149,15 +149,6 @@ export function renderSessionTab(d, a) {
   const disabled = a.installed ? '' : 'disabled';
   const activeCats = activeCategories(c.categories);
 
-  const w = d.wealth || {};
-  const today = d.periods?.today || {};
-  const ah7 = d.auctionHouse?.summary?.days7 || {};
-  const kpiStrip = statRow([
-    [t('Account wealth'), money(w.total || 0), `${esc(t('24h'))}: ${gphSignedMoney(w.deltas?.day)}`],
-    [t('Today (loot / net)'), money(today.lootTotal || 0), `${esc(t('Net cashflow'))}: ${gphSignedMoney(today.net || 0)}`],
-    [t('Auction House (7 days)'), money(ah7.net || 0), esc(t('{n} sales', { n: num(ah7.sales || 0) }))],
-  ]);
-
   const catCard = (key) => {
     const cat = c.categories[key] || { gold: 0, coin: 0, items: [], itemCount: 0 };
     return `<div class="card" style="border-top:2px solid ${catColor(key)}"><h2>${esc(catLabel(key))}</h2><div class="big">${money(cat.gold)}</div>
@@ -170,9 +161,9 @@ export function renderSessionTab(d, a) {
     <td class="num muted">${percent(c.total ? Math.round((z.value / c.total) * 100) : 0)}</td></tr>`).join('');
   const sessionHelp = help(t('Takes effect at the next <code>/reload</code>. In the game it is immediate: <code>/gph start</code>, <code>/gph stop</code>, the reset button in the window.'));
   const sessionBtns = `<div class="row" style="flex-wrap:nowrap">
-      <button class="primary" data-action="gph-start" ${disabled}>${esc(t(ACTIONS.start))}</button>
-      <button class="ghost" data-action="gph-stop" ${disabled}>${esc(t(ACTIONS.stop))}</button>
-      <button class="ghost" data-action="gph-reset" ${disabled}>${esc(t(ACTIONS.reset))}</button>
+      <button class="primary" data-action="gph-start" ${disabled}>${esc(c.elapsed ? t('Continue') : t('Start'))}</button>
+      <button class="ghost" data-action="gph-stop" ${disabled}>${esc(t('Pause'))}</button>
+      <button class="ghost" data-action="gph-reset" ${disabled}>${esc(t('Finish'))}</button>
     </div>`;
   const emptySession = !c.elapsed && !c.total && !activeCats.length && !(c.xp > 0) && !(c.honor > 0) && !(c.hk > 0) && !(c.rep > 0);
   const sessionItemsHtml = activeCats.length
@@ -223,7 +214,7 @@ export function renderSessionTab(d, a) {
         : `<p class="muted small">${esc(d.legacy ? t('The addon records zones from version 0.3 on.') : t('Nothing looted yet.'))}</p>`}</div>
     </div>`;
 
-  return `${kpiStrip}${sessionBody}
+  return `${sessionBody}
     <div class="section"><h2>${esc(t('History'))}</h2>
       ${sum.sessions ? `<p class="small muted" style="margin-top:0">${t(sum.sessions === 1 ? mark('1 session, {duration} and {money} in total, {rate} per hour on average.')
         : mark('{n} sessions, {duration} and {money} in total, {rate} per hour on average.'),

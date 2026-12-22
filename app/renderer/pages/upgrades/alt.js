@@ -1,7 +1,8 @@
 // Section "Gear from your other characters" of the Upgrades page: what the account's other characters hold or
-// wear that beats the selected character's gear. It costs nothing, so it sits above the shopping list.
-import { api, cached, esc, help, hintAttr, hydrateIcons, isCurrentRender, itemIcon, quality, signed, tipAttr, th } from '../../core.js';
+// wear that beats the selected character's gear.
+import { esc, help, hintAttr, hydrateIcons, isCurrentRender, itemIcon, quality, signed, tipAttr, th } from '../../core.js';
 import { t } from '../../i18n.js';
+import { loadAltGear } from '../shopping.js';
 import { pctOf } from './shared.js';
 
 const row = (c) => `<tr${c.transferable ? '' : ' class="muted"'}>
@@ -17,10 +18,10 @@ const row = (c) => `<tr${c.transferable ? '' : ' class="muted"'}>
 const head = () => `<thead><tr>${th([t('Gain'), 'num'], [t('vs. item'), 'num'], [t('Slot')], [t('Item')], [t('From')], [t('replaces')])}</tr></thead>`;
 
 // Fills box with the section, or leaves it empty when no other character has anything better.
-export async function renderAltGear(box, char, fightCache, fightParams, token) {
+export async function renderAltGear(box, char, token) {
   let d;
   try {
-    d = await cached(`altgear:${char}:${fightCache}`, () => api.bridge('altgear', { char, ...fightParams }));
+    d = await loadAltGear(char);
   } catch {
     return;
   }

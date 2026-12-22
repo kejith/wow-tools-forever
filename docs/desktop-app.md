@@ -22,9 +22,13 @@ Zero-dependency ES modules using native DOM APIs and CSS custom properties:
 - **`i18n.js` & `locales/de.js`:** Gettext-style translations (`t`, `mark`, `data-i18n*`).
 - **`wails.js`:** Thin wrapper around `window.go.main.App.*` bindings.
 - **`pages/`:**
-  - `home.js`, `connection.js` (the Setup page), `character.js`, `writs.js`, `recipes.js`, `enchants.js`, `consumables.js`, `talents.js` (the "Talents" tab of the Character page: bridge command `talents`, value of every talent point and the best re-spec), `prep.js` (the "Prep" tab of the Character page: bridge command `prep`, the readiness checklist with its shopping list; Home shows the Prep percent in its status line), `rotations.js`, `damage.js`, `healing.js`, `combatlog.js` (the Combat log page; below the fight summary a "Fight coach" card loads asynchronously through bridge command `combatcoach` and is cached per character: ranked findings with a red/yellow/green dot, a scope select for one fight or the whole log, and detail tables for pauses, casts against the plan, debuff uptime, channels, mana and, if the events allow, healing or damage taken), `pricehistory.js`.
-  - `goldperhour.js` + `pages/gph/{shared.js,tabs.js,settings.js}`.
+  - `home.js`, `connection.js` (the Setup page), `character.js`, `writs.js`, `recipes.js`, `enchants.js`, `consumables.js`, `talents.js` (the "Talents" tab of the Character page: bridge command `talents`, value of every talent point and the best re-spec), `prep.js` (the "Prep" tab of the Character page: bridge command `prep`, the readiness checklist with its shopping list; Home shows the percent and the open checks), `rotations.js` with its tab "Spell values" from `damage.js` and `healing.js`, `combatlog.js` (the Combat log page; below the fight summary a "Fight coach" card loads asynchronously through bridge command `combatcoach` and is cached per character: ranked findings with a red/yellow/green dot, a scope select for one fight or the whole log, and detail tables for pauses, casts against the plan, debuff uptime, channels, mana and, if the events allow, healing or damage taken), `pricehistory.js`.
+  - `goldperhour.js` + `pages/gph/{overview.js,shared.js,tabs.js,rates.js,settings.js}`: no tab bar but an overview of four boxes; `state.gph.view` names the detail page that is open.
+  - `fight.js`: the fight every combat page is rated for (`state.fight`), the bar above the results (`fightBar`, `bindFightBar`) and its options for the bridge (`fightOptions`). `consumables`, `prep` and `enchants` only know its length and the enemy level (`basic: true`).
+  - `shopping.js`: the shopping lists of the character (recommendation or the user's own), the shared loaders of their data (`loadUpgrades`, `loadConsumables`) and the "+ List" button. `cart.js` draws them as the list at the right edge of Home, Character, Upgrades and Consumables; below 1240 px it lies over the page.
   - `upgrades.js` + `pages/upgrades/{shared.js,ah.js,alt.js,bis.js}`.
+
+Pages lay themselves out by the width of `#content` (`@container`), not of the window, because the shopping list takes part of it.
 
 ## Build, Capture & Verification
 

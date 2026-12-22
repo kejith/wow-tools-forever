@@ -50,7 +50,8 @@
     getShoppingLists: () => call('GetShoppingLists'),
     setShoppingList: (charKey, listKey, items) => call('SetShoppingList', String(charKey ?? ''), String(listKey ?? ''), items ?? {}),
     resetShoppingList: (charKey, listKey) => call('ResetShoppingList', String(charKey ?? ''), String(listKey ?? '')),
-    sendShoppingList: (charKey, listKey, mode, items) => call('SendShoppingList', String(charKey ?? ''), String(listKey ?? ''), String(mode ?? 'auto'), items ?? {}),
+    // Both lists of a character at once: { upgrades: { mode, items }, consumables: { mode, items } }.
+    sendShoppingLists: (charKey, lists) => call('SendShoppingLists', String(charKey ?? ''), lists ?? {}),
     onDataChanged: on('data-changed'),
     onAddonsUpdated: on('addons-updated'),
   };

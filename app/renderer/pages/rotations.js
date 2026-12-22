@@ -1,9 +1,11 @@
-// Page "Rotations": what the selected character casts in which situation, from the combat engine through
-// scripts/rotations.py. A damage dealer gets the best rotation for several kinds of fights, a healer the
-// cheapest spells for several levels of incoming damage.
-import { $, DASH as dash, activeSpec, api, cached, consumablePrefsKey, content, currentCharacter, emptyState, ensureConsumablePrefs, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, selectOption, setActiveSpec, specSelectControl, state, terms } from '../core.js';
+// Page "Rotations": what the selected character casts in the chosen fight, from the combat engine. The first tab
+// opens with the best rotation for that fight and has the other fights below it (a healer gets the cheapest
+// spells for several levels of incoming damage); the second has the values of every single spell.
+import { DASH as dash, $, api, cached, content, emptyState, ensureConsumablePrefs, errorBox, esc, help, hintAttr, isCurrentRender, loadStatus, loading, nextRenderToken, num, percent, saveView, setTabs, state, terms } from '../core.js';
 import { t } from '../i18n.js';
-import { bindScenario, scenarioParts, scenarioStrip } from './scenario.js';
+import { damageSection } from './damage.js';
+import { bindFightBar, fightBar, fightOptions, presetOf } from './fight.js';
+import { healingSection } from './healing.js';
 
 // A time in a fight: "45 s" or "2:24 min".
 export const clock = (seconds) => (seconds < 60 ? t('{n} s', { n: Math.round(seconds) })
@@ -113,82 +115,64 @@ export function groupRotationsCard(groups, unit, id = '') {
         <tbody>${rows}</tbody></table></div>`;
 }
 
+// The guide of a damage dealer: the chosen fight large, the others behind one line.
+function damageGuide(g) {
+  const preset = presetOf();
+  const lead = g.situations.find((s) => s.key === (preset || 'standard')) || g.situations[0];
+  const others = g.situations.filter((s) => s !== lead);
+  const own = preset ? lead : { ...lead, title: t('Own fight') };
+  return `${card(own, false, g.metric)}
+    ${others.length ? `<details class="section card rot-others"><summary>${esc(t('The other fights'))}
+      <span class="small muted">${others.map((s) => `${esc(s.title)} ${num(s.value, 0)}`).join(' · ')}</span></summary>
+      <div class="rot-grid">${others.map((s) => card(s, false, g.metric)).join('')}</div></details>` : ''}
+    ${groupRotationsCard(g.groupRotations, g.unit, `rot-${g.metric}-groups`)}`;
+}
+
+const healGuide = (g) => `<div class="rot-grid">${g.situations.map((s) => card(s, true, g.metric)).join('')}</div>`;
+
+async function showFights(body, token) {
+  // A typical fight is one of the guide's situations, so all of them come from the same answer; only a fight
+  // of the user's own has to be played for itself.
+  const typical = presetOf() ? { ...state.fight, fight: 60, target: '', targets: '1' } : state.fight;
+  const fight = fightOptions({ f: typical });
+  const d = await cached(`rotations:${state.char}:${fight.key}`, () => api.bridge('rotations', { char: state.char, ...fight.params }));
+  if (!isCurrentRender(token)) return;
+  if (d.error) { body.innerHTML = errorBox(d.error); return; }
+  body.innerHTML = `${d.engine.spellbookSource === 'assumed' ? spellbookNotice() : ''}
+    ${d.guides.map((g, i) => `<div class="${i ? 'section ' : ''}rot-guide" id="r-${esc(g.metric)}">
+      <h2 class="heading">${esc(g.title)} ${help(guideTerms(g))}</h2>
+      ${g.consumables ? `<div class="notice small">${esc(g.consumables.text)}</div>` : ''}
+      ${g.metric === 'hps' ? healGuide(g) : damageGuide(g)}</div>`).join('')}
+    <p class="small muted">${esc([t('Level {level}', { level: d.level }), t('combat model {version}', { version: d.engine.version })].join(' · '))}</p>`;
+}
+
+async function showValues(body, token) {
+  const char = state.char;
+  const c = await cached(`character:${char}`, () => api.bridge('character', { char }));
+  if (!isCurrentRender(token)) return;
+  if (c.error) { body.innerHTML = errorBox(c.error); return; }
+  const fight = fightOptions();
+  const parts = [c.deals && ['damage', damageSection], c.heals && ['healing', healingSection]].filter(Boolean);
+  if (c.metric === 'hps') parts.reverse();
+  if (!parts.length) { body.innerHTML = `<div class="notice">${esc(t('The combat model has no spells of this class to rate.'))}</div>`; return; }
+  const answers = await Promise.all(parts.map(([command]) => cached(`${command}:${char}:${fight.key}`, () => api.bridge(command, { char, ...fight.params }))));
+  if (!isCurrentRender(token)) return;
+  body.innerHTML = parts.map(([command, html], i) => `<div class="${i ? 'section' : ''}" id="r-${command}">${answers[i].error ? errorBox(answers[i].error) : html(answers[i])}</div>`).join('');
+}
+
 export async function renderRotations(token = nextRenderToken()) {
   if (!state.status) await loadStatus();
   if (!isCurrentRender(token)) return;
   if (!state.char) { content.innerHTML = emptyState(t('No character exported.'), 'connection', t('Open setup')); return; }
-  const o = state.rotations;
-  const isWarlock = currentCharacter()?.classFile === 'WARLOCK';
-  const spec = activeSpec();
-  const scenario = `<label><span class="label">${esc(t('Buffs & debuffs'))} ${help(esc(t('Applies standard party (Dungeon) or 40-man (Raid) buffs and target armor/school debuffs on top of your snapshot.')))}</span>
-        <select id="r-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs)}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs)}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs)}</select></label>
-      <label>${esc(t('Movement'))}<select id="r-mov">${selectOption('0', '0%', o.movement || '0')}${selectOption('10', '10%', o.movement || '0')}${selectOption('20', '20%', o.movement || '0')}${selectOption('30', '30%', o.movement || '0')}</select></label>
-      <label>${esc(t('Add phase'))}<select id="r-adds">${selectOption('0', t('None'), o.adds || '0')}${selectOption('2', t('+2 adds (30%)'), o.adds || '0')}${selectOption('4', t('+4 adds (30%)'), o.adds || '0')}</select></label>
-      ${isWarlock ? `<label>${esc(t('Demon'))}<select id="r-pet">${selectOption('none', t('None'), o.pet || 'none')}${selectOption('imp', t('Imp'), o.pet || 'none')}${selectOption('succubus', t('Succubus'), o.pet || 'none')}${selectOption('felhunter', t('Felhunter'), o.pet || 'none')}${selectOption('sacrifice', t('Demonic Sacrifice (+15%)'), o.pet || 'none')}</select></label>` : ''}
-      <label class="check"><input type="checkbox" id="r-wb" ${o.worldBuffs ? 'checked' : ''}> <span class="label">${esc(t('World buffs'))} ${help(esc(t('Adds Classic/Forever world buffs (Onyxia/Nefarian, Zandalar, Songflower, Dire Maul Tribute).')))}</span></label>
-      <label class="check"><input type="checkbox" id="r-bl" ${o.bloodlust ? 'checked' : ''}> <span class="label">${esc(t('Bloodlust'))}</span></label>
-      <label class="check"><input type="checkbox" id="r-pi" ${o.pi ? 'checked' : ''}> <span class="label">${esc(t('Power Infusion'))}</span></label>
-      <label class="check"><input type="checkbox" id="r-healer" ${o.healer ? 'checked' : ''}> <span class="label">${esc(t('Group healer'))} ${help(esc(t('Assumes a healer keeps your health topped during AoE burns (Hellfire) and Life Tap.')))}</span></label>
-      <label class="check"><input type="checkbox" id="r-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Plays every fight with the best set of consumables for the normal fight active (the page “Consumables” shows it). What a potion gives per second is that of the normal fight in every fight.')))}</span></label>`;
-  content.innerHTML = `<div class="controls">
-      ${specSelectControl('r-spec')}
-      <label><span class="label">${esc(t('Normal fight (s)'))} ${help(esc(t('Length of the fight called “Normal fight”: the same fight your gear is rated for on the upgrades page. The other fights have fixed lengths.')))}</span>
-        <input type="number" id="r-fight" min="10" max="600" step="10" value="${o.fight}"></label>
-      <label>${esc(t('Enemy level'))}<select id="r-target">${selectOption('', t('automatic'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>
-      <span class="spacer"></span><div class="page-meta"><span id="r-meta"></span></div>
-    </div>${scenarioStrip('r-scenario', o, scenarioParts(o, { pet: isWarlock }), scenario)}
-<div id="r-body">${loading(t('Playing the fights with every rotation you could cast …'))}</div>`;
-  bindScenario('r-scenario', o);
-  $('#r-spec')?.addEventListener('change', (e) => { setActiveSpec(e.target.value); renderRotations(); });
-  $('#r-fight').addEventListener('change', (e) => { o.fight = Math.min(600, Math.max(10, Number(e.target.value) || 60)); renderRotations(); });
-  $('#r-target').addEventListener('change', (e) => { o.target = e.target.value; renderRotations(); });
-  $('#r-raid').addEventListener('change', (e) => { o.raidBuffs = e.target.value; renderRotations(); });
-  $('#r-mov').addEventListener('change', (e) => { o.movement = e.target.value; renderRotations(); });
-  $('#r-adds').addEventListener('change', (e) => { o.adds = e.target.value; renderRotations(); });
-  $('#r-pet')?.addEventListener('change', (e) => { o.pet = e.target.value; renderRotations(); });
-  $('#r-wb').addEventListener('change', (e) => { o.worldBuffs = e.target.checked; renderRotations(); });
-  $('#r-bl').addEventListener('change', (e) => { o.bloodlust = e.target.checked; renderRotations(); });
-  $('#r-pi').addEventListener('change', (e) => { o.pi = e.target.checked; renderRotations(); });
-  $('#r-healer').addEventListener('change', (e) => { o.healer = e.target.checked; renderRotations(); });
-  $('#r-cons').addEventListener('change', (e) => { o.consumables = e.target.checked; renderRotations(); });
-  const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
-  const addCount = Number(o.adds) || 0;
-  const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
-  if (o.consumables) {
-    await ensureConsumablePrefs();
-    if (!isCurrentRender(token)) return;
-  }
-  const consKey = o.consumables ? consumablePrefsKey(state.consumablePrefs, state.char) : '';
-  const d = await cached(`rotations:${state.char}:${spec}:${o.fight}:${o.target}:${o.raidBuffs}:${o.worldBuffs}:${o.movement}:${addCount}:${extraBuffs}:${petOpt}:${o.healer}:${o.consumables}:${consKey}`, () => api.bridge('rotations', {
-    char: state.char, spec, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
-    raidBuffs: o.raidBuffs === 'none' ? '' : o.raidBuffs, worldBuffs: o.worldBuffs,
-    movement: Number(o.movement) || 0, adds: addCount, addUptime: addCount > 0 ? 30 : 0,
-    buffs: extraBuffs, pet: petOpt, healer: o.healer, consumables: o.consumables,
-  }));
+  await ensureConsumablePrefs();
   if (!isCurrentRender(token)) return;
-  const body = $('#r-body');
-  if (!body) return;
-  if (d.error) { body.innerHTML = errorBox(d.error); return; }
-  $('#r-meta').textContent = [t('Level {level}', { level: d.level }), t('combat model {version}', { version: d.engine.version })].join(' · ');
-  body.innerHTML = `${d.engine.spellbookSource === 'assumed' ? spellbookNotice() : ''}
-    ${d.guides.map((g, i) => `<div class="section rot-guide" id="r-${esc(g.metric)}"${i ? '' : ' style="margin-top:0"'}>
-      <h2 class="heading">${esc(g.title)} ${help(guideTerms(g))}</h2>
-      ${g.consumables ? `<div class="notice small">${esc(g.consumables.text)}</div>` : ''}
-      <div class="rot-summary">${g.situations.map((s) => `<button type="button" class="rot-pill" data-rot-jump="#rot-${esc(g.metric)}-${esc(s.key)}">
-        <span>${esc(s.title)}</span><b>${num(s.value, 1)}</b></button>`).join('')}${g.groupRotations?.length ? `<button type="button" class="rot-pill" data-rot-jump="#rot-${esc(g.metric)}-groups">
-        <span>${esc(t('Group size 1–9+'))}</span><b>${num(g.groupRotations[g.groupRotations.length - 1].value, 1)}</b></button>` : ''}</div>
-      <div class="rot-grid">${g.situations.map((s) => card(s, g.metric === 'hps', g.metric)).join('')}</div>
-      ${groupRotationsCard(g.groupRotations, g.unit, `rot-${g.metric}-groups`)}</div>`).join('')}`;
+  const tab = state.rotations.tab === 'values' ? 'values' : 'fights';
+  setTabs([{ key: 'fights', label: t('Rotation') }, { key: 'values', label: t('Spell values') }], tab, (key) => {
+    state.rotations.tab = key;
+    saveView();
+    renderRotations();
+  });
+  content.innerHTML = `${fightBar()}<div id="r-body">${loading(tab === 'values' ? t('Computing every spell …') : t('Playing the fights with every rotation you could cast …'))}</div>`;
+  bindFightBar(() => renderRotations());
+  await (tab === 'values' ? showValues : showFights)($('#r-body'), token);
 }
-
-content.addEventListener('click', (e) => {
-  const pill = e.target.closest('[data-rot-jump]');
-  if (!pill || state.page !== 'rotations') return;
-  const el = $(pill.dataset.rotJump);
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el.classList.remove('card-flash');
-    void el.offsetWidth;
-    el.classList.add('card-flash');
-  }
-});

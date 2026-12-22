@@ -1,12 +1,11 @@
-// The section "Damage" of the Character page: the rotation that deals the most damage and the one for a long
-// fight, every damage spell the character knows with what one cast does and costs, the rotations of the other
-// fights and what a point of each stat adds. From the combat engine through scripts/damage.py; only asked for
-// when the combat engine has a damage metric for the class.
-import { DASH as dash, activeSpec, esc, help, hintAttr, num, percent, specLabel, specSelectControl, statRow, terms, th } from '../core.js';
+// The section "Damage" of the tab "Spell values": every damage spell the character knows with what one cast does
+// and costs, and what a point of each stat adds. Only asked for when the combat engine has a damage metric for
+// the class.
+import { DASH as dash, esc, help, hintAttr, num, percent, statRow, terms, th } from '../core.js';
 import { t } from '../i18n.js';
-import { clock, groupRotationsCard, skippedChips, spellbookNotice, stepsTable } from './rotations.js';
+import { clock, spellbookNotice } from './rotations.js';
 
-// The rotations the section opens with (single target and AoE); the other fights follow as a table.
+// The rotations a spell names one by one; the other fights are a count.
 const TOP = ['max', 'endurance', 'pack', 'crowd'];
 
 // What one cast does without a crit, as a tooltip says it: the hit, and below it the ticks.
@@ -26,7 +25,6 @@ function spellRow(r, first) {
   const alone = !r.spammable ? dash
     : r.spamSeconds === null ? `<span class="good">${esc(t('lasts'))}</span>`
       : `<span${hintAttr(t('{n} damage until the mana is gone', { n: num(r.spamDamage) }))}>${esc(clock(r.spamSeconds))}<div class="small muted">${num(r.spamDamage)}</div></span>`;
-  // The two rotations of the section by name, the other fights as a count with their names on hover.
   const other = r.uses.filter((u) => !TOP.includes(u.key));
   const uses = [...r.uses.filter((u) => TOP.includes(u.key)).map((u) => `<span class="badge ok">${esc(u.title)}</span>`),
     other.length ? `<span class="badge"${hintAttr(other.map((u) => u.title).join(', '))}>${esc(other.length === 1 ? other[0].title : t('+{n} fights', { n: other.length }))}</span>` : ''].join(' ');
@@ -102,28 +100,6 @@ function statTiles(d) {
   ]);
 }
 
-// One of the two rotations the section opens with, as a card like those of the page "Rotations".
-function topCard(s, unit) {
-  const mana = !s.freeMana ? ''
-    : s.oomSeconds === null ? `<span class="badge ok">${esc(t('Mana lasts'))}</span>`
-      : `<span class="badge warn">${esc(t('Mana lasts {time}', { time: clock(s.oomSeconds) }))}</span>`;
-  return `<div class="card rot-card" data-key="${esc(s.key)}">
-      <div class="rot-head"><h3>${esc(s.title)} ${mana}</h3><div class="big">${num(s.value, 1)} <span class="small muted">${esc(unit)}</span></div></div>
-      <div class="small muted">${esc(s.about)}</div>
-      <p class="rot-verdict">${esc(s.verdict)}</p>
-      ${stepsTable({ ...s, unit }, false)}
-      ${skippedChips(s.skipped, unit)}</div>`;
-}
-
-function fightTable(d, list) {
-  const body = list.map((s) => `<tr>
-      <td><b>${esc(s.title)}</b><div class="small muted">${esc(s.about)}</div></td>
-      <td class="num">${num(s.value, 1)}</td>
-      <td>${s.steps.map((st) => `<div class="heal-step">${esc(st.label)}<div class="small muted">${esc(st.rule)}</div></div>`).join('')}</td></tr>`).join('');
-  return `<table class="compact dmg-fights"><thead><tr><th>${esc(t('Fight'))}</th><th class="num">${esc(d.unit)}</th><th>${esc(t('What to cast'))}</th></tr></thead>
-      <tbody>${body}</tbody></table>`;
-}
-
 function weightTable(d) {
   const w = d.weights;
   const refCol = d.stats.physical ? t('= attack power') : t('= spell power');
@@ -139,38 +115,15 @@ function weightTable(d) {
 
 // The whole section from the answer of the bridge command "damage".
 export function damageSection(d) {
-  const top = TOP.map((key) => d.rotations.find((s) => s.key === key)).filter(Boolean);
-  const others = d.rotations.filter((s) => !TOP.includes(s.key));
-  const rotationTerms = terms([
-    [t('Maximum damage'), t('The rotation that deals the most damage in the fight your gear is rated for when mana is no limit. The badge says how long your mana pays for it.')],
-    [t('Sustained damage'), t('The rotation for a fight that never ends: it deals the most over 10 minutes, with everything that brings mana back in it.')],
-    [t('AoE rotations'), t('Several enemies (3) and Many enemies (6) show the best AoE rotation; the full breakdown for 1–8 and 9+ enemies is right below.')],
-    [t('Per min'), t('Casts per minute over the fight.')],
-    [t('Time'), t('Share of the fight you spend casting the spell.')],
-    ['DPS', t('Damage per second of the whole fight that comes from the spell.')],
-    [t('Left out'), t('A spell you know that the best rotation does not cast, with the DPS you would lose by casting it anyway.')],
-  ], t('Every fight is played cast by cast with each rotation you could cast; the best one is shown. The page “Rotations” has the same fights with their start cast by cast.'));
   const weightTerms = terms([
     ['DPS', t('Damage per second a point of the stat adds to the fight your gear is rated for.')],
     d.stats.physical
       ? [t('= attack power'), t('How many points of attack power add the same.')]
       : [t('= spell power'), t('How many points of spell power add the same.')],
   ], t('Hit counts only until no spell misses any more. A stat that gives mana or health counts only where the mana runs out.'));
-  const fightHelp = `${esc(t('The best rotation for the other fights of the rotation guide. Against several enemies the damage is that on all of them together.'))}
-      <p>${esc(t('Your gear is rated by a faster estimate of the normal fight: {value} {unit} over {seconds} s. It leaves out the start of the fight, in which the spells over time go up one after the other.', { value: num(d.rated.value, 1), unit: d.unit, seconds: num(d.rated.seconds) }))}</p>`;
-  const activeBadge = d.spec ? `<span class="badge">${esc(specLabel(d.classFile, d.spec))}</span>` : '';
-  const specCtrl = specSelectControl('dmg-spec', d.classFile, activeSpec());
-  return `${specCtrl ? `<div class="controls">${specCtrl}<span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span></div>` : ''}
-    <h2 class="heading">${esc(t('Damage'))} ${activeBadge} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}
-      ${specCtrl ? '' : `<span class="spacer"></span><span class="small muted">${esc(t('combat model {version}', { version: d.engine.version }))}</span>`}</h2>
+  return `<h2 class="heading">${esc(t('Damage'))} ${help(d.notes.map((n) => `<p>${esc(n)}</p>`).join(''))}</h2>
     ${d.engine.spellbookSource === 'assumed' ? spellbookNotice() : ''}
     ${statTiles(d)}
-    <h3 class="dmg-sub">${esc(t('Which rotation'))} ${help(rotationTerms)}</h3>
-    <div class="dmg-top">${top.map((s) => topCard(s, d.unit)).join('')}</div>
-    ${groupRotationsCard(d.groupRotations, d.unit, 'dmg-groups')}
     <div class="card heal-card dmg-spells">${spellTable(d)}</div>
-    <div class="heal-grid dmg-grid">
-      <div class="card"><h2 class="heading">${esc(t('The other fights'))} ${help(fightHelp)}</h2>${fightTable(d, others)}</div>
-      <div class="card"><h2 class="heading">${esc(t('What a point adds'))} ${help(weightTerms)}</h2>${weightTable(d)}</div>
-    </div>`;
+    <div class="card section"><h2 class="heading">${esc(t('What a point adds'))} ${help(weightTerms)}</h2>${weightTable(d)}</div>`;
 }

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import os
 import re
 import shutil
@@ -554,6 +555,13 @@ def capture_desktop_app(
         subprocess.run(cmd, env=env, check=True)
 
         out_dir.mkdir(parents=True, exist_ok=True)
+        # The report says which pages failed and why a screenshot is missing; it stays out of the curated folder.
+        report = shots_tmp / "report.json"
+        if report.is_file():
+            if all_pages:
+                shutil.copy2(report, out_dir / report.name)
+            for error in json.loads(report.read_text(encoding="utf-8")).get("screenshotErrors", [])[:3]:
+                print(f"  ERROR {error}", file=sys.stderr)
         captured = sorted(p for p in shots_tmp.iterdir() if p.suffix.lower() == ".png")
         wanted = [p.name for p in captured] if all_pages else DEFAULT_APP_PAGES
         copied = 0

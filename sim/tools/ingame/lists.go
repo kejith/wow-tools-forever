@@ -17,6 +17,8 @@ import (
 )
 
 const (
+	mainHandSlot, offHandSlot = 16, 17 // equipment slots
+
 	maxTips    = 4  // lines per item
 	topCrafts  = 5  // recipes per profession, each with its reagents
 	topMissing = 6  // recipes worth getting per profession
@@ -244,11 +246,12 @@ func upgradeListWithShop(r any, tips *intDict, shopCfg *ShoppingListConfig, look
 	}
 	if len(bought) > 0 {
 		var rows []any
-		for _, it := range items(get(pkg, "items")) {
+		pkgItems := items(get(pkg, "items"))
+		for i, it := range pkgItems {
 			id := toInt(get(it, "id"))
 			seenInList[id] = true
 			rows = append(rows, row(id, get(it, "name"), rowOpts{quality: get(it, "quality"),
-				info:  clean(get(it, "slotName")) + " " + dec(get(it, "gain"), true) + owned(it),
+				info:  packageInfo(pkgItems, i) + owned(it),
 				price: get(it, "price"), shop: shopFor(id, truthy(get(it, "price")))}))
 		}
 		gain, m := dec(or0(get(pkg, "gain")), true), coin(get(pkg, "cost"))
@@ -375,6 +378,24 @@ func upgradeListWithShop(r any, tips *intDict, shopCfg *ShoppingListConfig, look
 	return out
 }
 
+// packageInfo is the slot and the gain of item i of the package. A main hand that is only worth it together with
+// the off hand bought after it (the two replace a two-hander) has a negative gain of its own, which reads like a
+// mistake: both then show the gain of the pair.
+func packageInfo(pkg []any, i int) string {
+	mh, oh := i, i+1
+	if toInt(get(pkg[i], "slot")) == offHandSlot {
+		mh, oh = i-1, i
+	}
+	slot, gain := clean(get(pkg[i], "slotName")), get(pkg[i], "gain")
+	if mh >= 0 && oh < len(pkg) && toInt(get(pkg[mh], "slot")) == mainHandSlot &&
+		toInt(get(pkg[oh], "slot")) == offHandSlot && num(get(pkg[mh], "gain")) < 0 {
+		other := pkg[mh+oh-i]
+		return i18n.T("{slot} {gain} (pair with {other})", "slot", slot,
+			"gain", dec(num(get(pkg[mh], "gain"))+num(get(pkg[oh], "gain")), true), "other", clean(get(other, "slotName")))
+	}
+	return slot + " " + dec(gain, true)
+}
+
 // have marks a row the character does not need to buy.
 func have(own bool, info string) string {
 	if !own {
@@ -392,23 +413,24 @@ func writList(r any, tips *intDict) *pyjson.Obj {
 	for _, t := range items(get(r, "tiers")) {
 		var rows []any
 		for i, w := range items(get(t, "best")) {
-			per := i18n.T("{m} per reputation", "m", coin(get(w, "per")))
-			var net string
+			// What a point of reputation costs says nothing about a writ that earns money.
+			var net, cost string
 			if num(get(w, "net")) < 0 {
 				net = i18n.T("profit {m}", "m", coin(neg(get(w, "net"))))
+				cost = net
 			} else {
 				net = i18n.T("net {m}", "m", coin(get(w, "net")))
+				cost = net + " · " + i18n.T("{m} per reputation", "m", coin(get(w, "per")))
 			}
 			wcost, icost := get(w, "wcost"), get(w, "icost")
 			rows = append(rows, row(get(w, "writId"), writs.ItemName(toInt(get(w, "writId"))), rowOpts{
-				quality: int64(1), info: have(!truthy(wcost), net+" · "+per), price: wcost,
+				quality: int64(1), info: have(!truthy(wcost), cost), price: wcost,
 				shop: i == 0 && num(wcost) > 0}))
 			rows = append(rows, row(get(w, "itemId"), get(w, "name"), rowOpts{count: get(w, "qty"),
 				info: have(!truthy(icost), clean(get(w, "prof"))), price: icost, shop: i == 0 && num(icost) > 0,
 				sub: true}))
-			addTip(tips, get(w, "writId"), i18n.T("Writ ({tier}): needs {n}x {item}, {net}, {per}",
-				"tier", clean(get(t, "name")), "n", get(w, "qty"), "item", clean(get(w, "name")), "net", net,
-				"per", per))
+			addTip(tips, get(w, "writId"), i18n.T("Writ ({tier}): needs {n}x {item}, {net}",
+				"tier", clean(get(t, "name")), "n", get(w, "qty"), "item", clean(get(w, "name")), "net", cost))
 			addTip(tips, get(w, "itemId"), i18n.T("For a writ ({tier}): hand in {n}x, {net}",
 				"tier", clean(get(t, "name")), "n", get(w, "qty"), "net", net))
 		}

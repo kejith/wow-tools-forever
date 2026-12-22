@@ -239,6 +239,25 @@ func TestUpgradeList(t *testing.T) {
 	}
 }
 
+// The main hand of a pair that replaces a two-hander is worse on its own: both halves show the gain of the pair.
+func TestPackagePair(t *testing.T) {
+	english(t)
+	base := decode(t, upgradesJSON).(map[string]any)
+	for _, c := range []struct{ mainHand, offHand, want1, want2 string }{
+		{"-5.8", "13.8", "Main Hand +8.0 (pair with Off Hand)", "Off Hand +8.0 (pair with Main Hand)"},
+		{"3.0", "2.0", "Main Hand +3.0", "Off Hand +2.0"},
+	} {
+		base["package"] = decode(t, `{"gain": 20.5, "cost": 100, "items": [
+			{"id": 9001, "name": "Robe", "quality": 2, "slot": 5, "slotName": "Chest", "gain": 12.5, "price": 50},
+			{"id": 9006, "name": "Blade", "quality": 3, "slot": 16, "slotName": "Main Hand", "gain": `+c.mainHand+`, "price": 50},
+			{"id": 9007, "name": "Orb", "quality": 3, "slot": 17, "slotName": "Off Hand", "gain": `+c.offHand+`, "price": 0}]}`)
+		rows := rowsOf(sectionsOf(upgradeList(base, newIntDict()))["Best package for the budget"])
+		eq(t, "chest", rows[0].Get("info"), "Chest +12.5")
+		eq(t, "main hand", rows[1].Get("info"), c.want1)
+		eq(t, "off hand", rows[2].Get("info"), c.want2)
+	}
+}
+
 func TestWritList(t *testing.T) {
 	english(t)
 	tips := newIntDict()
@@ -253,9 +272,8 @@ func TestWritList(t *testing.T) {
 	if ownedWrit.Get("shop") != nil || ownedItem.Get("shop") != nil || ownedWrit.Get("price") != nil {
 		t.Error("an owned row is shopped")
 	}
-	if !strings.HasPrefix(ownedWrit.Get("info").(string), "you have it · profit {m:3300}") {
-		t.Error("owned writ", ownedWrit.Get("info"))
-	}
+	// A writ that earns money has no cost per reputation.
+	eq(t, "owned writ", ownedWrit.Get("info"), "you have it · profit {m:3300}")
 	eq(t, "owned item", ownedItem.Get("info"), "you have it · Alchemy")
 	eq(t, "item tip", tips.Lines(3383), []string{"For a writ (Journeyman): hand in 4x, net {m:9700}"})
 	if !strings.Contains(tips.Lines(264012)[0], "needs 4x Elixir of Wisdom") {

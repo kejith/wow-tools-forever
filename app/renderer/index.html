@@ -63,11 +63,15 @@
           <span class="unit-caret">▼</span>
           <select id="char-select" data-i18n-title="Character"></select>
         </div>
+        <button type="button" id="cart-toggle" class="ghost" hidden></button>
         <button id="refresh" class="ghost" data-i18n="↻ Refresh" data-i18n-title="Reload">↻ Refresh</button>
       </div>
     </header>
     <div id="page-tabs" class="tabs" hidden></div>
-    <section id="content" class="content"></section>
+    <div class="stage">
+      <section id="content" class="content"></section>
+      <aside id="cart" class="cart" hidden></aside>
+    </div>
   </main>
   <div id="wtip"></div>
   <div id="pop" role="tooltip"></div>

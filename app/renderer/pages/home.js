@@ -1,11 +1,17 @@
-// Page "Home": what to do next with the selected character. One ranked table over the answers of the engine pages
-// (AH upgrades, enchants, consumables), the freshness of the data they rest on, setup problems, and the
-// characters of the account. It computes nothing itself: it asks the same bridge commands as the pages.
-import { $, ago, api, cached, classColor, content, emptyState, errorBox, esc, help, hintAttr, isCurrentRender, loading, money, nextRenderToken, num, selectChar, signed, snapshotHealth, state, th, when } from '../core.js';
+// Page "Home": what to do next with the selected character, by occasion: how ready it is for the next evening,
+// what costs nothing, what brings the most for its gold, and the consumables of the next fight. It computes
+// nothing itself: it asks the same bridge commands as the pages, with the same fight and options.
+import { $, ago, api, cached, classColor, content, emptyState, errorBox, esc, help, hintAttr, hydrateIcons, isCurrentRender, itemIcon, loading, money, nextRenderToken, quality, resetTips, saveView, selectChar, signed, snapshotHealth, staleNote, state, th, tipAttr, unitOf } from '../core.js';
 import { t } from '../i18n.js';
-import { loadPrep } from './prep.js';
+import { renderCart } from './cart.js';
+import { loadEnchants } from './enchants.js';
+import { fightText } from './fight.js';
+import { checkLabel, checkTarget, loadPrep } from './prep.js';
+import { openUpgrade } from './upgrades/ah.js';
+import { listButton, loadAltGear, loadConsumables, loadUpgrades } from './shopping.js';
 
-const goldOf = (copper) => (copper || 0) / 10000;
+const SHOW = 5; // rows of "Brings the most for its gold"
+const TOME = 18600; // the item whose icon stands for the trainer: the tome of the Rotations page
 
 // Problems that keep the app from working at all, as [class, text]. Empty when the setup is fine.
 export function setupIssues() {
@@ -22,134 +28,99 @@ export function setupIssues() {
   return out;
 }
 
-// One status entry: a dot, a word, and the age behind a hint.
-const entry = (cls, label, value, hint = '', go = '') => `<span class="status-entry"${go ? ` data-go="${esc(go)}"` : ''}${hintAttr(hint)}><span class="dot ${cls}"></span><span class="muted">${esc(label)}</span> <b>${esc(value)}</b></span>`;
+// ---------- The answers ----------
 
-// Snapshot age, AH scan and game state are in the sidebar on every page; this line adds what only Home knows.
-function statusLine() {
-  const list = state.ingame && !state.ingame.error ? state.ingame : null;
-  const entries = [];
-  if (list?.file) entries.push(entry(list.file.hash === list.hash ? 'ok' : 'warn', t('Lists'), list.file.hash === list.hash ? t('sent') : t('changed since sent')));
-  return `<div class="status-line">${entries.join('')}</div>`;
-}
+const usable = (r) => (r.status === 'fulfilled' && r.value && !r.value.error ? r.value : null);
 
-// The Prep entry of the status line: the share of the readiness checks that are met; a click opens the tab.
-async function fillPrepEntry(char, token) {
-  const d = await loadPrep(char).catch(() => null);
-  const line = $('.status-line');
-  if (!d || d.error || !d.checks?.length || !line || !isCurrentRender(token)) return;
-  line.insertAdjacentHTML('beforeend', entry(d.status, t('Prep'), t('{n}%', { n: d.percent }),
-    t('Readiness for the next dungeon or raid evening: gear, enchants, consumables, talents and more. A click opens the checklist.'), 'character:prep'));
-}
-
-// ---------- The actions ----------
-
-// {kind, label, detail, gain, cost (copper or null when nobody knows the price), go: [page, tab?], per: gain per 100 g}
-function gearActions(d, altKnown) {
-  const out = [];
-  for (const c of d?.package?.items || []) {
-    // What an alt holds has its own, stricter rows (see altActions) once those are known.
-    if (!(c.gain > 0) || (altKnown && c.owner)) continue;
-    out.push({ kind: 'gear', label: c.name, detail: c.slotName, id: c.id, quality: c.quality, gain: c.gain, cost: c.price || 0, go: ['upgrades'] });
-  }
-  return out;
-}
-
-// Pieces another character of the account can hand over: the best one per slot, free, soulbound ones left out.
-function altActions(d) {
-  const out = [];
-  for (const c of d?.rows || []) {
-    if (!c.transferable || !c.best || !(c.gain > 0)) continue;
-    out.push({ kind: 'alt', label: c.name, detail: `${c.slotName} · ${t('from {name}', { name: c.from })}`, id: c.id, quality: c.quality, gain: c.gain, cost: 0, go: ['upgrades'] });
-  }
-  return out;
-}
-
-function enchantActions(d) {
-  const out = [];
-  for (const s of d?.slots || []) {
-    const best = (s.candidates || []).find((c) => c.best) || s.candidates?.[0];
-    if (!best || !(best.gain > 0) || best.current) continue;
-    out.push({ kind: 'enchant', label: best.effect || best.name, detail: s.slotName, gain: best.gain, cost: best.cost ?? null, go: ['character', 'ench'] });
-  }
-  return out;
-}
-
-function consumableActions(d) {
-  const plan = (d?.plans || [])[0];
-  if (!plan || !(plan.gain > 0)) return [];
-  const names = (plan.chosen || []).map((c) => c.name).slice(0, 6).join(', ');
-  return [{ kind: 'consumable', label: t('Consumables for the fight'), detail: names, gain: plan.gain, cost: plan.cost || 0, perUse: true, go: ['consumables'] }];
-}
-
-// Higher ranks the trainer teaches that the spellbook lacks: one row; the price is not in the game data.
-function trainerActions(d) {
-  const ranks = d?.ranks || [];
-  if (!ranks.length) return [];
-  const names = ranks.slice(0, 4).map((r) => `${r.name} ${t('rank {n}', { n: r.rank })}`).join(', ');
-  return [{ kind: 'trainer', label: t('Learn {n} new spell ranks at the trainer', { n: ranks.length }), detail: names, gain: d.total || 0, cost: null, trainer: true, go: ['character'] }];
-}
-
-const KIND = { gear: 'Gear', alt: 'Alt gear', enchant: 'Enchant', consumable: 'Consumables', trainer: 'Trainer' };
-
-function rank(actions) {
-  // Free gain first, then the most gain per gold; actions without a known price after those.
-  const score = (a) => (a.trainer ? (a.gain > 0 ? Number.MAX_VALUE : -2) : a.cost === null ? -1 : a.cost <= 0 ? Infinity : a.gain / goldOf(a.cost));
-  // Among the free ones (all Infinity) the bigger gain goes first.
-  const order = (a, b) => (score(a) === score(b) ? b.gain - a.gain : score(b) - score(a));
-  return actions.map((a) => ({ ...a, per: a.cost > 0 ? (a.gain / goldOf(a.cost)) * 100 : null })).sort(order);
-}
-
-function actionsTable(actions, unit) {
-  if (!actions.length) return `<p class="muted small">${esc(t('Nothing to improve with the prices of the last scan.'))}</p>`;
-  const rows = actions.slice(0, 12).map((a) => `<tr class="home-row" data-go="${esc(a.go.join(':'))}"${hintAttr(a.detail)}>
-      <td><span class="tag">${esc(t(KIND[a.kind]))}</span></td>
-      <td>${esc(a.label)}${a.detail && a.kind !== 'consumable' ? ` <span class="muted">${esc(a.detail)}</span>` : ''}</td>
-      <td class="num">${esc(signed(a.gain))}</td>
-      <td class="num">${a.cost === null ? '<span class="muted">–</span>' : a.cost <= 0 ? esc(t('free')) : money(a.cost)}${a.perUse ? ` <span class="muted">${esc(t('per fight'))}</span>` : ''}</td>
-      <td class="num">${a.per === null ? '<span class="muted">–</span>' : esc(num(a.per, 1))}</td>
-    </tr>`).join('');
-  const head = th([t('Type')], [t('Action')],
-    [unit, 'num', esc(t('What the combat model says the action adds to your main metric. Gains of several actions overlap a little; the real total can be smaller.'))],
-    [t('Cost'), 'num', esc(t('Price at the last AH scan. “–” means nobody has listed it.'))],
-    [t('per 100 g'), 'num', esc(t('Gain for 100 gold: the list is sorted by it.'))]);
-  return `<table class="compact"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
-}
-
-function potentialLine(parts, base, unit) {
-  const cells = parts.filter((p) => p.total > 0).map((p) => `<span class="status-entry"><span class="muted">${esc(p.label)}</span> <b>${esc(signed(p.total))}</b></span>`);
-  if (!cells.length) return '';
-  return `<div class="status-line">${base ? `<span class="status-entry"><span class="muted">${esc(unit)}</span> <b>${esc(num(base, 0))}</b></span>` : ''}${cells.join('')}
-    ${help(esc(t('What each group could add at most. The numbers overlap a little, so do not add them up.')))}</div>`;
-}
-
-async function loadActions(char, token) {
+async function loadAnswers(char) {
   const alts = (state.status.characters || []).filter((c) => !c.error).length > 1;
-  const settled = await Promise.allSettled([
-    cached(`home:upgrades:${char}`, () => api.bridge('upgrades', { char })),
-    cached(`home:enchants:${char}`, () => api.bridge('enchants', { char, top: 3 })),
-    cached(`home:consumables:${char}`, () => api.bridge('consumables', { char })),
-    cached(`home:trainer:${char}`, () => api.bridge('trainer', { char })),
-    alts ? cached(`home:altgear:${char}`, () => api.bridge('altgear', { char })) : Promise.resolve(null),
-  ]);
-  if (!isCurrentRender(token)) return null;
-  const [up, en, co, tr, alt] = settled.map((r) => (r.status === 'fulfilled' && r.value && !r.value.error ? r.value : null));
-  const errors = settled.map((r, i) => (r.status === 'rejected' ? r.reason?.message : r.value?.error) && ['upgrades', 'enchants', 'consumables', 'trainer', 'alt gear'][i]).filter(Boolean);
-  const unit = (up?.engine?.metric === 'hps' ? 'HPS' : up?.engine?.metric === 'dps' ? 'DPS' : en?.unit || t('Points'));
-  const altGear = altActions(alt);
-  const gear = gearActions(up, !!alt);
-  const ench = enchantActions(en);
-  const cons = consumableActions(co);
-  return {
-    unit, errors, actions: rank([...altGear, ...gear, ...ench, ...cons, ...trainerActions(tr)]), base: up?.engine?.value || en?.baseValue || 0,
-    potential: [
-      { label: t('Alt gear'), total: altGear.reduce((n, a) => n + a.gain, 0) },
-      { label: t('Gear'), total: up?.package?.gain || 0 },
-      { label: t('Enchants'), total: en?.totalGain || 0 },
-      { label: t('Consumables'), total: cons[0]?.gain || 0 },
-      { label: t('Trainer'), total: tr?.total || 0 },
-    ],
+  const asked = {
+    prep: loadPrep(char), upgrades: loadUpgrades(char), enchants: loadEnchants(char), consumables: loadConsumables(char),
+    trainer: cached(`trainer:${char}`, () => api.bridge('trainer', { char })),
+    alts: alts ? loadAltGear(char) : Promise.resolve(null),
   };
+  const settled = await Promise.allSettled(Object.values(asked));
+  return Object.fromEntries(Object.keys(asked).map((key, i) => [key, usable(settled[i])]));
+}
+
+// {id, quality, name, sub, tip, compareTip, gain, price, where, go}: gear of the character's own, of its alts
+// (the best piece per slot that can be sent) and the trainer.
+function freeSteps({ upgrades, alts, trainer }) {
+  const own = (upgrades?.package?.items || []).filter((c) => !c.price && c.gain > 0 && !(alts && c.owner))
+    .map((c) => ({ ...c, sub: c.slotName, where: c.where, go: 'upgrades' }));
+  const sent = (alts?.rows || []).filter((c) => c.transferable && c.best && c.gain > 0)
+    .map((c) => ({ ...c, sub: c.slotName, where: t('from {name}', { name: c.from }), go: 'upgrades' }));
+  const steps = [...own, ...sent].sort((a, b) => b.gain - a.gain);
+  const ranks = trainer?.ranks || [];
+  if (ranks.length) {
+    const names = ranks.slice(0, 3).map((r) => `${r.name} ${t('rank {n}', { n: r.rank })}`).join(', ');
+    steps.push({ id: TOME, quality: 1, name: ranks.length === 1 ? t('Learn 1 new spell rank') : t('Learn {n} new spell ranks', { n: ranks.length }), sub: ranks.length > 3 ? `${names} ${t('+{n} more', { n: ranks.length - 3 })}` : names,
+      gain: trainer.total || 0, where: t('at the trainer') });
+  }
+  return steps;
+}
+
+// Purchases by gain per gold; an enchant is bought on its own tab, because its price is that of its reagents.
+function paidSteps({ upgrades, enchants }) {
+  const gear = (upgrades?.package?.items || []).filter((c) => c.price > 0 && c.gain > 0).map((c) => ({ ...c, sub: c.slotName, go: 'upgrades' }));
+  const ench = (enchants?.slots || []).flatMap((s) => {
+    const best = (s.candidates || []).filter((c) => c.cost > 0 && c.gain > 0 && !c.current).sort((a, b) => b.gain / b.cost - a.gain / a.cost)[0];
+    return best ? [{ name: best.name, id: best.itemId || best.reagents?.[0]?.id, quality: best.quality || 1, sub: `${s.slotName}, ${t('Enchant')}`, gain: best.gain, price: best.cost, go: 'character:ench', enchant: true }] : [];
+  });
+  return [...gear, ...ench].sort((a, b) => b.gain / b.price - a.gain / a.price);
+}
+
+// ---------- The sections ----------
+
+function step(x, most) {
+  const icon = x.id ? itemIcon(x.id, x.quality, 'md') : '<span class="icon md empty"></span>';
+  const last = x.price ? `<td class="num">${money(x.price)}</td><td class="num list-col">${x.enchant ? `<button type="button" class="ghost add-btn" data-go="${x.go}">${esc(t('Details'))}</button>` : listButton('upgrades', x.id, x.name)}</td>`
+    : `<td class="num muted" colspan="2">${esc(x.where || '')}</td>`;
+  return `<tr${x.go ? ` class="home-row" data-go="${x.go}" data-go-row="${esc(`${x.slotName || ''}:${x.id || ''}`)}"` : ''}>
+      <td><span class="step">${icon}<span><span class="${x.id ? quality(x.quality) : ''}"${tipAttr(x.tip, x.compareTip)}>${esc(x.name)}</span><small>${esc(x.sub || '')}</small></span></span></td>
+      <td>${x.gain > 0 ? `<div class="gain"><b>${signed(x.gain)}</b><div class="bar"><span style="width:${Math.round((x.gain / most) * 100)}%"></span></div></div>`
+    : `<span class="muted small"${hintAttr(t('The combat model sees no gain in them for your rotation. They can still be useful.'))}>${esc(t('no gain in the model'))}</span>`}</td>${last}</tr>`;
+}
+
+function steps(title, list, unit, most, { more = '', info = '' } = {}) {
+  if (!list.length) return '';
+  return `<div class="section"><h2>${esc(title)} ${info ? help(esc(info)) : ''}<span class="spacer"></span>${more}</h2>
+    <table class="steps-table"><thead><tr><th>${esc(t('Step'))}</th><th>${esc(unit)}</th><th class="num" colspan="2"></th></tr></thead><tbody>${list.map((x) => step(x, most)).join('')}</tbody></table></div>`;
+}
+
+function readiness(prep) {
+  if (!prep?.checks?.length) return '';
+  const open = prep.checks.filter((c) => c.status !== 'ok');
+  const chip = (c) => `<button type="button" class="check-chip" data-go="${esc(checkTarget(c.key))}"${hintAttr(c.detail)}><span class="dot ${esc(c.status)}"></span>${esc(checkLabel(c.key))}</button>`;
+  return `<p class="lead">${esc(t('{n}% ready for the next dungeon or raid evening', { n: prep.percent }))}</p>
+    ${open.length ? `<div class="check-chips"><span class="small muted">${esc(t('{open} of {n} checks are open:', { open: open.length, n: prep.checks.length }))}</span>${open.map(chip).join('')}</div>`
+    : `<div class="small muted">${esc(t('All {n} checks are met.', { n: prep.checks.length }))}</div>`}`;
+}
+
+function nextFight(d) {
+  const plan = d?.plans?.[0];
+  if (!plan || !(plan.gain > 0) || !plan.chosen.length) return '';
+  const buy = plan.chosen.filter((r) => !r.active && (r.source === 'ah' || r.price > 0));
+  return `<div class="section"><h2>${esc(t('For the next fight'))}</h2>
+    <div class="card fight-set"><span class="set-icons">${plan.chosen.map((r) => `<span${hintAttr(`${r.name}: ${signed(r.adds)}`)}>${itemIcon(r.id, r.quality, 'md')}</span>`).join('')}</span>
+      <span><button type="button" class="link" data-go="consumables">${esc(plan.mode === 'custom' ? t('Your set, {n} consumables', { n: plan.chosen.length }) : t('Best set, {n} consumables', { n: plan.chosen.length }))}</button>
+        <small>${esc(fightText(state.fight, true))}</small></span>
+      <b class="good">${signed(plan.gain)} ${esc(plan.unit)}</b><span class="spacer"></span>
+      ${plan.cost ? money(plan.cost) : ''}${buy.length ? listButton('consumables', buy.map((r) => r.id), t('the whole set')) : ''}</div></div>`;
+}
+
+function advice(a) {
+  const unit = unitOf(a.upgrades?.engine?.metric || a.enchants?.metric);
+  const free = freeSteps(a);
+  const paid = paidSteps(a);
+  const most = Math.max(1, ...[...free, ...paid.slice(0, SHOW)].map((x) => x.gain));
+  const missing = [['upgrades', t('Upgrades')], ['enchants', t('Enchants')], ['consumables', t('Consumables')], ['prep', t('Prep')]].filter(([key]) => !a[key]).map(([, label]) => label);
+  const all = `<button type="button" class="ghost small" data-go="upgrades">${esc(t('All upgrades'))}</button>`;
+  const body = steps(t('Costs nothing'), free, unit, most)
+    + steps(t('Brings the most for its gold'), paid.slice(0, SHOW), unit, most, { more: all, info: t('Gear within your budget and enchants, by what they add for each gold. Gains overlap a little; the real total can be smaller.') })
+    + nextFight(a.consumables);
+  return `${readiness(a.prep)}${body || `<p class="muted">${esc(t('Nothing to improve with the prices of the last scan.'))}</p>`}
+    ${missing.length ? `<p class="muted small">${esc(t('Not available: {names}', { names: missing.join(', ') }))}</p>` : ''}`;
 }
 
 // ---------- The account ----------
@@ -178,29 +149,26 @@ export async function renderHome(token = nextRenderToken()) {
     content.innerHTML = `${setup}${setup ? '' : emptyState(t('No character exported yet. Log in and type <code>/wtf sync</code>.').replace(/<[^>]+>/g, ''), 'connection', t('Open setup'))}${roster()}`;
     return;
   }
-  content.innerHTML = `${setup}${statusLine()}
-    <div class="section"><h2>${esc(t('Next best actions'))} ${help(esc(t('Everything the app can improve for this character, sorted by gain per gold: gear from your other characters (free), gear from the AH, enchants and consumables. A click opens the page with the details. The fight is the default of the pages; change it there.')))}</h2>
-      <div id="home-actions">${loading(t('Comparing gear, enchants and consumables …'))}</div></div>
-    ${roster()}`;
-  // The page is done (window.__idle) when the Prep entry is in, too.
-  const prep = fillPrepEntry(state.char, token);
-  const result = await loadActions(state.char, token);
-  await prep;
-  if (!result || !isCurrentRender(token)) return;
-  const box = $('#home-actions');
-  if (!box) return;
-  const failed = result.errors.length ? `<p class="muted small">${esc(t('Not available: {names}', { names: result.errors.join(', ') }))}</p>` : '';
-  box.innerHTML = `${potentialLine(result.potential, result.base, result.unit)}${actionsTable(result.actions, result.unit)}${failed}`;
+  content.innerHTML = `${setup}${staleNote()}<div id="home-steps">${loading(t('Comparing gear, enchants and consumables …'))}</div>${roster()}`;
+  const answers = await loadAnswers(state.char);
+  if (!isCurrentRender(token)) return;
+  resetTips();
+  $('#home-steps').innerHTML = advice(answers);
+  hydrateIcons();
+  renderCart(token);
 }
 
 content.addEventListener('click', (e) => {
-  const row = e.target.closest('[data-go]');
-  if (row && state.page === 'home') {
-    const [page, tab] = row.dataset.go.split(':');
-    if (tab) state.character.tab = tab;
+  if (state.page !== 'home' || e.target.closest('[data-list-ids]')) return;
+  const target = e.target.closest('[data-go]');
+  if (target) {
+    const [page, tab] = target.dataset.go.split(':');
+    if (page === 'character' && tab) state.character.tab = tab;
+    if (page === 'upgrades') openUpgrade(target.dataset.goRow);
+    saveView();
     window.__showPage?.(page);
     return;
   }
   const charRow = e.target.closest('[data-char-select]');
-  if (charRow && state.page === 'home') selectChar(charRow.dataset.charSelect);
+  if (charRow) selectChar(charRow.dataset.charSelect);
 });

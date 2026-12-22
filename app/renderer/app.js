@@ -13,6 +13,7 @@ import { renderRotations } from './pages/rotations.js';
 import { renderCombatlog } from './pages/combatlog.js';
 import { renderGoldPerHour } from './pages/goldperhour.js';
 import { renderPriceHistory } from './pages/pricehistory.js';
+import { renderCart } from './pages/cart.js';
 
 Object.assign(pages, {
   home: { title: mark('Home'), render: renderHome },
@@ -63,6 +64,7 @@ async function showPage(page) {
   state.page = page;
   resetTips();
   clearTabs();
+  renderCart(token, { wait: false });
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
   $('#page-title').textContent = t(pages[page].title);
   const wide = !!pages[page].accountWide;
@@ -73,6 +75,7 @@ async function showPage(page) {
   try {
     await pages[page].render(token);
     if (!isCurrentRender(token)) return;
+    await renderCart(token);
     await hydrateIcons();
   } catch (err) {
     if (!isCurrentRender(token)) return;
@@ -138,7 +141,7 @@ api.onMarketSync((sync) => {
   state.marketSync = sync;
   showMarketSync();
 });
-// The note in the sidebar: a downloaded update is installed from here, anything else is on the Connection page.
+// The note in the sidebar: a downloaded update is installed from here, anything else is on the Setup page.
 $('#update-pill').addEventListener('click', () => {
   if (state.update?.phase === 'ready' && state.update.canInstall) api.installUpdate();
   else showPage('connection');

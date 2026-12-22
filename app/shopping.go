@@ -313,31 +313,38 @@ func (a *App) ResetShoppingList(charKey, listKey string) ShoppingListsState {
 	return a.buildShoppingListsState(lists)
 }
 
-// SendShoppingList saves the shopping list state for charKey/listKey (bumping Updated so the addon adopts it)
-// and writes AppData.lua immediately.
-func (a *App) SendShoppingList(charKey, listKey, mode string, items map[string]any) map[string]any {
+// setShoppingListsToSend stores what the page shows as the lists of charKey ({upgrades: {mode, items},
+// consumables: {mode, items}}) and bumps Updated, so the addon adopts them. Unknown lists are left out.
+func (a *App) setShoppingListsToSend(charKey string, sent map[string]any) {
 	charKey = strings.TrimSpace(charKey)
-	listKey = strings.ToLower(strings.TrimSpace(listKey))
-	if charKey != "" && isKnownShoppingList(listKey) {
-		a.mu.Lock()
-		lists := a.shoppingListsLocked()
-		if lists[charKey] == nil {
-			lists[charKey] = map[string]ShoppingListConfig{}
+	if charKey == "" {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	lists := a.shoppingListsLocked()
+	if lists[charKey] == nil {
+		lists[charKey] = map[string]ShoppingListConfig{}
+	}
+	for listKey, raw := range sent {
+		list, ok := raw.(map[string]any)
+		if !isKnownShoppingList(listKey) || !ok {
+			continue
 		}
-		prev := lists[charKey][listKey]
-		cfg := ShoppingListConfig{
-			Mode:    "auto",
-			Updated: nextShoppingTimestamp(prev.Updated),
-		}
-		if mode == "custom" {
+		cfg := ShoppingListConfig{Mode: "auto", Updated: nextShoppingTimestamp(lists[charKey][listKey].Updated)}
+		if list["mode"] == "custom" {
 			cfg.Mode = "custom"
-			cfg.Items = normalizeShoppingItems(listKey, items)
+			cfg.Items = normalizeShoppingItems(listKey, list["items"])
 		}
 		lists[charKey][listKey] = cfg
-		a.settings["shoppingLists"] = lists
-		a.saveSettingsLocked()
-		a.mu.Unlock()
 	}
+	a.settings["shoppingLists"] = lists
+	a.saveSettingsLocked()
+}
+
+// SendShoppingLists saves both shopping lists of charKey and writes AppData.lua once, immediately.
+func (a *App) SendShoppingLists(charKey string, lists map[string]any) map[string]any {
+	a.setShoppingListsToSend(charKey, lists)
 	gameData := a.SendGameData()
 	return map[string]any{
 		"gameData":      gameData,

@@ -162,6 +162,30 @@ function checkCatalog(name, used, catalog, atLeast) {
   core.setActiveSpec('');
   assert.strictEqual(core.activeSpec(), '');
 
+  // The shared fight: typical fights are recognized, and its options leave out what is not set.
+  const fight = await import('./renderer/pages/fight.js');
+  const standard = { ...core.state.fight, fight: 60, target: '', targets: '1', adds: '0' };
+  assert.strictEqual(fight.presetOf(standard), 'standard');
+  assert.strictEqual(fight.presetOf({ ...standard, fight: 180, target: '3' }), 'boss');
+  assert.strictEqual(fight.presetOf({ ...standard, fight: 75 }), '');
+  assert.strictEqual(fight.presetOf({ ...standard, adds: '2' }), '');
+  assert.strictEqual(fight.isDefaultFight(standard), true);
+  assert.strictEqual(fight.isDefaultFight({ ...standard, worldBuffs: true }), false);
+  assert.deepStrictEqual(fight.fightOptions({ basic: true, f: standard }).params, { spec: '', fightSeconds: 60, targetDelta: -1 });
+  assert.strictEqual(fight.fightOptions({ f: { ...standard, targets: '3' } }).params.targets, 3);
+  assert.notStrictEqual(fight.fightOptions({ f: standard }).key, fight.fightOptions({ f: { ...standard, bloodlust: true } }).key);
+
+  // A view saved by 3.25 or older: the fight of the Upgrades page becomes the shared one.
+  const saved = core.state.fight;
+  const before = { ...saved };
+  globalThis.localStorage.getItem = () => JSON.stringify({ page: 'home', upgrades: { fight: 180, target: '3', raidBuffs: 'raid' } });
+  core.restoreView();
+  assert.strictEqual(core.state.fight.target, '3');
+  assert.strictEqual(core.state.fight.raidBuffs, 'raid');
+  assert.strictEqual(fight.presetOf(), 'boss');
+  Object.assign(saved, before);
+  globalThis.localStorage.getItem = () => null;
+
   // GoldPerHour dynamic categories & chart rendering (dynamic + legacy sample formats).
   const gphShared = await import('./renderer/pages/gph/shared.js');
   assert.deepStrictEqual(
@@ -212,6 +236,14 @@ function checkCatalog(name, used, catalog, atLeast) {
     periods: {},
   }, { installed: true });
   assert.ok(ratesHtml.includes('Argent Dawn') && ratesHtml.includes('72k/h') && ratesHtml.includes('3k/h') && ratesHtml.includes('gph-metric-chart'));
+
+  // The overview: a session that just started is one, and an empty account says so.
+  const { renderOverview, VIEWS } = await import('./renderer/pages/gph/overview.js');
+  const session = { elapsed: 0, total: 0, perHour: null, categories: {}, samples: [] };
+  const board = (current, history = []) => renderOverview({ current, history, wealth: {}, periods: {} }, true, () => '');
+  assert.ok(board(session).includes('No session is running') && board(session).includes('gph-start'));
+  assert.ok(board({ ...session, runningAtSave: true }).includes('gph-stop') && !board({ ...session, runningAtSave: true }).includes('No session is running'));
+  for (const [, view] of board(session, [{ zones: [], elapsed: 60, perHour: 1 }]).matchAll(/data-gph-view="(\w+)"/g)) assert.ok(view in VIEWS, `unknown view ${view}`);
 
   console.log(`renderer.test.js: ok (${count} texts, ${called.size} API methods)`);
 })().catch((err) => {

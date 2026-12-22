@@ -2,17 +2,19 @@
 // check (gear, enchants, flask and food, supplies in the bags, durability, bags, talents, trainer, professions),
 // the weighted Prep percent, and the shopping list of the consumables the evening still needs (bridge command
 // `prep`, which composes the enchants, consumables and trainer answers with the snapshot).
-import { $, activeSpec, api, cached, consumablePrefsKey, emptyState, ensureConsumablePrefs, esc, formatShoppingSendNotice, help, hintAttr, itemIcon, money, quality, state, statRow, terms, th } from '../core.js';
+import { $, api, cached, consumablePrefsKey, emptyState, ensureConsumablePrefs, esc, help, hintAttr, itemIcon, money, quality, state, statRow, terms, th } from '../core.js';
 import { mark, t } from '../i18n.js';
+import { fightOptions } from './fight.js';
+import { putOnList } from './shopping.js';
 
-// Label, and the Character tab or page that holds the details ('' = none) of every check.
+// Label, and the Character tab (or the page) that holds the details of every check; '' = none.
 const CHECKS = {
   gear: { label: mark('Gear slots'), tab: 'gear' },
   enchants: { label: mark('Enchants'), tab: 'ench' },
-  weapon: { label: mark('Weapon oil or stone'), tab: 'cons' },
-  flask: { label: mark('Flask or elixir'), tab: 'cons' },
-  food: { label: mark('Buff food'), tab: 'cons' },
-  supplies: { label: mark('Consumables for the evening'), tab: 'cons' },
+  weapon: { label: mark('Weapon oil or stone'), page: 'consumables' },
+  flask: { label: mark('Flask or elixir'), page: 'consumables' },
+  food: { label: mark('Buff food'), page: 'consumables' },
+  supplies: { label: mark('Consumables for the evening'), page: 'consumables' },
   durability: { label: mark('Durability'), tab: 'gear' },
   bags: { label: mark('Free bag slots'), tab: 'gear' },
   talents: { label: mark('Talent points'), tab: 'tal' },
@@ -27,15 +29,15 @@ export async function loadPrep(char) {
   const o = state.consumables;
   const byValue = o.set === 'value';
   const budget = byValue && Number(o.budget) > 0 ? Number(o.budget) : 0;
-  const spec = activeSpec(char);
-  const pKey = consumablePrefsKey(prefs, char);
-  return cached(`prep:${char}:${spec}:${o.fight}:${o.target}:${byValue}:${budget}:${pKey}`, () => api.bridge('prep', {
-    char, spec, fightSeconds: Number(o.fight) || 60, targetDelta: o.target === '' ? -1 : Number(o.target),
-    set: byValue ? 'value' : 'best', budget,
+  const fight = fightOptions({ basic: true, char });
+  return cached(`prep:${char}:${fight.key}:${byValue}:${budget}:${consumablePrefsKey(prefs, char)}`, () => api.bridge('prep', {
+    char, set: byValue ? 'value' : 'best', budget, ...fight.params,
   }));
 }
 
-const labelOf = (key) => t(CHECKS[key]?.label || key);
+export const checkLabel = (key) => t(CHECKS[key]?.label || key);
+// Where the details of a check are, as "page:tab".
+export const checkTarget = (key) => CHECKS[key]?.page || `character:${CHECKS[key]?.tab || 'prep'}`;
 
 const costCell = (c) => {
   const unpriced = c.unpriced
@@ -46,14 +48,14 @@ const costCell = (c) => {
 };
 
 function checkRow(c) {
-  const go = CHECKS[c.key]?.tab;
-  return `<tr${go ? ` data-prep-go="${esc(go)}" class="home-row"` : ''}>
+  const { tab, page } = CHECKS[c.key] || {};
+  return `<tr${page ? ` data-goto="${page}" class="home-row"` : tab ? ` data-prep-go="${tab}" class="home-row"` : ''}>
     <td class="nowrap"><span class="dot ${esc(c.status)}"></span> ${esc(t(WORD[c.status]))}</td>
-    <td>${esc(labelOf(c.key))}</td><td>${esc(c.detail)}</td>${costCell(c)}</tr>`;
+    <td>${esc(checkLabel(c.key))}</td><td>${esc(c.detail)}</td>${costCell(c)}</tr>`;
 }
 
 const skippedRow = (s) => `<tr class="muted"><td class="nowrap"><span class="dot"></span> ${esc(t('not checked'))}</td>
-  <td>${esc(labelOf(s.key))}</td><td>${esc(s.reason)}</td><td class="num">–</td></tr>`;
+  <td>${esc(checkLabel(s.key))}</td><td>${esc(s.reason)}</td><td class="num">–</td></tr>`;
 
 function suppliesTable(d) {
   const rows = d.supplies.map((s) => `<tr>
@@ -72,18 +74,15 @@ function suppliesTable(d) {
 function shoppingBar(d) {
   const count = Object.keys(d.shopping.items).length;
   if (!count) return '';
-  const addonReady = state.ingame?.addon?.ready !== false;
-  const notice = state.shoppingNotice?.[`${state.char}:prep`];
-  return `<div class="row" style="gap:12px;margin-top:10px;align-items:center">
-      <button type="button" class="primary" data-prep-send ${addonReady ? '' : 'disabled'}${hintAttr(t('Writes these items as the consumables shopping list into the WoW Tools Forever addon and replaces the list there. Type /reload in the game afterwards.'))}>${esc(t('Send shopping list to addon'))}</button>
+  return `<div class="row section-foot">
       <span class="muted small">${esc(t('{n} items', { n: count }))} · ${money(d.shopping.cost)}${d.shopping.unpriced ? ` · ${esc(t('{n} unpriced', { n: d.shopping.unpriced }))}` : ''}</span>
-      <span id="prep-notice" class="small">${notice ? `<span class="dot ${esc(notice.cls)}"></span> ${esc(notice.text)}` : ''}</span></div>`;
+      <button type="button" class="ghost" data-prep-list${hintAttr(t('Puts what is missing on the shopping list, in the amounts of this table.'))}>${esc(t('Put it on the list'))}</button></div>`;
 }
 
 const prepHelp = (ev) => terms([
   [t('Prep'), t('The weighted share of the checks that are met. Gear, enchants and the consumables of the evening weigh most. A check without data in the snapshot is not counted.')],
   [t('Enchants'), t('Slots without an enchant that the combat model rates as worth it; the cost is the cheapest way to get it.')],
-  [t('Consumables for the evening'), t('The recommended set of the Consumables tab for the fight chosen there, counted for an evening of {hours} hours and {fights} fights, minus what the bags and the bank hold.', { hours: ev.hours, fights: ev.fights })],
+  [t('Consumables for the evening'), t('The recommended set of the page “Consumables” for the chosen fight, counted for an evening of {hours} hours and {fights} fights, minus what the bags and the bank hold.', { hours: ev.hours, fights: ev.fights })],
   [t('Flask, food, oil'), t('Whether the buff is on the character in the last snapshot. The snapshot is from the last /reload, so type /wtf sync after you have buffed.')],
   [t('Not exported'), t('The repair bill and the price of trainer spells are not in the game data and are not shown.')],
 ]);
@@ -112,19 +111,10 @@ document.addEventListener('click', async (e) => {
   if (state.page !== 'character') return;
   const row = e.target.closest('tr[data-prep-go]');
   if (row) { $(`#page-tabs [data-tab="${row.dataset.prepGo}"]`)?.click(); return; }
-  const send = e.target.closest('[data-prep-send]');
-  if (!send) return;
-  e.preventDefault();
-  const char = state.char;
-  const d = await loadPrep(char);
-  if (!char || !d?.shopping) return;
-  send.disabled = true;
-  const res = await api.sendShoppingList(char, 'consumables', 'custom', d.shopping.items);
-  if (res?.shoppingLists) state.shoppingLists = res.shoppingLists;
-  if (res?.gameData) state.ingame = res.gameData;
-  state.shoppingNotice[`${char}:prep`] = formatShoppingSendNotice(res?.gameData);
-  const notice = state.shoppingNotice[`${char}:prep`];
-  const box = $('#prep-notice');
-  if (box) box.innerHTML = `<span class="dot ${esc(notice.cls)}"></span> ${esc(notice.text)}`;
-  send.disabled = false;
+  const add = e.target.closest('[data-prep-list]');
+  if (!add) return;
+  add.disabled = true;
+  const d = await loadPrep(state.char);
+  if (d?.shopping) await putOnList('consumables', d.shopping.items, true);
+  add.textContent = `✓ ${t('On the list')}`;
 });

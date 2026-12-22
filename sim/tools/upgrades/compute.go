@@ -502,6 +502,21 @@ func Compute(wow, char string, prices *sv.Table, o Options) (*pyjson.Obj, error)
 		if len(lostEnchants) > 0 {
 			obj.Set("replacesEnchants", lostEnchants)
 		}
+		// What comes off and what that changes, for the comparison next to the item: a two-hander takes both hands.
+		var worn []any
+		var wornStats []*sv.Table
+		for _, s := range remove {
+			if e, ok := equipped[s]; ok && e != nil {
+				worn = append(worn, pyjson.New("id", e.Get("id"), "quality", e.Get("quality"), "name", e.Get("name")))
+				wornStats = append(wornStats, e.Tab("stats"))
+			}
+		}
+		if len(worn) > 0 {
+			obj.Set("old", worn)
+		}
+		if rows := compareStats(it.Tab("stats"), wornStats); len(rows) > 0 {
+			obj.Set("compare", rows)
+		}
 		return obj
 	}
 

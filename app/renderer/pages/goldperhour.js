@@ -1,10 +1,12 @@
-// Page "Gold per hour": live sessions, account & character wealth history, always-on loot/zone/run
-// analytics, auction house sales, cashflow balance and addon settings. GoldPerHourDB is account-wide.
-import { $, ago, api, cached, content, errorBox, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, resetTips, saveView, setTabs, state, when } from '../core.js';
+// Page "Gold per hour": one overview (session, sources, last sessions, wealth) whose boxes lead to the detail
+// pages: sessions, per hour, wealth, farm spots, auction house, income and expenses, the addon's settings.
+// GoldPerHourDB is account-wide.
+import { $, ago, api, cached, content, errorBox, esc, help, isCurrentRender, loadStatus, loading, nextRenderToken, resetTips, saveView, shortDay, state, when } from '../core.js';
 import { t } from '../i18n.js';
 import { addonNote } from './connection.js';
 import { renderRatesTab } from './gph/rates.js';
 import { renderAhTab, renderCashflowTab, renderHistoryTab, renderSessionTab, renderWealthTab } from './gph/tabs.js';
+import { VIEWS, detailHead, renderOverview } from './gph/overview.js';
 import { gphFormSettings, gphSettingsCard } from './gph/settings.js';
 
 export async function renderGoldPerHour(token = nextRenderToken()) {
@@ -20,48 +22,36 @@ export async function renderGoldPerHour(token = nextRenderToken()) {
   if (!a.installed || !a.upToDate || a.lastInstall) top.push(addonNote(a));
   if (state.gph.notice) top.push(`<div class="notice">${state.gph.notice}</div>`);
   if (!d.found) {
-    setTabs([], null, null);
     content.innerHTML = `${top.join('')}<div class="notice">${esc(t('No GoldPerHour data yet.'))} ${a.installed
       ? t('Type <code>/reload</code> in the game, then <code>/gph</code> opens the window. WoW saves the values at every /reload and logout.')
       : esc(t('Install the addon first.'))}</div>${gphSettingsCard(d)}`;
     return;
   }
 
-  const tabs = [
-    { key: 'session', label: t('Session') },
-    { key: 'rates', label: t('Per hour') },
-    { key: 'wealth', label: t('Wealth') },
-    { key: 'history', label: t('History & spots') },
-    { key: 'ah', label: t('Auction House') },
-    { key: 'cashflow', label: t('Cashflow') },
-    { key: 'settings', label: t('Settings') },
-  ];
-  const activeTab = tabs.some((x) => x.key === state.gph.tab) ? state.gph.tab : 'session';
-  state.gph.tab = activeTab;
-  setTabs(tabs, activeTab, async (key) => {
-    state.gph.tab = key;
-    saveView();
-    await renderGoldPerHour();
-  });
-
+  const g = state.gph;
+  if (g.view && !VIEWS[g.view]) g.view = '';
   const saved = d.updated || d.modified;
-  let body = '';
-  if (activeTab === 'session') body = renderSessionTab(d, a);
-  else if (activeTab === 'rates') body = renderRatesTab(d, a);
-  else if (activeTab === 'wealth') body = renderWealthTab(d);
-  else if (activeTab === 'history') body = renderHistoryTab(d);
-  else if (activeTab === 'ah') body = renderAhTab(d);
-  else if (activeTab === 'cashflow') body = renderCashflowTab(d);
-  else if (activeTab === 'settings') body = gphSettingsCard(d);
+  const detail = {
+    session: () => renderSessionTab(d, a), rates: () => renderRatesTab(d, a), wealth: () => renderWealthTab(d), history: () => renderHistoryTab(d),
+    ah: () => renderAhTab(d), cashflow: () => renderCashflowTab(d), settings: () => gphSettingsCard(d),
+  }[g.view];
+  const meta = `<div class="page-meta">${esc(t('As of the last save {when} ({ago})', { when: when(saved), ago: ago(saved) }))}
+      ${help(t('WoW writes the values only on <code>/reload</code> or logout; a running session keeps counting in the game.'))}<span class="spacer"></span>${
+    g.view ? '' : `<button type="button" class="ghost small" data-gph-view="settings">${esc(t('Settings'))}</button>`}</div>`;
+  const day = (ts) => (ts ? shortDay(new Date(ts * 1000).toLocaleDateString('sv-SE')) : '');
+  content.innerHTML = `${top.join('')}${meta}${detail ? `${detailHead(g.view)}${detail()}` : renderOverview(d, a.installed, day)}`;
+}
 
-  content.innerHTML = `${top.join('')}
-    <div class="page-meta">${esc(t('As of the last save {when} ({ago})', { when: when(saved), ago: ago(saved) }))}
-      ${help(t('WoW writes the values only on <code>/reload</code> or logout; a running session keeps counting in the game.'))}</div>
-    ${body}`;
+// Opens a detail page, or the overview with ''.
+async function openView(view) {
+  state.gph.view = view;
+  state.gph.notice = null;
+  await renderGoldPerHour();
+  content.scrollTop = 0;
 }
 
 async function gphAction(action, button) {
-  if (action === 'gph-reset' && !confirm(t('Reset the GoldPerHour session at the next /reload? It then moves into the history.'))) return;
+  if (action === 'gph-reset' && !confirm(t('Finish the session at the next /reload? It then moves into the list of sessions.'))) return;
   if (action === 'gph-resetglobal' && !confirm(t('Reset the Global (always-on) tracker at the next /reload?'))) return;
   button.disabled = true;
   let result;
@@ -82,6 +72,16 @@ async function gphAction(action, button) {
 content.addEventListener('click', async (e) => {
   const button = e.target.closest('button[data-action^="gph-"]');
   if (button) { gphAction(button.dataset.action, button); return; }
+  if (state.page !== 'goldperhour') return;
+  const view = e.target.closest('[data-gph-view]');
+  if (view) { await openView(view.dataset.gphView); return; }
+  const session = e.target.closest('[data-gph-session]');
+  if (session) {
+    state.gph.open = session.dataset.gphSession;
+    await openView('session');
+    content.querySelector('tr.clickable.open')?.scrollIntoView({ block: 'start' });
+    return;
+  }
   const more = e.target.closest('[data-gph-more]');
   if (more) { state.gph.more[more.dataset.gphMore] = !state.gph.more[more.dataset.gphMore]; await renderGoldPerHour(); return; }
   const periodBtn = e.target.closest('[data-gph-period]');
@@ -151,11 +151,10 @@ content.addEventListener('click', async (e) => {
   }
   const inspBtn = e.target.closest('[data-gph-inspect]');
   if (inspBtn) {
-    state.gph.tab = 'rates';
     state.gph.ratesScope = 'session';
     state.gph.ratesSession = inspBtn.dataset.gphInspect;
     saveView();
-    await renderGoldPerHour();
+    await openView('rates');
     return;
   }
   const row = e.target.closest('[data-gph-open]');

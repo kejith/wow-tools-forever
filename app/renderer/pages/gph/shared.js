@@ -50,7 +50,7 @@ export function activeCategories(categoriesObj) {
     .map(([k]) => k);
 }
 export const ACTIONS = {
-  start: mark('Start'), stop: mark('Stop'), reset: mark('Reset'), resetglobal: mark('Reset Global'),
+  start: mark('Start'), stop: mark('Pause'), reset: mark('Finish'), resetglobal: mark('Reset Global'),
   editsession: mark('Edit session'), deletesession: mark('Delete session'),
 };
 

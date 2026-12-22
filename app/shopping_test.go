@@ -68,6 +68,26 @@ func TestShoppingListsPersistenceAndSync(t *testing.T) {
 	}
 }
 
+func TestSetShoppingListsToSendStoresBothLists(t *testing.T) {
+	a := testAppWithTempData(t)
+	before := a.SetShoppingList("Tester", "upgrades", map[string]any{"9001": float64(1)}).Lists["Tester"]["upgrades"]
+	a.setShoppingListsToSend("Tester", map[string]any{
+		"upgrades":    map[string]any{"mode": "auto", "items": map[string]any{"9001": float64(1)}},
+		"consumables": map[string]any{"mode": "custom", "items": map[string]any{"3928": float64(4)}},
+		"unknown":     map[string]any{"mode": "custom", "items": map[string]any{"1": float64(1)}},
+	})
+	got := a.shoppingLists()["Tester"]
+	if len(got) != 2 {
+		t.Fatalf("lists = %+v, want upgrades and consumables only", got)
+	}
+	if up := got["upgrades"]; up.Mode != "auto" || len(up.Items) != 0 || up.Updated <= before.Updated {
+		t.Fatalf("upgrades = %+v, want mode=auto, no items and updated > %d", up, before.Updated)
+	}
+	if cons := got["consumables"]; cons.Mode != "custom" || !reflect.DeepEqual(cons.Items, map[int]int{3928: 4}) {
+		t.Fatalf("consumables = %+v", cons)
+	}
+}
+
 func TestImportAddonShoppingListsBidirectional(t *testing.T) {
 	a := testAppWithTempData(t)
 	wow := t.TempDir()

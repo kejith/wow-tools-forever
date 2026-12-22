@@ -58,6 +58,8 @@ func hiddenProcess() *syscall.SysProcAttr { return nil }
 
 func detachedProcess() *syscall.SysProcAttr { return &syscall.SysProcAttr{Setsid: true} }
 
+func restoreWindow() {}
+
 func captureWindow() (image.Image, error) {
 	return nil, errors.New("screenshots need the Windows build")
 }

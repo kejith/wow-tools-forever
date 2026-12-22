@@ -1,7 +1,6 @@
 // Shared helpers, fight controls, excluded-items panel and combat model details for the Upgrades page.
-import { $, activeSpec, consumablePrefsKey, currentCharacter, esc, help, hintAttr, itemIcon, money, num, percent, quality, selectOption, setActiveSpec, specSelectControl, state, terms, th } from '../../core.js';
+import { $, ago, esc, help, hintAttr, itemIcon, money, num, percent, quality, saveView, selectOption, state, statRow, terms, th, unitOf } from '../../core.js';
 import { mark, t } from '../../i18n.js';
-import { bindScenario, scenarioParts, scenarioStrip } from '../scenario.js';
 
 export const slotTerms = (engine, unit) => terms([
   [t('Gain'), engine ? t('Change of your {unit} in the simulated fight when you swap the item in.', { unit })
@@ -36,9 +35,7 @@ export const pctOf = (c) => (c.gainPct === null || c.gainPct === undefined ? esc
 export const priceCell = (c) => (c.price ? money(c.price) : `<span class="badge ok">${esc(c.where || t('owned'))}</span>`);
 export const perGoldCell = (c) => (c.price ? num(c.perGold, 1) : '–');
 
-export const emptyFilters = () => ({ excludedItemIds: [], excludedItems: [], excludedCategories: [] });
-export const filterKeyOf = (f) => `${(f?.excludedCategories || []).join(',')}|${(f?.excludedItemIds || []).join(',')}`;
-export const excludeBtn = (c) => `<button type="button" class="exclude-btn" data-exclude-item="${c.id}" aria-label="${esc(t('Exclude item'))}"${hintAttr(t('Exclude “{name}” from upgrade suggestions', { name: c.name }))}>×</button>`;
+export const excludeItem = (c) => `<button type="button" data-exclude-item="${c.id}">${esc(t('Never suggest this item'))}</button>`;
 
 export function renderExcludedPanel(filters) {
   const items = filters?.excludedItems || [];
@@ -79,7 +76,27 @@ export function enchBadge(c) {
     : '';
 }
 
-export function renderModelDetails(d, eng) {
+// How the numbers of the page come about: the value they are the change of, the data and the whole model.
+export function modelDetails(d, facts = []) {
+  const eng = d.engine;
+  const unit = unitOf(eng?.metric);
+  const valueHelp = esc(eng
+    ? t('What the combat model computes for the gear you wear now. Every gain on this page is the change of this number. The page “Rotations” plays the fight out second by second instead, so its number differs a little.')
+    : t('Everything you wear, rated as one set in points of the scale. Hit counts only up to the cap, so the value of an item depends on the rest of the gear.'));
+  const stats = statRow([
+    [eng ? (eng.metric === 'ttoom' ? t('Mana lasts (s)') : t('{unit} now', { unit })) : t('Gear value'), num(d.setValue),
+      eng?.mc ? esc(t('spread ±{sd}, worst tenth {p10}', { sd: num(eng.mc.stdDev, 1), p10: num(eng.mc.p10, 1) })) : '', '', '', valueHelp],
+    ...facts,
+  ], 'flat');
+  return `<details class="card section model-details"><summary>${esc(t('How this is calculated'))}</summary><div class="model-body">${stats}${renderModelDetails(d, eng)}</div></details>`;
+}
+
+export const scanFacts = (d) => [
+  [t('AH scan'), esc(d.scanDate)],
+  [t('Item export'), num(d.exportCount), esc(ago(d.exportUpdated)), '', '', esc(t('Items of the last AH scans whose stats the WoW Tools Forever addon has read in the game. Only these can be compared.'))],
+];
+
+function renderModelDetails(d, eng) {
   const scale = `<details class="scale"><summary>${eng
     ? `${esc(d.weights)} — ${esc(t('show which spell contributes what'))}`
     : esc(t('Scale “{name}”: 1 point = 1 shadow spell power. Show the weights and why.', { name: d.profileLabel }))}</summary>
@@ -153,116 +170,40 @@ export function renderModelDetails(d, eng) {
   return `${scale}${mcBox}${tankBox}${assumptionsLine}${healRanks}${coverage}`;
 }
 
-// The controls of a fight, in two parts: `main` (specialisation, fight length, enemy level; with the weight
-// scale the specialisation and the scale) stays on the bar, `strip` is the collapsed scenario strip with
-// everything else. `extra` is the page's own controls for the strip, `lead` the texts its summary starts with.
-// The rating select of the upgrade tabs and the text it adds to the scenario line.
-export const ratingControl = (prefix, o) => `<label><span class="label">${esc(t('Rating'))} ${help(esc(t('The combat model simulates your rotation over the fight; when it cannot run, the weight scale answers instead. Monte-Carlo plays the rotation with real rolls: slower, adds the spread and replays the biggest gains. The weight scale rates stats with fixed weights.')))}</span>
-        <select id="${prefix}-engine">${selectOption('auto', t('Combat model'), o.engine)}${selectOption('mc', t('Combat model (Monte-Carlo)'), o.engine)}${selectOption('off', t('Weight scale'), o.engine)}</select></label>`;
-export const ratingLead = (o) => (o.engine === 'mc' ? [t('Combat model (Monte-Carlo)')] : o.engine === 'off' ? [t('Weight scale')] : []);
+// The page's own controls in the fight bar's panel: how gear is rated. The metric and the kills per minute only
+// appear when the answer says that the character has a choice (showEngineChoices).
+export function ratingControls(o) {
+  const scale = o.engine === 'off' ? `<label>${esc(t('Scale'))}<select id="u-profile">${selectOption('', t('automatic'), o.profile)}${selectOption('leveling', t('Leveling'), o.profile)}${selectOption('dungeon', t('Dungeon/raid'), o.profile)}</select></label>` : '';
+  return `<label><span class="label">${esc(t('Rating'))} ${help(esc(t('The combat model simulates your rotation over the fight; when it cannot run, the weight scale answers instead. Monte-Carlo plays the rotation with real rolls: slower, adds the spread and replays the biggest gains. The weight scale rates stats with fixed weights.')))}</span>
+        <select id="u-engine">${selectOption('auto', t('Combat model'), o.engine)}${selectOption('mc', t('Combat model (Monte-Carlo)'), o.engine)}${selectOption('off', t('Weight scale'), o.engine)}</select></label>${scale}
+      <label id="u-metric" hidden></label><label id="u-kills" hidden></label>`;
+}
 
-export function buildFightControls(o, prefix, { extra = '', lead = [] } = {}) {
-  const specCtrl = specSelectControl(`${prefix}-spec`);
-  if (o.engine === 'off') {
-    return {
-      main: `${specCtrl}<label>${esc(t('Scale'))}<select id="${prefix}-profile">${selectOption('', t('automatic'), o.profile)}${selectOption('leveling', t('Leveling'), o.profile)}${selectOption('dungeon', t('Dungeon/raid'), o.profile)}</select></label>`,
-      strip: scenarioStrip(`${prefix}-scenario`, o, lead.length ? lead : [t('Weight scale')], extra),
-    };
+export const isTankMetric = (o) => o.metric === 'ehp' || o.metric === 'tps';
+
+// binder(o, onChange)('#id', 'field', parse) writes a control into the options and draws the page again.
+export const binder = (o, onChange) => (id, field, parse = (v) => v) => $(id)?.addEventListener('change', (e) => { o[field] = parse(e.target.value); saveView(); onChange(); });
+
+export function bindRatingControls(o, onChange) {
+  const bind = binder(o, onChange);
+  bind('#u-engine', 'engine');
+  bind('#u-profile', 'profile');
+}
+
+export function showEngineChoices(eng, o, onChange) {
+  const bind = binder(o, onChange);
+  const metric = $('#u-metric');
+  if (metric && eng?.metrics?.length > 1) {
+    const names = { dps: t('DPS (damage)'), hps: t('HPS (healing)'), ttoom: t('Mana lasts (s)'), ehp: t('EHP (tank survival)'), tps: t('TPS (tank threat)') };
+    metric.innerHTML = `${esc(t('Metric'))}<select id="u-metric-sel">${selectOption('', t('automatic'), o.metric)}${eng.metrics.map((m) => selectOption(m, names[m] || m, o.metric)).join('')}</select>`;
+    metric.hidden = false;
+    bind('#u-metric-sel', 'metric');
   }
-  const main = `${specCtrl}<label><span class="label">${esc(t('Fight length (s)'))} ${help(esc(t('The combat model computes DPS over a fight of this length. A longer fight makes mana, regeneration and Life Tap matter more.')))}</span>
-        <input type="number" id="${prefix}-fight" min="10" max="600" step="10" value="${o.fight}"></label>
-      <label>${esc(t('Enemy level'))}<select id="${prefix}-target">${selectOption('', t('automatic (+2/+3)'), o.target)}${[0, 1, 2, 3].map((n) => selectOption(String(n), `+${n}`, o.target)).join('')}</select></label>`;
-  const scenario = `${extra}<label>${esc(t('Targets'))}<select id="${prefix}-targets">${[1, 3, 5, 8].map((n) => selectOption(String(n), String(n), String(o.targets || '1'))).join('')}</select></label>
-      <label>${esc(t('Buffs & debuffs'))}<select id="${prefix}-raid">${selectOption('none', t('Solo / own buffs'), o.raidBuffs || 'none')}${selectOption('dungeon', t('Dungeon (5-man)'), o.raidBuffs || 'none')}${selectOption('raid', t('Raid (40-man)'), o.raidBuffs || 'none')}</select></label>
-      <label>${esc(t('Movement'))}<select id="${prefix}-mov">${selectOption('0', '0%', o.movement || '0')}${selectOption('10', '10%', o.movement || '0')}${selectOption('20', '20%', o.movement || '0')}${selectOption('30', '30%', o.movement || '0')}</select></label>
-      <label>${esc(t('Add phase'))}<select id="${prefix}-adds">${selectOption('0', t('None'), o.adds || '0')}${selectOption('2', t('+2 adds (30%)'), o.adds || '0')}${selectOption('4', t('+4 adds (30%)'), o.adds || '0')}</select></label>
-      ${(o.metric === 'ehp' || o.metric === 'tps') ? `<label>${esc(t('Boss profile'))}<select id="${prefix}-boss">${selectOption('standard', t('Standard'), o.bossProfile || 'standard')}${selectOption('heavy', t('Heavy hits'), o.bossProfile || 'standard')}${selectOption('fast', t('Fast swings'), o.bossProfile || 'standard')}${selectOption('magic', t('Magic / hybrid'), o.bossProfile || 'standard')}</select></label>` : ''}
-      ${currentCharacter()?.classFile === 'WARLOCK' ? `<label>${esc(t('Demon'))}<select id="${prefix}-pet">${selectOption('none', t('None'), o.pet || 'none')}${selectOption('imp', t('Imp'), o.pet || 'none')}${selectOption('succubus', t('Succubus'), o.pet || 'none')}${selectOption('felhunter', t('Felhunter'), o.pet || 'none')}${selectOption('sacrifice', t('Demonic Sacrifice (+15%)'), o.pet || 'none')}</select></label>` : ''}
-      <label class="check"><input type="checkbox" id="${prefix}-wb" ${o.worldBuffs ? 'checked' : ''}> <span class="label">${esc(t('World buffs'))}</span></label>
-      <label class="check"><input type="checkbox" id="${prefix}-bl" ${o.bloodlust ? 'checked' : ''}> <span class="label">${esc(t('Bloodlust'))}</span></label>
-      <label class="check"><input type="checkbox" id="${prefix}-pi" ${o.pi ? 'checked' : ''}> <span class="label">${esc(t('Power Infusion'))}</span></label>
-      <label id="${prefix}-metric" style="display:none"></label>
-      <label id="${prefix}-kills" style="display:none"></label>
-      <label class="check"><input type="checkbox" id="${prefix}-cons" ${o.consumables ? 'checked' : ''}> <span class="label">${esc(t('with consumables'))} ${help(esc(t('Rates the gear with the best set of consumables active (the page “Consumables” shows it). A flask’s spell power makes hit and crit worth more, a potion’s mana makes intellect worth less.')))}</span></label>`;
-  return { main, strip: scenarioStrip(`${prefix}-scenario`, o, scenarioParts(o, { pet: currentCharacter()?.classFile === 'WARLOCK', lead }), scenario) };
-}
-
-export function bindFightControls(o, prefix, onChange) {
-  const bind = (id, field, parse) => { const el = $(id); if (el) el.addEventListener('change', (e) => { o[field] = parse(e.target.value); onChange(); }); };
-  bindScenario(`${prefix}-scenario`, o);
-  $(`#${prefix}-spec`)?.addEventListener('change', (e) => { setActiveSpec(e.target.value); onChange(); });
-  bind(`#${prefix}-engine`, 'engine', (v) => v);
-  bind(`#${prefix}-profile`, 'profile', (v) => v);
-  bind(`#${prefix}-fight`, 'fight', (v) => Math.min(600, Math.max(10, Number(v) || 60)));
-  bind(`#${prefix}-target`, 'target', (v) => v);
-  bind(`#${prefix}-targets`, 'targets', (v) => v);
-  bind(`#${prefix}-raid`, 'raidBuffs', (v) => v);
-  bind(`#${prefix}-mov`, 'movement', (v) => v);
-  bind(`#${prefix}-adds`, 'adds', (v) => v);
-  bind(`#${prefix}-boss`, 'bossProfile', (v) => v);
-  bind(`#${prefix}-pet`, 'pet', (v) => v);
-  $(`#${prefix}-wb`)?.addEventListener('change', (e) => { o.worldBuffs = e.target.checked; onChange(); });
-  $(`#${prefix}-bl`)?.addEventListener('change', (e) => { o.bloodlust = e.target.checked; onChange(); });
-  $(`#${prefix}-pi`)?.addEventListener('change', (e) => { o.pi = e.target.checked; onChange(); });
-  $(`#${prefix}-cons`)?.addEventListener('change', (e) => { o.consumables = e.target.checked; onChange(); });
-  return bind;
-}
-
-export function buildFightParams(o) {
-  const withConsumables = o.consumables && o.engine !== 'off';
-  const tgtCount = Number(o.targets) || 1;
-  const raidPreset = o.raidBuffs === 'none' ? '' : (o.raidBuffs || '');
-  const movPct = Number(o.movement) || 0;
-  const addCount = Number(o.adds) || 0;
-  const bossProf = o.bossProfile && o.bossProfile !== 'standard' ? o.bossProfile : '';
-  const extraBuffs = [o.bloodlust ? 'bloodlust' : '', o.pi ? 'pi' : ''].filter(Boolean).join(',');
-  const isWarlock = currentCharacter()?.classFile === 'WARLOCK';
-  const petOpt = isWarlock && o.pet && o.pet !== 'none' ? o.pet : '';
-  const spec = activeSpec();
-  const consKey = withConsumables ? consumablePrefsKey(state.consumablePrefs, state.char) : '';
-  return {
-    cachePart: `${spec}:${o.profile}:${o.engine}:${o.fight}:${o.target}:${tgtCount}:${raidPreset}:${o.worldBuffs}:${movPct}:${addCount}:${bossProf}:${extraBuffs}:${petOpt}:${o.metric}:${o.kills}:${withConsumables}:${consKey}`,
-    params: {
-      spec,
-      profile: o.profile,
-      engine: o.engine === 'mc' ? 'auto' : o.engine,
-      method: o.engine === 'mc' ? 'montecarlo' : '',
-      fightSeconds: Number(o.fight) || 60,
-      targetDelta: o.target === '' ? -1 : Number(o.target),
-      targets: tgtCount > 1 ? tgtCount : 0,
-      raidBuffs: raidPreset,
-      worldBuffs: !!o.worldBuffs,
-      movement: movPct,
-      adds: addCount,
-      addUptime: addCount > 0 ? 30 : 0,
-      bossProfile: bossProf,
-      buffs: extraBuffs,
-      pet: petOpt,
-      metric: o.metric,
-      killsPerMinute: o.kills === '' ? -1 : Number(o.kills),
-      consumables: withConsumables,
-    },
-  };
-}
-
-export function populateDynamicEngineControls(eng, o, prefix, rerenderFn) {
-  const bind = (id, field, parse) => { const el = $(id); if (el) el.addEventListener('change', (e) => { o[field] = parse(e.target.value); rerenderFn(); }); };
-  if (eng?.metrics?.length > 1) {
-    const slot = $(`#${prefix}-metric`);
-    if (slot) {
-      const names = { dps: t('DPS (damage)'), hps: t('HPS (healing)'), ttoom: t('Mana lasts (s)'), ehp: t('EHP (tank survival)'), tps: t('TPS (tank threat)') };
-      slot.innerHTML = `${esc(t('Metric'))}<select id="${prefix}-metric-sel">${selectOption('', t('automatic'), o.metric)}${eng.metrics.map((m) => selectOption(m, names[m] || m, o.metric)).join('')}</select>`;
-      slot.style.display = '';
-      bind(`#${prefix}-metric-sel`, 'metric', (v) => v);
-    }
-  }
-  if (eng?.killBuff) {
-    const slot = $(`#${prefix}-kills`);
-    if (slot) {
-      slot.innerHTML = `<span class="label">${esc(t('Kills per minute'))} ${help(esc(t('Your killing blows per minute, for talents that work after a kill (Spirit Tap). Automatic: one per fight for a damage rotation against normal enemies, none for a healer or against a boss.')))}</span>
-        <select id="${prefix}-kills-sel">${selectOption('', t('automatic'), o.kills)}${[0, 1, 2, 3, 4, 6].map((n) => selectOption(String(n), String(n), o.kills)).join('')}</select>`;
-      slot.style.display = '';
-      bind(`#${prefix}-kills-sel`, 'kills', (v) => v);
-    }
+  const kills = $('#u-kills');
+  if (kills && eng?.killBuff) {
+    kills.innerHTML = `<span class="label">${esc(t('Kills per minute'))} ${help(esc(t('Your killing blows per minute, for talents that work after a kill (Spirit Tap). Automatic: one per fight for a damage rotation against normal enemies, none for a healer or against a boss.')))}</span>
+      <select id="u-kills-sel">${selectOption('', t('automatic'), o.kills)}${[0, 1, 2, 3, 4, 6].map((n) => selectOption(String(n), String(n), o.kills)).join('')}</select>`;
+    kills.hidden = false;
+    bind('#u-kills-sel', 'kills');
   }
 }

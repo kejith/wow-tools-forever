@@ -34,7 +34,8 @@ export function addonCard(a, about = '') {
   }
   const badge = !a.source ? `<span class="badge">${esc(t('installed'))}</span>`
     : a.ahead ? `<span class="badge ok">${esc(t('newer than the source'))}</span>`
-    : a.upToDate ? `<span class="badge ok">${esc(t('up to date'))}</span>` : `<span class="badge warn">${esc(t('update available'))}</span>`;
+    : a.upToDate ? `<span class="badge ok">${esc(t('up to date'))}</span>` : `<span class="badge warn">${esc(t('update available'))}</span>
+      ${help(t('The source has a version other than the installed one. “Update addon” copies it into the game; type <code>/reload</code> in the game afterwards.'))}`;
   return `<div class="card" id="card-${key}"><h2>${title}</h2>
     <h3>${badge}</h3>
     <dl class="kv small">
@@ -377,10 +378,10 @@ function charactersTable() {
   return `<div class="card" id="card-chars"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-// The ready check at the top: every part the app needs at a glance (a dot and a word each), clickable to jump to its card.
+// The line at the top names only what needs attention (a dot and a word, a click jumps to its card): the cards
+// below show the rest.
 function readyCheck() {
   const s = state.status;
-  const g = state.game || {};
   const addon = (a) => (!a ? ['bad', t('not available')] : !a.installed ? ['bad', t('not installed')]
     : !a.source || a.upToDate || a.ahead ? ['ok', t('up to date')] : ['warn', t('update available')]);
   const au = s.auctionator;
@@ -390,14 +391,14 @@ function readyCheck() {
   const chars = (s.characters || []).filter((c) => !c.error);
   const lists = state.ingame && !state.ingame.error ? listsState(state.ingame) : ['', state.ingame?.error ? t('not available') : t('Computing the lists …')];
   const checks = [
-    [g.running ? 'ok' : 'warn', 'WoW Forever', g.running ? t('running') : g.otherClient ? t('another WoW client is open') : t('closed'), '#card-game'],
     [addon(state.addon)[0], t('{name} addon', { name: 'WoW Tools Forever' }), addon(state.addon)[1], '#card-wowtoolsforever'],
     [addon(state.gphAddon)[0], t('{name} addon', { name: 'GoldPerHour' }), addon(state.gphAddon)[1], '#card-goldperhour'],
     [scan[0], t('Auction house scan'), scan[1], '#card-scan'],
     [ex ? 'ok' : 'warn', t('Item export'), ex ? t('{n} items', { n: num(ex.count) }) : t('none yet'), '#card-export'],
     [lists[0], t('Lists in the game'), lists[1], '#lists'],
     [chars.length ? 'ok' : 'bad', t('Characters'), chars.length ? chars.map((c) => c.name).join(', ') : t('No character exported yet.'), '#card-chars'],
-  ];
+  ].filter(([cls]) => cls === 'warn' || cls === 'bad');
+  if (!checks.length) return `<div class="status-line ready-line"><span class="status-entry"><span class="dot ok"></span> ${esc(t('Everything is set up.'))}</span></div>`;
   return `<div class="status-line ready-line">${checks.map(([cls, title, sub, target]) => `<button type="button" class="status-entry ready-entry" data-ready-jump="${target}">
       <span class="dot ${cls}"></span><span class="muted">${esc(title)}</span> <b>${esc(sub)}</b></button>`).join('')}</div>`;
 }
@@ -424,13 +425,8 @@ export async function renderConnection(token = nextRenderToken()) {
   }
   state.appSettings = await api.getSettings();
   const a = state.addon;
-  let hint = state.status.wowFound ? '' : await setupBanner();
+  const hint = state.status.wowFound ? '' : await setupBanner();
   if (!isCurrentRender(token)) return;
-  const outdated = [a, state.gphAddon].filter((x) => x?.installed && !x.upToDate && !x.lastInstall);
-  if (outdated.length) {
-    hint += `<div class="notice">${t('{names}: the source has a version other than the installed one. “Update addon” copies it into the game; type <code>/reload</code> in the game afterwards.',
-      { names: esc(outdated.map((x) => x.name).join(', ')) })}</div>`;
-  }
   content.innerHTML = `${readyCheck()}${hint}
     <div class="conn-strip">${gameCard()}${auctionatorCard()}${itemExportCard()}</div>
     <div class="conn-addons">${addonCard(a)}${addonCard(state.gphAddon, gphAbout())}${appCard()}</div>
