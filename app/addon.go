@@ -432,6 +432,9 @@ func jsRound(x float64) float64 { return math.Floor(x + 0.5) }
 
 func luaNumber(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
 
+// The values of the addon's setting `language` (ns.LANGUAGES in its Locales.lua).
+var gphLanguages = map[string]bool{"auto": true, "en": true, "de": true, "es": true, "fr": true, "ru": true, "pt": true}
+
 var gphValidPriceSources = map[string]bool{
 	"auto":          true,
 	"auctionator":   true,
@@ -500,7 +503,7 @@ func gphSettingsLua(s map[string]any) []string {
 	if p, _ := s["priceSource"].(string); gphValidPriceSources[p] {
 		out = append(out, fmt.Sprintf(`priceSource = "%s"`, p))
 	}
-	if lang, _ := s["language"].(string); lang == "auto" || lang == "en" || lang == "de" {
+	if lang, _ := s["language"].(string); gphLanguages[lang] {
 		out = append(out, fmt.Sprintf(`language = "%s"`, lang))
 	}
 	if hm, _ := s["hudMetric"].(string); hm == "gold" || hm == "xp" || hm == "honor" || hm == "rep" {

@@ -405,6 +405,12 @@ func TestLocalSource(t *testing.T) {
 	if pending("goldperhour") != fmt.Sprintf("%d reset true", g1.ID) {
 		t.Fatalf("pending %s", pending("goldperhour"))
 	}
+	for lang := range gphLanguages {
+		must(writeGphRequest(wow, nil, map[string]any{"language": lang}))
+		if text, _ := os.ReadFile(filepath.Join(gph, "AppRequest.lua")); !strings.Contains(string(text), `language = "`+lang+`"`) {
+			t.Fatalf("language %s dropped: %s", lang, text)
+		}
+	}
 	_, err = writeGphRequest(wow, "explode", nil)
 	wantErr(t, err, "Unknown action: explode")
 	_, err = writeGphRequest(wow, nil, map[string]any{})

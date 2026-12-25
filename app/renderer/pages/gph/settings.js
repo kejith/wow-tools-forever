@@ -26,12 +26,16 @@ const VALID_PRICE_SOURCES = new Set([
   'auctioneer', 'wtf', 'oe', 'tuj', 'auctionlite', 'buyout', 'vendor',
 ]);
 
+// The languages GoldPerHour ships, each under its own name; app/addon.go accepts the same ids.
+const ADDON_LANGUAGES = [['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'],
+  ['ru', 'Русский'], ['pt', 'Português']];
+
 export function gphSettingsCard(d) {
   const s = d.settings;
   const disabled = state.gphAddon?.installed ? '' : 'disabled';
   const check = (id, on, label) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
   const dropQualOpts = QUALITY_OPTIONS.map(([q, lbl]) => selectOption(q, t(lbl), s.minDropQuality ?? 3)).join('');
-  const lang = s.language === 'en' || s.language === 'de' ? s.language : 'auto';
+  const lang = ADDON_LANGUAGES.some(([id]) => id === s.language) ? s.language : 'auto';
   const priceSource = VALID_PRICE_SOURCES.has(s.priceSource) ? s.priceSource : 'auto';
   const priceOpts = priceSourceOptions().map(([id, lbl]) => selectOption(id, lbl, priceSource)).join('');
   return `<div class="card" id="gph-settings"><h2>${esc(t('Settings in the addon'))}</h2>
@@ -63,8 +67,7 @@ export function gphSettingsCard(d) {
         ${priceOpts}</select></label>
       <label><span class="label">${esc(t('Addon language'))}</span><select id="gph-lang">
         ${selectOption('auto', t('Automatic (game client)'), lang)}
-        ${selectOption('en', 'English', lang)}
-        ${selectOption('de', 'Deutsch', lang)}</select></label>
+        ${ADDON_LANGUAGES.map(([id, name]) => selectOption(id, name, lang)).join('')}</select></label>
       <label><span class="label">${esc(t('HUD headline metric'))}</span><select id="gph-hudmetric">
         ${selectOption('gold', t('Gold'), s.hudMetric || 'gold')}
         ${selectOption('xp', t('XP'), s.hudMetric || 'gold')}
