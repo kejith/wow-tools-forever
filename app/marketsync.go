@@ -153,7 +153,12 @@ func (a *App) marketSyncInGame() bool {
 func (a *App) marketSyncInGameDays() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if n, ok := jsNumber(a.settings["marketSyncInGameDays"]); ok && n >= 0 {
+	// jsNumber reads a missing value as 0, which here means "all days": the default has to come first.
+	v := a.settings["marketSyncInGameDays"]
+	if v == nil {
+		return defaultInGameDays
+	}
+	if n, ok := jsNumber(v); ok && n >= 0 {
 		return int(n)
 	}
 	return defaultInGameDays

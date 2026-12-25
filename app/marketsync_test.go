@@ -296,3 +296,24 @@ func TestMarketSyncEnabledByDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestMarketSyncInGameDaysDefault(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings map[string]any
+		want     int
+	}{
+		{"unset", map[string]any{}, defaultInGameDays},
+		{"null", map[string]any{"marketSyncInGameDays": nil}, defaultInGameDays},
+		{"negative", map[string]any{"marketSyncInGameDays": float64(-1)}, defaultInGameDays},
+		{"all days", map[string]any{"marketSyncInGameDays": float64(0)}, 0},
+		{"chosen", map[string]any{"marketSyncInGameDays": float64(90)}, 90},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &App{settings: tc.settings}
+			if got := a.marketSyncInGameDays(); got != tc.want {
+				t.Errorf("marketSyncInGameDays() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
