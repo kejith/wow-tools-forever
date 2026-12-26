@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kejith/wow-tools-forever/sim/db2"
 	"github.com/kejith/wow-tools-forever/sim/engine"
 )
 
@@ -172,10 +173,27 @@ func TestManaRegenerationFormula(t *testing.T) {
 }
 
 // Forever's Mana Tide Totem is a fixed amount from its aura spell, not the
-// 24% of the maximum mana of later versions: rank 4 gives 290 mana every 3 s
-// for the 12 s the totem stands (13 s in the data, "${$d-1}" in the text):
-// 4 * 290 = 1160 whatever the mana pool.
+// 24% of the maximum mana of later versions: rank 4 gives its base points as
+// mana every 3 s for the 12 s the totem stands (13 s in the data, "${$d-1}" in
+// the text), four times whatever the mana pool. The base points are read from
+// the tables: 290 up to client build 71346, 363 from 71619.
 func TestManaTideIsAFixedAmount(t *testing.T) {
+	const rank4Aura = 1325257
+	cache, build := realCacheBuild(t)
+	effects, err := db2.Load(cache, "SpellEffect", build, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	perTick := 0.0
+	for i := range effects.Len() {
+		if row := effects.Row(i); row.Int("SpellID") == rank4Aura {
+			perTick = row.Float("EffectBasePointsF")
+		}
+	}
+	if perTick <= 0 {
+		t.Fatalf("build %s: no base points for the aura of Mana Tide Totem rank 4", build)
+	}
+	want := 4 * perTick
 	for _, mana := range []float64{3000, 9000} {
 		out := auditHealTable(t, auditClasses[1], func(s *Stats) { s.ManaMax = mana })
 		found := false
@@ -185,8 +203,8 @@ func TestManaTideIsAFixedAmount(t *testing.T) {
 					continue
 				}
 				found = true
-				if math.Abs(step.ManaGain-1160) > 1e-6 {
-					t.Errorf("mana pool %.0f: Mana Tide gives %.1f, want 4 * 290 = 1160", mana, step.ManaGain)
+				if math.Abs(step.ManaGain-want) > 1e-6 {
+					t.Errorf("mana pool %.0f: Mana Tide gives %.1f, want 4 * %.0f = %.0f", mana, step.ManaGain, perTick, want)
 				}
 			}
 		}
