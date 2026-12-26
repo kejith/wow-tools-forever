@@ -7,6 +7,7 @@ Workspace for World of Warcraft: Forever tools: the Wails desktop app (`app/`), 
 - **Language:** Answer the user in **German**. Everything versioned (code, comments, commit messages, documentation, app/script texts) must be in **English** (German exists only in translation catalogs).
 - **Public repository privacy:** This repository (`kejith/wow-tools-forever`) and its companion addon repos (`kejith/WoWToolsForever`, `kejith/GoldPerHour`) are **public**. Never commit account numbers, usernames, hostnames, private filesystem paths, or personal character names. Machine-specific details belong in `CLAUDE.local.md` (gitignored).
 - **Releases:** Releases are automated via GitHub Actions. Bump `app/VERSION` (or `## Version:` in an addon `.toc`), commit, and push to `main`. Do not create tags or releases manually unless a workflow failed.
+- **CurseForge pages:** The companion addons keep the pictures (`docs/store`) and the text (`docs/curseforge-description.md`) of their project page in their repository. With every addon release renew them (`just store`) and tell the user which pictures and texts to replace by hand (`just store-status`); the routine is in the `wow-release` skill.
 
 ## Repository Layout
 
