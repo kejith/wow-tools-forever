@@ -5,36 +5,37 @@ description: Standardized, privacy-safe release workflow for wow-tools-forever a
 
 # WoW Ecosystem Release Workflow
 
-Follow this exact sequence whenever releasing `wow-tools-forever` or a companion addon (`WoWToolsForever`, `GoldPerHour`, `Scoopify`, `Ravenpost`). GoldPerHour and Ravenpost collect work on `beta`: follow the "Releases" section of their README or CLAUDE.md for the branch.
+Never create tags or GitHub releases by hand: on a push to `main` with a new version GitHub Actions tags it and publishes to GitHub and CurseForge. Before every push read the diff: English only (German only in translation catalogs), no private paths, account IDs or character names.
 
-## 1. Pre-Flight Verification
-- In `wow-tools-forever`: run `just check` (includes `go vet`, `go test -race`, renderer syntax + i18n parity, MCP tests, and `privacy_check.py --all`).
-- In a companion addon repo: run `just check` and `python3 ../wow/scripts/privacy_check.py --repo . --all`.
-- If `wow:wow_toc_validate` and `wow:wow_lua_lint` are available, validate changed `.toc`/`.lua` files.
+## Scoopify and WoWToolsForever
 
-## 2. CurseForge Page (addons only)
+1. Validate changed `.toc`/`.lua` files with `wow:wow_toc_validate` and `wow:wow_lua_lint` if available.
+2. Renew the CurseForge page (below), write the notes for players under `## [Unreleased]` in `CHANGELOG.md`, commit both.
+3. `just release patch|minor|X.Y.Z -m "<title>"` runs all checks, raises the version, commits and stops before the push; `--dry-run` changes nothing. Read the diff and the notes it prints.
+4. Only when the user wants it published: `just release --publish` pushes, waits for the release run (minutes: run it in the background, do not poll) and prints the `store-status` report.
+5. Report the CurseForge page (below).
+
+The addons load the command and the picture tool from `scripts/addon_kit` of the checkout `../wow`: keep it on a current `main`.
+
+## GoldPerHour and Ravenpost
+
+They collect work on `beta`, the command refuses there. Follow "Releases" in the README of GoldPerHour (`just stack`) or the `CLAUDE.md` of Ravenpost. CurseForge page and report are the same.
+
+## Desktop App
+
+Run `just check`, raise `app/VERSION` (SemVer), commit, push to `main` (never force). Check once with `gh run list --limit 3` that the workflow started and report its URL; do not poll or `sleep`. Read logs (`gh run view <id> --log-failed`) only if it fails.
+
+## CurseForge Page (addons only)
+
 The page has no API: the user replaces pictures and text by hand and relies on being told. So with **every** addon release:
-- Run `just store`. It repaints `docs/store/*.jpg` from the addon's own interface code and names the renewed files. Look at each renewed picture. If it stops at an unknown method or a missing texture, extend `scripts/store/` or the export in `build/gameart` (see `docs/curseforge.md`), do not skip the picture.
+
+- Run `just store` and look at each picture it renewed. If it stops at an unknown method or a missing texture, extend the simulated client or the export in `build/gameart` (see `docs/curseforge.md`), do not skip the picture.
 - Adapt `docs/curseforge-description.md` when a function was added, changed or removed. A new window or function worth showing gets its own picture in `scripts/store_images.py`.
-- Pictures and text go into the release commit: the description loads its pictures from `main`.
-- `scripts/store/` is the same in Scoopify and WoWToolsForever except `scene.py`: apply changes to both.
+- Pictures and text reach `main` with the release: the description loads its pictures from there.
+- Scoopify and WoWToolsForever share the simulated client in `scripts/addon_kit/store/` here: after a change to it run `just store` in both.
 
-## 3. Version Bump
-- `wow-tools-forever`: update `app/VERSION` (SemVer: patch for fixes, minor for features).
-- Companion addon: update `## Version:` in `<Addon>.toc`.
-- Do **not** manually create git tags or GitHub releases — GitHub Actions creates `v<version>` and publishes installers/zips (and CurseForge updates via `BigWigsMods/packager`) automatically on push to `main`.
+End the release with these three points from `just store-status`, also when nothing changed:
 
-## 4. Commit & Push
-- Verify `git diff --cached` contains only English versioned text (German only in translation catalogs) and zero private paths, account IDs, or personal character names.
-- Commit with a concise English message summarizing the release.
-- Push to `main` (never force-push).
-
-## 5. Non-Blocking CI Check
-- Do **not** poll `gh run list` in a loop and never use `sleep`.
-- Check once (`gh run list --limit 3`) to confirm the workflow started and report the run URL to the user. Only inspect logs (`gh run view <id> --log-failed`) if a run fails.
-
-## 6. Report the CurseForge Page (addons only)
-Run `just store-status` and end the release with these three points, also when nothing changed:
 1. What changed, in two or three sentences.
 2. Which pictures of `docs/store` to replace on CurseForge, by file name, or that all stay. Always give the local folder to upload from, as the path the Windows file dialog takes (`wslpath -w docs/store`), not only a GitHub link.
 3. Whether the description changed; if so, the whole text of `docs/curseforge-description.md` in a code block, ready to paste.

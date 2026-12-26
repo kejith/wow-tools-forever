@@ -20,6 +20,7 @@ check-fast:
     @echo "==> mcp server & addon kit"
     uv run server/test_wow_mcp.py
     uv run scripts/addon_kit/test_addon_kit.py
+    python3 scripts/addon_kit/test_release.py
     @echo "==> privacy"
     python3 scripts/privacy_check.py --all
 
@@ -34,6 +35,7 @@ check:
     @echo "==> mcp server & addon kit"
     uv run server/test_wow_mcp.py
     uv run scripts/addon_kit/test_addon_kit.py
+    python3 scripts/addon_kit/test_release.py
     @echo "==> privacy"
     python3 scripts/privacy_check.py --all
 
@@ -41,16 +43,9 @@ check:
 check-golden:
     cd sim && go test -v -count=1 -run TestGolden ./bridge
 
-# Run Lua addon test suites and privacy checks across companion addon repos
-check-addons:
-    @for repo in WoWToolsForever GoldPerHour Scoopify; do \
-      dir="../$repo"; \
-      if [ -f "$dir/tests/test_addon.py" ]; then \
-        echo "==> addon: $repo"; \
-        (cd "$dir" && uv run tests/test_addon.py); \
-        python3 scripts/privacy_check.py --repo "$dir" --all; \
-      fi; \
-    done
+# Run `just check` and the privacy check of every addon checked out next to this repo, side by side
+check-addons *ADDONS:
+    @python3 scripts/addon_kit/check_addons.py {{ADDONS}}
 
 # Full verification across wow + all companion addons + wow-ah-sync (if checked out)
 check-all: check check-addons
