@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/kejith/wow-tools-forever/sim/internal/i18n"
@@ -786,6 +787,11 @@ func pyInt(k any) (int64, error) {
 	case int64:
 		return x, nil
 	case string:
+		// Base 0 reads what Sscan reads (0x10, 010, 1_000), only much faster. Sscan stays for the keys it alone
+		// accepts: leading spaces and text after the number.
+		if n, err := strconv.ParseInt(x, 0, 64); err == nil {
+			return n, nil
+		}
 		var n int64
 		_, err := fmt.Sscan(x, &n)
 		return n, err

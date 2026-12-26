@@ -183,7 +183,7 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 	if metric == "dps" || metric == "ehp" || metric == "tps" {
 		enemies = float64(fight.Enemies())
 	}
-	var parts []part
+	parts := make([]part, 0, len(actions))
 	used := 0.0
 	fillerIdx := -1
 	var groupRate map[int]float64 // casts per second of the spells that share a cooldown, by group
@@ -219,13 +219,15 @@ func Evaluate(st *State, fight Fight, actions []Action, metric string) Metrics {
 		p := part{act: a, res: res, sh: sh, on: 1}
 		if a.Kind == "recover" {
 			if standby == nil && res.ExecuteSec > 0 {
-				standby = &p
+				c := p // a copy, so that p itself stays off the heap
+				standby = &c
 			}
 			continue
 		}
 		if a.Kind == "proc_cast" {
 			if procCast == nil && res.ExecuteSec > 0 {
-				procCast = &p
+				c := p
+				procCast = &c
 			}
 			continue
 		}

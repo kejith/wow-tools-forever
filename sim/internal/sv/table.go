@@ -20,6 +20,7 @@ type Table struct {
 	vals  []any
 	index map[any]int
 	list  bool // a CBOR array: a list even when empty (a Lua table is a list only with keys 1..n)
+	fixed bool // set by Freeze
 }
 
 // NewTable is an empty table.
@@ -48,8 +49,26 @@ func normKey(k any) any {
 	return k
 }
 
+// Freeze makes the table and every table inside it read-only and returns it: Set panics from then on. It is
+// for tables that several callers share.
+func (t *Table) Freeze() *Table {
+	if t == nil || t.fixed {
+		return t
+	}
+	t.fixed = true
+	for _, v := range t.vals {
+		if sub, ok := v.(*Table); ok {
+			sub.Freeze()
+		}
+	}
+	return t
+}
+
 // Set sets a field; nil removes it. A field set again keeps its place.
 func (t *Table) Set(k, v any) {
+	if t.fixed {
+		panic("sv: Set on a frozen table")
+	}
 	k = normKey(k)
 	if i, ok := t.index[k]; ok {
 		if v == nil {
@@ -84,7 +103,7 @@ func (t *Table) Len() int {
 	return len(t.keys)
 }
 
-// Keys are the keys in order.
+// Keys are the keys in order. The slice belongs to the table: copy it before sorting or changing it.
 func (t *Table) Keys() []any {
 	if t == nil {
 		return nil
@@ -92,7 +111,7 @@ func (t *Table) Keys() []any {
 	return t.keys
 }
 
-// Values are the values in the order of the keys.
+// Values are the values in the order of the keys. The slice belongs to the table, as with Keys.
 func (t *Table) Values() []any {
 	if t == nil {
 		return nil

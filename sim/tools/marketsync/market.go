@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/kejith/wow-tools-forever/sim/internal/game"
@@ -310,11 +311,46 @@ func MergeTables(local *sv.Table, localMtime time.Time, synced *SyncedData) *sv.
 	return out
 }
 
+// fileStamp tells one state of a file from another. The zero value stands for no file; one that cannot be
+// read has only a path.
+type fileStamp struct {
+	path  string
+	mtime int64 // nanoseconds
+	size  int64
+}
+
+func stampOf(path string) fileStamp {
+	if path == "" {
+		return fileStamp{}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{path: path}
+	}
+	return fileStamp{path: path, mtime: info.ModTime().UnixNano(), size: info.Size()}
+}
+
+// loaded is the last result of LoadPrices, for the files it was read from. One entry is enough: a process
+// works on one game folder.
+var loaded struct {
+	sync.Mutex
+	local, synced fileStamp // Auctionator.lua and the market's merged.json.gz
+	realmKey      string    // Auctionator's key of the realm the prices are from
+	prices        *sv.Table // nil: nothing loaded yet
+	info          SourceInfo
+}
+
 // LoadPrices loads local Auctionator.lua and, when WOW_TOOLS_SYNC_DIR is set and a matching cached market
-// exists, merges it with community-synced price history.
+// exists, merges it with community-synced price history. The table stays in memory until one of the two files
+// changes and is shared by all callers, so it is frozen (sv.Table.Freeze).
 func LoadPrices(wow string) (*sv.Table, *SourceInfo, error) {
+	loaded.Lock()
+	defer loaded.Unlock()
+
 	syncDir := os.Getenv(EnvSyncDir)
 	path := game.FindAuctionator(wow)
+	localStamp := stampOf(path) // before reading: a file written meanwhile is read again by the next call
+	known := loaded.prices != nil && loaded.local == localStamp
 
 	var local *sv.Table
 	var realmKey string
@@ -322,15 +358,11 @@ func LoadPrices(wow string) (*sv.Table, *SourceInfo, error) {
 	var localMtimeFloat float64
 	var localErr error
 
-	if path != "" {
+	if known {
+		realmKey = loaded.realmKey
+	} else if path != "" {
 		realmKey, local, localErr = sv.PricesWithRealm(path)
-		if t, err := game.Mtime(path); err == nil {
-			localMtimeFloat = t
-			localMtime = time.Unix(int64(t), 0)
-		}
 	}
-
-	info := &SourceInfo{LocalPath: path, LocalMtime: localMtimeFloat}
 
 	var market MarketKey
 	var hasMarket bool
@@ -345,10 +377,34 @@ func LoadPrices(wow string) (*sv.Table, *SourceInfo, error) {
 		// Fallback 2: match a single cached market for this portal (and primary character faction).
 		market, hasMarket = FindCachedMarket(syncDir, wow)
 	}
-	info.Market = market
 
+	var cachePath string
 	if syncDir != "" && hasMarket {
-		cachePath := MergedCachePath(syncDir, market)
+		cachePath = MergedCachePath(syncDir, market)
+	}
+	syncStamp := stampOf(cachePath)
+	if known && loaded.synced == syncStamp {
+		info := loaded.info
+		info.Market = market
+		return loaded.prices, &info, nil
+	}
+	if known && path != "" {
+		// Only the synced prices changed. The local ones are not kept apart from them, so read them again.
+		realmKey, local, localErr = sv.PricesWithRealm(path)
+	}
+	if t, err := game.Mtime(path); err == nil {
+		localMtimeFloat = t
+		localMtime = time.Unix(int64(t), 0)
+	}
+
+	info := &SourceInfo{Market: market, LocalPath: path, LocalMtime: localMtimeFloat}
+	keep := func(prices *sv.Table) *sv.Table {
+		loaded.local, loaded.synced, loaded.realmKey = localStamp, syncStamp, realmKey
+		loaded.prices, loaded.info = prices.Freeze(), *info
+		return prices
+	}
+
+	if cachePath != "" {
 		if synced, err := ReadCache(cachePath); err == nil && len(synced.Items) > 0 {
 			merged := MergeTables(local, localMtime, synced)
 			info.Synced = true
@@ -356,7 +412,7 @@ func LoadPrices(wow string) (*sv.Table, *SourceInfo, error) {
 			info.SyncFirstDay = synced.FirstDay
 			info.SyncLatestDay = synced.LatestDay
 			info.SyncItems = len(synced.Items)
-			return merged, info, nil
+			return keep(merged), info, nil
 		}
 	}
 
@@ -370,7 +426,7 @@ func LoadPrices(wow string) (*sv.Table, *SourceInfo, error) {
 		}
 		return nil, info, localErr
 	}
-	return local, info, nil
+	return keep(local), info, nil
 }
 
 // FindCachedMarket returns the unique cached market under syncDir matching the game's portal
