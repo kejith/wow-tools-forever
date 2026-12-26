@@ -59,7 +59,7 @@ Open `https://addons.wago.io/developers/projects/<slug>/settings` and click into
 
     const t=await fetch('TEXT').then(r=>{ if(!r.ok) throw r.status; return r.text(); }); let a=document.activeElement; while(a?.shadowRoot?.activeElement) a=a.shadowRoot.activeElement; const d=new DataTransfer(); d.setData('text/plain', t); !a.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true,composed:true}))
 
-`true`: the editor took it. Check the "Preview" tab (old text gone, pictures load), save with the button of the form, reload and check once more. Not signed in or anything unexpected: save nothing and report it.
+`true`: the editor took it. Check the "Preview" tab (old text gone, pictures load), click "Save changes", reload and check once more. Not signed in or anything unexpected: save nothing and report it.
 
 ## 5. Record and report
 
