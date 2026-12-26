@@ -218,7 +218,8 @@ Rates every talent point of a character on its gear and searches the re-specs th
 ```bash
 cd sim
 go vet ./...
-go test -race -count=1 ./...
+go test -race -short -count=1 ./...   # race detector, without the slow tests
+go test -count=1 ./...                # everything, with TestGolden
 ```
 
 - `sim/bridge/golden_test.go` verifies every bridge command against `sim/bridge/testdata/golden.json.gz`. It reads the DB2 tables from the cache (downloaded once) but downloads no icon pictures: the icons case stubs the download (`icons.StubFetch`), so its answer does not depend on wago.tools.

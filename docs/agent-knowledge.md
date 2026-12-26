@@ -47,7 +47,7 @@ All fan sites may contain beta-era assumptions (e.g. differing on DoT crits, sna
    - Engine debugging: `wowdev sim explain --char <C> --item <A> [--vs <B>]`, `wowdev sim audit --char <C> [--pet imp|succubus|felhunter|sacrifice[-shadow|-fire]|none]` (without `--pet` a sacrifice buff in the snapshot decides; the audit prints the pet as an assumption line), `wowdev sim diff <base.json> <head.json>`
    - Translations: `wowdev i18n check|missing|add|prune` — **never read full 1,000+ line locale files** (`de.js`, `locale_de.json`, `Locales.lua`) just to add a few keys.
 2. **Prefer `just` targets over chained shell commands:**
-   - Fast loop while iterating: `just check-fast` (skips 87s `TestGolden` & `-race`, finishes in a few seconds).
+   - Fast loop while iterating: `just check-fast` (skips `TestGolden`, about 6 s, and `-race`; finishes in a few seconds).
    - Full verification before finishing: `just check` (or `just check-all` across companion repos).
    - Privacy check before committing: `just privacy-check` (also enforced by the git pre-commit hook).
 3. **Prefer symbol lookup over full-file reads / broad greps:**

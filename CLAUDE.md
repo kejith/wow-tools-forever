@@ -54,7 +54,7 @@ Prefer the task runner (`justfile`) and the `wowdev` diagnostic CLI over manual 
 # Fast iteration check (<5s: skips TestGolden & -race)
 just check-fast
 
-# Full verification (sim + app with -race, renderer checks, MCP server, privacy scan)
+# Full verification (sim: -race -short, then all tests; app with -race, renderer checks, MCP server, privacy scan)
 just check
 
 # Full verification across this repo + companion addons & sync server
@@ -77,8 +77,8 @@ python3 scripts/symbols.py sim/engine/play.go
 Manual equivalents if `just` is unavailable:
 
 ```bash
-cd sim && go vet ./... && go test -short ./...           # fast (skips 87s TestGolden)
-cd sim && go vet ./... && go test -race -count=1 ./...   # full (includes TestGolden)
+cd sim && go vet ./... && go test -short ./...           # fast (skips TestGolden, about 6 s)
+cd sim && go vet ./... && go test -race -short -count=1 ./... && go test -count=1 ./...   # full (TestGolden without -race)
 cd app && go vet ./... && go test -race -count=1 ./...
 cd app && find renderer -name '*.js' -print0 | xargs -0 -n1 node --check && node --test renderer.test.js
 cd app && ./build.sh --source

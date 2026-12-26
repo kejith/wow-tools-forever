@@ -35,10 +35,10 @@ just dev db2 set "<Name or ID>"
   just dev sim snapshot --char <Char> --out /tmp/sim_before.json
   ```
 - Locate exact functions via `just symbols sim/engine` or `gopls symbols <file>` and read only the needed line range.
-- Iterate quickly with `just check-fast` (skips 87s `TestGolden`).
+- Iterate quickly with `just check-fast` (skips `TestGolden`, about 6 s).
 - Compare after editing:
   ```bash
   just dev sim snapshot --char <Char> --out /tmp/sim_after.json
   just dev sim diff /tmp/sim_before.json /tmp/sim_after.json
   ```
-- Finish with `just check` (full `-race` + `TestGolden`).
+- Finish with `just check` (short tests with `-race`, then all tests with `TestGolden`).

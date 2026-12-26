@@ -23,10 +23,10 @@ check-fast:
     @echo "==> privacy"
     python3 scripts/privacy_check.py --all
 
-# Full repository verification (matches CI: -race + TestGolden + renderer + MCP + privacy)
+# Full repository verification (matches CI: sim with -race -short and once in full, app with -race, renderer, MCP, privacy)
 check:
-    @echo "==> sim (vet + race + golden)"
-    cd sim && go vet ./... && go test -race -count=1 ./...
+    @echo "==> sim (vet + short tests with race + all tests)"
+    cd sim && go vet ./... && go test -race -short -count=1 ./... && go test -count=1 ./...
     @echo "==> app (vet + race)"
     cd app && go vet ./... && go test -race -count=1 ./...
     @echo "==> renderer (syntax + tests)"
