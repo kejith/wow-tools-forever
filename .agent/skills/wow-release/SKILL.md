@@ -36,5 +36,5 @@ The page has no API: the user replaces pictures and text by hand and relies on b
 ## 6. Report the CurseForge Page (addons only)
 Run `just store-status` and end the release with these three points, also when nothing changed:
 1. What changed, in two or three sentences.
-2. Which pictures of `docs/store` to replace on CurseForge, by file name with a link to the folder, or that all stay.
+2. Which pictures of `docs/store` to replace on CurseForge, by file name, or that all stay. Always give the local folder to upload from, as the path the Windows file dialog takes (`wslpath -w docs/store`), not only a GitHub link.
 3. Whether the description changed; if so, the whole text of `docs/curseforge-description.md` in a code block, ready to paste.
