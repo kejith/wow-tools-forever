@@ -21,6 +21,7 @@ check-fast:
     uv run server/test_wow_mcp.py
     uv run scripts/addon_kit/test_addon_kit.py
     python3 scripts/addon_kit/test_release.py
+    python3 scripts/addon_kit/test_store_sync.py
     @echo "==> privacy"
     python3 scripts/privacy_check.py --all
 
@@ -36,6 +37,7 @@ check:
     uv run server/test_wow_mcp.py
     uv run scripts/addon_kit/test_addon_kit.py
     python3 scripts/addon_kit/test_release.py
+    python3 scripts/addon_kit/test_store_sync.py
     @echo "==> privacy"
     python3 scripts/privacy_check.py --all
 

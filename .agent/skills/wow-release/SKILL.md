@@ -1,6 +1,6 @@
 ---
 name: wow-release
-description: Standardized, privacy-safe release workflow for wow-tools-forever and companion WoW Forever addons (WoWToolsForever, GoldPerHour, Scoopify, Ravenpost), including what has to be replaced by hand on their CurseForge pages. Use when the user asks to commit, bump version, publish, or release.
+description: Standardized, privacy-safe release workflow for wow-tools-forever and companion WoW Forever addons (WoWToolsForever, GoldPerHour, Scoopify, Ravenpost), including the pictures and texts of their CurseForge pages. Use when the user asks to commit, bump version, publish, or release.
 ---
 
 # WoW Ecosystem Release Workflow
@@ -13,7 +13,7 @@ Never create tags or GitHub releases by hand: on a push to `main` with a new ver
 2. Renew the CurseForge page (below), write the notes for players under `## [Unreleased]` in `CHANGELOG.md`, commit both.
 3. `just release patch|minor|X.Y.Z -m "<title>"` runs all checks, raises the version, commits and stops before the push; `--dry-run` changes nothing. Read the diff and the notes it prints.
 4. Only when the user wants it published: `just release --publish` pushes, waits for the release run (minutes: run it in the background, do not poll) and prints the `store-status` report.
-5. Report the CurseForge page (below).
+5. The CurseForge page follows by itself (below).
 
 The addons load the command and the picture tool from `scripts/addon_kit` of the checkout `../wow`: keep it on a current `main`.
 
@@ -27,15 +27,11 @@ Run `just check`, raise `app/VERSION` (SemVer), commit, push to `main` (never fo
 
 ## CurseForge Page (addons only)
 
-The page has no API: the user replaces pictures and text by hand and relies on being told. So with **every** addon release:
+The page has no API, so the scheduled task `curseforge-pflege` of the desktop app changes it in the user's Chrome after each release (skill `curseforge-page`). It uploads what is on `main`, so with **every** addon release:
 
 - Run `just store` and look at each picture it renewed. If it stops at an unknown method or a missing texture, extend the simulated client or the export in `build/gameart` (see `docs/curseforge.md`), do not skip the picture.
 - Adapt `docs/curseforge-description.md` when a function was added, changed or removed. A new window or function worth showing gets its own picture in `scripts/store_images.py`.
 - Pictures and text reach `main` with the release: the description loads its pictures from there.
 - Scoopify and WoWToolsForever share the simulated client in `scripts/addon_kit/store/` here: after a change to it run `just store` in both.
 
-End the release with these three points from `just store-status`, also when nothing changed:
-
-1. What changed, in two or three sentences.
-2. Which pictures of `docs/store` to replace on CurseForge, by file name, or that all stay. Always give the local folder to upload from, as the path the Windows file dialog takes (`wslpath -w docs/store`), not only a GitHub link.
-3. Whether the description changed; if so, the whole text of `docs/curseforge-description.md` in a code block, ready to paste.
+After the push a Stop hook asks the session to start the task; it also runs daily after the GoldPerHour train. End the release with one sentence on what will change on the page (`just store-status`). Only if the task cannot run (Ravenpost is not looked after yet), give the user the pictures by file name, their folder as `wslpath -w docs/store`, and a changed description as a whole in a code block.
