@@ -34,7 +34,9 @@ Upload first. The button would open a file dialog of the system that no tool can
 
 Click "Add media", then "Upload or Drag Image", find "cf upload input" and give its ref to `file_upload` with all files of `upload` in their order. "Images uploaded successfully" appears; reload and list again. New pictures are at the end, in the order of the upload.
 
-Then delete the old ones by the ids you noted: hover the picture, click the trash can in its corner, look at the screenshot to be sure that it is the old one, confirm with OK. Reload and list after each deletion, because the others move up. In the end each name is there once, sorted by name, and each has its star (featured).
+Then delete the old ones by the ids you noted: hover the picture, click the trash can in its corner, look at the screenshot to be sure that it is the old one, confirm with OK. Reload and list after each deletion, because the others move up. In the end each name is there once, sorted by name.
+
+Stars (featured): a star shows a picture on the project page itself, and the description already carries the pictures. So one picture per addon has a star, the `1-*` one, which shows the addon best. Uploaded pictures arrive without a star: if `1-*` was replaced, click the star of the new one. Remove any other star, then reload and check.
 
 ## 3. Description (`work.description`)
 
