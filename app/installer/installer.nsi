@@ -3,6 +3,11 @@
 ; Built by build.sh --installer: makensis -DVERSION=<x.y.z> installer.nsi writes
 ; build/bin/WoW-Tools-Forever-Setup-<x.y.z>.exe (-DOUTFILE=<path> writes it elsewhere).
 ;
+;
+; Code signing needs the uninstaller as a file of its own before the installer is built (release.yml,
+; build.sh): -DUNINSTALLER_STUB builds a small program that only writes Uninstall.exe next to itself;
+; -DSIGNED packs the signed app and the signed uninstaller from build/signed instead of the unsigned ones.
+;
 ; Switches (what the app's updater passes, update.go):
 ;   /S            silent: no pages
 ;   --updated     an update: the shortcuts stay as the user left them
@@ -19,7 +24,11 @@ ManifestDPIAware true
 ; them into slashes.
 !define APPDIR ".."
 !ifndef OUTFILE
-  !define OUTFILE "${APPDIR}\build\bin\WoW-Tools-Forever-Setup-${VERSION}.exe"
+  !ifdef UNINSTALLER_STUB
+    !define OUTFILE "${APPDIR}\build\bin\uninstaller-stub.exe"
+  !else
+    !define OUTFILE "${APPDIR}\build\bin\WoW-Tools-Forever-Setup-${VERSION}.exe"
+  !endif
 !endif
 !define APP "WoW Tools Forever"
 !define EXE "WoW Tools Forever.exe"
@@ -63,6 +72,18 @@ Var Updated
 Var ForceRun
 
 Function .onInit
+!ifdef UNINSTALLER_STUB
+  ; Installs nothing: writes the uninstaller of this script next to the stub and ends.
+  SetSilent silent
+  ClearErrors
+  WriteUninstaller "$EXEDIR\Uninstall.exe"
+  ${If} ${Errors}
+    SetErrorLevel 1
+  ${Else}
+    SetErrorLevel 0
+  ${EndIf}
+  Quit
+!endif
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "--updated" $1
@@ -98,8 +119,13 @@ FunctionEnd
 Section "Install"
   SetOutPath "$INSTDIR"
   Call WaitForApp
+!ifdef SIGNED
+  File "/oname=${EXE}" "${APPDIR}\build\signed\${EXE}"
+  File "/oname=Uninstall.exe" "${APPDIR}\build\signed\Uninstall.exe"
+!else
   File "/oname=${EXE}" "${APPDIR}\build\bin\${EXE}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+!endif
 
   WriteRegStr HKCU "${REGKEY}" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "${APP}"

@@ -98,27 +98,29 @@ jobs:
         # Installs silently into a temporary folder, renders every page of the installed app against the test
         # data and fails when a required page does not work. The screenshots are uploaded below.
         shell: pwsh
-        env:
-          WOW_FOREVER_DIR: ${{ github.workspace }}\scripts\fixtures\goldperhour
         run: |
           $version = (Get-Content app/VERSION -Raw).Trim()
-          $dir = Join-Path $env:RUNNER_TEMP 'wow-tools-forever'
-          $setup = Start-Process -FilePath "app/build/bin/WoW-Tools-Forever-Setup-$version.exe" -ArgumentList '/S', '--updated', "/D=$dir" -PassThru -Wait
-          if ($setup.ExitCode -ne 0) { throw "the installer failed with exit code $($setup.ExitCode)" }
-          $exe = Join-Path $dir 'WoW Tools Forever.exe'
-          $app = Start-Process -FilePath $exe -ArgumentList '--capture=smoke', '--lang=en', '--require=connection,goldperhour' -WorkingDirectory app -PassThru -Wait
-          Get-Content app/smoke/report.json -ErrorAction SilentlyContinue
-          if ($app.ExitCode -ne 0) { throw "the installed app failed its smoke test (exit code $($app.ExitCode))" }
-          $report = Get-Content app/smoke/report.json -Raw | ConvertFrom-Json
-          if (-not $report.packaged) { throw 'not the installed app' }
-          if ($report.bridge -ne $exe) { throw "the bridge was not the installed app: $($report.bridge)" }
-          $uninstall = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -PassThru -Wait
-          if ($uninstall.ExitCode -ne 0) { throw "the uninstaller failed with exit code $($uninstall.ExitCode)" }
+          ./scripts/installer_smoke.ps1 -Installer "app/build/bin/WoW-Tools-Forever-Setup-$version.exe"
       - uses: actions/upload-artifact@v7
         with:
           name: installer
           path: app/build/bin/WoW-Tools-Forever-Setup-*.exe
           if-no-files-found: error
+      - name: Rehearse the signing steps without a signature
+        # The release signs the exe and the uninstaller before it builds the installer (release.yml). The same
+        # steps run here with unsigned files, so a change that breaks them shows up before a release does.
+        shell: pwsh
+        run: |
+          $version = (Get-Content app/VERSION -Raw).Trim()
+          bash app/build.sh --uninstaller-stub
+          if ($LASTEXITCODE -ne 0) { throw 'the uninstaller stub was not built' }
+          $stub = Start-Process -FilePath app/build/bin/uninstaller-stub.exe -PassThru -Wait
+          if ($stub.ExitCode -ne 0) { throw "the uninstaller stub failed with exit code $($stub.ExitCode)" }
+          New-Item -ItemType Directory -Force app/build/signed | Out-Null
+          Copy-Item 'app/build/bin/WoW Tools Forever.exe', app/build/bin/Uninstall.exe app/build/signed
+          bash app/build.sh --signed-installer
+          if ($LASTEXITCODE -ne 0) { throw 'the second-pass installer was not built' }
+          ./scripts/installer_smoke.ps1 -Installer "app/build/bin/WoW-Tools-Forever-Setup-$version.exe"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
