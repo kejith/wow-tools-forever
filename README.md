@@ -46,6 +46,8 @@ The app watches `WTF\Account` and reloads as soon as the game writes SavedVariab
 
 ### Addons
 
+Both addons are also on CurseForge ([WoW Tools Forever](https://www.curseforge.com/wow/addons/wow-tools-forever), [GoldPerHour Forever](https://www.curseforge.com/wow/addons/goldperhour-forever)) and can be installed with the CurseForge app or with WowUp (the CurseForge edition, or "Install from URL" with the GitHub address). Use one way per addon, so two updaters do not overwrite each other.
+
 On the "Setup" page, "Install addon" downloads the newest GitHub release of the addon, keeps it in the app's data folder and copies it to `_forever_\Interface\AddOns`. "Check for updates" asks GitHub right away, otherwise the app asks every 15 minutes at most. Without a network it installs the release it downloaded last.
 
 By hand: unpack the zip of the latest release ([WoWToolsForever](https://github.com/kejith/WoWToolsForever/releases/latest), [GoldPerHour](https://github.com/kejith/GoldPerHour/releases/latest)) into `_forever_\Interface\AddOns`. Log in once and open the bank once.
@@ -198,6 +200,8 @@ Releases are automatic. Raise the version in `app/VERSION` and push to `main`:
 3. The release workflow builds the installer again from the tag and publishes it as a GitHub release, with a checksum and the commits since the last release.
 
 A tag pushed by hand (`git tag v<version> && git push origin v<version>`) starts the same release workflow. The tag must match the version in `app/VERSION`.
+
+Once the SignPath settings exist, the release workflow also signs the app, the uninstaller and the installer: [docs/code-signing.md](docs/code-signing.md).
 
 The addons are released the same way from their own repositories, and from there also to CurseForge and Wago Addons once the project ids and API tokens are set (see the README of each addon). CurseForge and Wago host addons only, so the desktop app is published here on GitHub.
 
