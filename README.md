@@ -205,7 +205,7 @@ Once the SignPath settings exist, the release workflow also signs the app, the u
 
 The addons are released the same way from their own repositories, and from there also to CurseForge and Wago Addons once the project ids and API tokens are set (see the README of each addon). CurseForge and Wago host addons only, so the desktop app is published here on GitHub.
 
-## Code Signing
+## Code signing policy
 
 Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for details on signed artifacts, build provenance, roles, and privacy.
 

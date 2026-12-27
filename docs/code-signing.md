@@ -42,8 +42,8 @@ CI runs steps 1 and 3 with unsigned files on every pull request.
    ```xml
    <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
      <zip-file>
-       <pe-file path="WoW Tools Forever.exe"><authenticode-sign/></pe-file>
-       <pe-file path="Uninstall.exe"><authenticode-sign/></pe-file>
+       <pe-file path="WoW Tools Forever.exe" product-name="WoW Tools Forever"><authenticode-sign/></pe-file>
+       <pe-file path="Uninstall.exe" product-name="WoW Tools Forever"><authenticode-sign/></pe-file>
      </zip-file>
    </artifact-configuration>
    ```
@@ -53,7 +53,7 @@ CI runs steps 1 and 3 with unsigned files on every pull request.
    ```xml
    <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
      <zip-file>
-       <pe-file path="WoW-Tools-Forever-Setup-*.exe"><authenticode-sign/></pe-file>
+       <pe-file path="WoW-Tools-Forever-Setup-*.exe" product-name="WoW Tools Forever"><authenticode-sign/></pe-file>
      </zip-file>
    </artifact-configuration>
    ```

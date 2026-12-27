@@ -14,7 +14,7 @@ Only binaries built from tagged releases (`v*`) in the public GitHub repository 
 
 ## Team Roles and Security Controls
 
-- **Committers and Reviewers:** The project is maintained by `kejith`. Any external contributions submitted via pull requests are reviewed before being merged into `main`.
+- **Authors (committers) and Reviewers:** The project is maintained by `kejith`. Any external contributions submitted via pull requests are reviewed before being merged into `main`.
 - **Approvers:** Every signing request on SignPath requires manual review and approval by the project maintainer (`kejith`) before a signature is issued.
 - **Multi-Factor Authentication (MFA):** MFA is enforced on both GitHub and SignPath for all accounts with commit, review, or signing approval privileges.
 
