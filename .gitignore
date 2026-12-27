@@ -28,5 +28,10 @@ sim/wowdev.exe
 CLAUDE.local.md
 GEMINI.md
 
+# The development container's encrypted logins (docs/dev-container.md): never in this public repository
+*.age
+*.age.part
+.env
+
 # Cache of the Cloudflare CLI (account details)
 .cloudflare/

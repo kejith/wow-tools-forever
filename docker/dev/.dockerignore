@@ -1,0 +1,4 @@
+# Only the two scripts go into the image; an auth bundle next to them never does.
+*
+!entrypoint.sh
+!pack-auth.sh

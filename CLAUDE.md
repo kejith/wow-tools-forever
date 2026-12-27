@@ -17,6 +17,7 @@ Workspace for World of Warcraft: Forever tools: the Wails desktop app (`app/`), 
 | `app/` | Go + Wails Windows desktop app (`app/*.go`, `app/installer/installer.nsi`) and plain-JS ES module UI (`app/renderer/`). Embeds `sim/bridge` directly into the single `.exe`. | [docs/desktop-app.md](docs/desktop-app.md) |
 | `server/` | Python (`uv`) MCP server (`wow_mcp.py`) serving exported `WoWToolsForever.lua` character snapshots. | [docs/tools-and-data.md](docs/tools-and-data.md) |
 | `scripts/` | Build/utility scripts (`build_bis_catalog.py`, `screenshots.py`, `symbols.py`, `privacy_check.py`, `addon_kit/`), test fixtures (`scripts/fixtures/`), and local DB2 cache (`scripts/cache/`, gitignored). | [docs/tools-and-data.md](docs/tools-and-data.md) |
+| `docker/dev/` | Development container (`docker-compose.yml`, encrypted auth bundle, never committed). | [docs/dev-container.md](docs/dev-container.md) |
 | `docs/` | Modular architecture documentation, shared agent playbook ([docs/agent-knowledge.md](docs/agent-knowledge.md)), and archived migration notes (`docs/archive/go-migration.md`). | [docs/agent-knowledge.md](docs/agent-knowledge.md) |
 
 ## Game Paths & Environment
