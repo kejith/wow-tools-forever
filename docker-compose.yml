@@ -1,0 +1,28 @@
+# Development environment: `docker compose run --rm dev`. See docs/dev-container.md.
+name: wow-dev
+
+services:
+  dev:
+    build:
+      context: docker/dev
+      args:
+        DEV_UID: ${DEV_UID:-1000}
+        DEV_GID: ${DEV_GID:-1000}
+    image: wow-tools-forever-dev
+    init: true
+    stdin_open: true
+    tty: true
+    # Decrypted logins live only here, in RAM. They are gone when the container stops.
+    tmpfs:
+      - /home/dev:exec,mode=0700,uid=${DEV_UID:-1000},gid=${DEV_GID:-1000},size=2g
+      - /tmp:exec,mode=1777,size=4g
+    volumes:
+      - workspace:/workspace
+      - .:/workspace/wow-tools-forever
+      # Folder of auth-bundle.tar.age. Point DEV_AUTH_DIR at a private folder outside the checkout.
+      - ${DEV_AUTH_DIR:-./docker/dev}:/auth
+      - cache:/var/cache/dev
+
+volumes:
+  workspace:
+  cache:

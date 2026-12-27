@@ -158,6 +158,8 @@ Limits:
 
 ## Development
 
+A ready-made environment with every tool below, in Docker: [docs/dev-container.md](docs/dev-container.md).
+
 ```
 cd app
 ./build.sh --source

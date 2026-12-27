@@ -82,9 +82,13 @@ def main() -> int:
     repo_root = pathlib.Path(args.repo).resolve()
     patterns = GENERIC_PATTERNS + load_local_tokens(repo_root)
     findings: list[str] = []
+    listed = (["diff", "--cached", "--name-only", "--diff-filter=ACMR"] if args.staged
+              else ["ls-files", "--cached", "--others", "--exclude-standard"])
+    # An encrypted bundle of logins can be attacked offline once it is public, so none belongs in the repository.
+    findings += [f"{rel}: [Encrypted bundle]" for rel in git_lines(repo_root, listed) if rel.endswith(".age")]
 
     if args.staged:
-        files = git_lines(repo_root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR"])
+        files = git_lines(repo_root, listed)
         for rel in files:
             if rel in SELF_SKIP:
                 continue
@@ -97,7 +101,7 @@ def main() -> int:
                 continue
             findings.extend(scan_text(rel, blob.stdout.decode("utf-8", errors="ignore"), patterns))
     else:
-        files = git_lines(repo_root, ["ls-files", "--cached", "--others", "--exclude-standard"])
+        files = git_lines(repo_root, listed)
         for rel in files:
             if rel in SELF_SKIP:
                 continue
