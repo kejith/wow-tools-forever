@@ -13,7 +13,7 @@ MODE="${WOW_RC_PERMISSION_MODE:-auto}"
 
 if ! tmux has-session -t "$SESSION" 2>/dev/null; then
   tmux new-session -d -s "$SESSION" -x 200 -y 50 -c "$REPO" \
-    "claude remote-control --name '$NAME' --permission-mode $MODE; echo 'remote-control ended'; sleep 600"
+    "claude remote-control --name '$NAME' --permission-mode $MODE --no-create-session-in-dir; echo 'remote-control ended'; sleep 600"
   echo "Remote Control started in tmux session $SESSION ($REPO)."
 fi
 while tmux has-session -t "$SESSION" 2>/dev/null; do sleep 60; done
